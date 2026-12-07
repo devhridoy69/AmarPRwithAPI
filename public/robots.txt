@@ -1,0 +1,28 @@
+# https://www.robotstxt.org/robotstxt.html
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
+
+# Explicitly Allow Major Search & AI Crawlers (Google, Bing, OpenAI, Perplexity, Anthropic)
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+# Host & Sitemap
+Sitemap: https://amarprescription.top/sitemap.xml

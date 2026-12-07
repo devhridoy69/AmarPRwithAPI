@@ -1,0 +1,17 @@
+# Amar Prescription (আমার প্রেসক্রিপশন)
+
+> Digital prescription software for doctors, clinics, and hospitals in Bangladesh with BMDC standard format, Smart QR Code verification, offline medicine search, and cloud sync.
+
+## Key Features
+
+- BMDC Standard Prescription Format with stacked fractions and multiple print layouts
+- Smart QR Code patient verification and online prescription download
+- 21,000+ offline-cached medicine search (IndexedDB) and clinical templates
+- Assistant Serial & Appointments Queue with real-time doctor sync
+- Multi-Chamber Management and Doctor Dashboard
+
+## Links
+
+- [Amar Prescription Home](https://amarprescription.top/)
+- [Assistant Serial Portal](https://amarprescription.top/?portal=assistant)
+- [Support via WhatsApp](https://wa.me/8801780960370)

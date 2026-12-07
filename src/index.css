@@ -1,0 +1,544 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --app-font: 'Hind Siliguri', 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  /* Optimal wide desktop zoom for maximum clarity and ergonomics */
+  @media (min-width: 1280px) {
+    #root {
+      zoom: 100%;
+    }
+  }
+  /* Tablets (iPad, Galaxy Tab 768px - 1279px) and Mobile touch-friendly baseline */
+  @media (max-width: 1279px) {
+    #root {
+      zoom: 100%;
+    }
+  }
+  /* Tablet Comfortable Touch Targets & Smooth Scaling */
+  @media (min-width: 640px) and (max-width: 1279px) {
+    button, input, select, textarea {
+      touch-action: manipulation;
+    }
+    .prescription-paper {
+      max-width: 100% !important;
+    }
+  }
+  * {
+    box-sizing: border-box;
+    font-family: var(--app-font);
+  }
+  html, body {
+    overflow-x: clip;
+    width: 100%;
+    touch-action: manipulation;
+  }
+  body {
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-family: var(--app-font);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  input, select, textarea, button {
+    font-family: var(--app-font);
+  }
+}
+
+/* Dark Mode Overrides - Pure OLED Dark Aesthetic */
+.dark {
+  color-scheme: dark;
+}
+.dark body,
+.dark .min-h-screen {
+  background-color: #050507 !important;
+  color: #f4f4f5 !important;
+}
+.dark header {
+  background-color: rgba(10, 10, 14, 0.96) !important;
+  background-image: none !important;
+  border-bottom-color: #22222a !important;
+}
+.dark .bg-white {
+  background-color: #111115 !important;
+  color: #f4f4f5 !important;
+}
+.dark .bg-white\/95,
+.dark .bg-white\/90,
+.dark .bg-white\/80 {
+  background-color: rgba(17, 17, 21, 0.96) !important;
+  color: #f4f4f5 !important;
+}
+.dark .bg-slate-50,
+.dark .bg-slate-100,
+.dark .bg-gray-50,
+.dark .bg-gray-100 {
+  background-color: #18181e !important;
+}
+.dark .bg-slate-200,
+.dark .bg-gray-200 {
+  background-color: #24242d !important;
+}
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/40,
+.dark .bg-slate-50\/80,
+.dark .bg-slate-100\/90 {
+  background-color: rgba(24, 24, 30, 0.85) !important;
+}
+
+/* Override light gradient cards (e.g. PatientInfoBar, ClinicalSection, MedicineSection, AdviceSection, ChamberModal, UpdatesModal) */
+.dark .from-emerald-50\/70,
+.dark .from-emerald-50,
+.dark .from-teal-50,
+.dark .from-teal-50\/90,
+.dark .from-amber-50 {
+  background-image: none !important;
+  background-color: #111115 !important;
+}
+
+/* Pastel tinted pills, alerts & highlights in dark mode */
+.dark .bg-teal-50,
+.dark .bg-teal-50\/80,
+.dark .bg-teal-50\/40,
+.dark .bg-teal-50\/90,
+.dark .bg-teal-100 {
+  background-color: rgba(20, 184, 166, 0.14) !important;
+}
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/70,
+.dark .bg-emerald-50\/80,
+.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+.dark .bg-sky-50,
+.dark .bg-sky-50\/60,
+.dark .bg-sky-50\/90,
+.dark .bg-sky-100,
+.dark .bg-blue-50,
+.dark .bg-indigo-50 {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+}
+.dark .bg-amber-50,
+.dark .bg-amber-50\/70,
+.dark .bg-amber-50\/80,
+.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+.dark .bg-rose-50,
+.dark .bg-rose-100,
+.dark .bg-red-50 {
+  background-color: rgba(244, 63, 94, 0.15) !important;
+}
+.dark .bg-purple-50,
+.dark .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.15) !important;
+}
+
+/* Hover & focus states in pure dark mode */
+.dark .hover\:bg-white:hover,
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-slate-200:hover,
+.dark .focus\:bg-white:focus {
+  background-color: #24242d !important;
+}
+.dark .hover\:bg-teal-50:hover,
+.dark .hover\:bg-teal-100:hover,
+.dark .hover\:bg-emerald-50:hover {
+  background-color: rgba(20, 184, 166, 0.22) !important;
+}
+.dark .hover\:bg-amber-50:hover,
+.dark .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+}
+.dark .hover\:bg-rose-50:hover,
+.dark .hover\:bg-rose-100:hover {
+  background-color: rgba(244, 63, 94, 0.22) !important;
+}
+.dark .hover\:bg-sky-50:hover,
+.dark .hover\:bg-sky-100:hover {
+  background-color: rgba(14, 165, 233, 0.22) !important;
+}
+
+/* Borders in pure dark mode */
+.dark .border-slate-300,
+.dark .border-slate-200,
+.dark .border-slate-200\/80,
+.dark .border-slate-200\/60,
+.dark .border-slate-200\/90,
+.dark .border-slate-100,
+.dark .border-gray-200,
+.dark .border-gray-300 {
+  border-color: #272730 !important;
+}
+.dark .border-teal-100,
+.dark .border-teal-100\/80,
+.dark .border-teal-200,
+.dark .border-teal-200\/60,
+.dark .border-teal-200\/80,
+.dark .border-teal-300 {
+  border-color: rgba(45, 212, 191, 0.28) !important;
+}
+.dark .border-emerald-200,
+.dark .border-emerald-200\/80,
+.dark .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+.dark .border-sky-100,
+.dark .border-sky-200,
+.dark .border-sky-200\/80,
+.dark .border-blue-200 {
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+.dark .border-amber-200,
+.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.3) !important;
+}
+.dark .border-rose-200,
+.dark .border-rose-300 {
+  border-color: rgba(251, 113, 133, 0.3) !important;
+}
+
+/* Text colors in pure dark mode */
+.dark .text-black,
+.dark .text-slate-950,
+.dark .text-slate-900,
+.dark .text-slate-800,
+.dark .text-slate-700,
+.dark .text-gray-900,
+.dark .text-gray-800,
+.dark .text-gray-700 {
+  color: #f4f4f5 !important;
+}
+.dark .text-slate-600,
+.dark .text-slate-500,
+.dark .text-gray-600,
+.dark .text-gray-500 {
+  color: #a1a1aa !important;
+}
+.dark .text-slate-400 {
+  color: #71717a !important;
+}
+.dark .text-teal-900,
+.dark .text-teal-950 {
+  color: #5eead4 !important;
+}
+.dark .text-teal-800,
+.dark .text-teal-700 {
+  color: #2dd4bf !important;
+}
+.dark .text-emerald-950,
+.dark .text-emerald-900,
+.dark .text-emerald-800,
+.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+.dark .text-sky-900,
+.dark .text-sky-950,
+.dark .text-sky-800,
+.dark .text-sky-700,
+.dark .text-blue-900,
+.dark .text-blue-800 {
+  color: #7dd3fc !important;
+}
+.dark .text-amber-950,
+.dark .text-amber-900,
+.dark .text-amber-800 {
+  color: #fcd34d !important;
+}
+.dark .text-rose-900,
+.dark .text-rose-800,
+.dark .text-rose-700 {
+  color: #fda4af !important;
+}
+
+/* Keep solid gold/amber VIP & Upgrade badges high-contrast black ink */
+.dark .bg-amber-400,
+.dark .bg-amber-400 span,
+.dark .from-amber-400,
+.dark .from-amber-500,
+.dark .from-amber-500 span,
+.dark .bg-amber-200 {
+  color: #09090b !important;
+}
+
+/* Form controls in pure dark mode */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.dark select,
+.dark textarea {
+  background-color: #09090b !important;
+  color: #fafafa !important;
+  border-color: #272730 !important;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #71717a !important;
+}
+.dark input:focus,
+.dark select:focus,
+.dark textarea:focus {
+  border-color: #14b8a6 !important;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #09090b;
+}
+.dark ::-webkit-scrollbar-thumb {
+  border-color: #09090b;
+}
+.dark .med-dropdown-scroll::-webkit-scrollbar-track {
+  background: #18181e;
+}
+.dark .med-dropdown-scroll::-webkit-scrollbar-thumb {
+  border-color: #18181e;
+}
+
+/* Ensure the A4 Prescription Paper itself stays crisp white with black text for medical accuracy and readability */
+.dark .prescription-paper {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+}
+.dark .prescription-paper .text-black,
+.dark .prescription-paper .text-slate-950,
+.dark .prescription-paper .text-slate-900,
+.dark .prescription-paper .text-slate-800,
+.dark .prescription-paper .text-slate-700,
+.dark .prescription-paper .text-teal-900,
+.dark .prescription-paper .text-teal-950 {
+  color: #0f172a !important;
+}
+.dark .prescription-paper .text-slate-600,
+.dark .prescription-paper .text-slate-500 {
+  color: #475569 !important;
+}
+.dark .prescription-paper .text-slate-400 {
+  color: #94a3b8 !important;
+}
+.dark .prescription-paper .bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.dark .prescription-paper .bg-slate-50,
+.dark .prescription-paper .bg-slate-100\/90,
+.dark .prescription-paper .bg-slate-100 {
+  background-color: #f8fafc !important;
+}
+.dark .prescription-paper .border-slate-200,
+.dark .prescription-paper .border-slate-200\/80 {
+  border-color: #e2e8f0 !important;
+}
+.dark .prescription-paper input {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.fraction-vertical {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 0.95;
+  font-size: 0.8em;
+  margin: 0 0.2em;
+  font-weight: 700;
+}
+
+.fraction-vertical .numerator {
+  border-bottom: 1.5px solid currentColor;
+  padding-bottom: 1px;
+  display: block;
+  font-size: 0.85em;
+  line-height: 0.8;
+}
+
+.fraction-vertical .denominator {
+  padding-top: 1.5px;
+  display: block;
+  font-size: 0.85em;
+  line-height: 0.8;
+}
+
+/* Print Specific Rules for Medical Prescription A4 & Letter */
+@media print {
+  @page {
+    margin: 0mm !important; /* Zero margin from printer, internal paper container handles perfect padding */
+  }
+  
+  html, body, #root, #root > div, main, main > div {
+    background: #ffffff !important;
+    color: #000000 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  /* Hide editor, tabs, navbar and non-printable elements during print */
+  .no-print,
+  nav,
+  header,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Reset outer application container in print so preview takes 100% width cleanly */
+  main {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Full paper layout with guaranteed padding so text never touches paper edges */
+  .prescription-paper,
+  .prescription-paper.border,
+  div.prescription-paper {
+    box-shadow: none !important;
+    border: none !important;
+    border-width: 0 !important;
+    border-style: none !important;
+    border-color: transparent !important;
+    outline: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    height: 296mm !important;
+    min-height: 296mm !important;
+    max-height: 296mm !important;
+    box-sizing: border-box !important;
+    padding: 8mm 12mm 6mm 12mm !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    overflow: hidden !important;
+  }
+
+  /* Eliminate scrollbars and mobile print boundary artifacts */
+  ::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  * {
+    scrollbar-width: none !important;
+  }
+
+  .prescription-footer {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Force background colors and exact border rendering */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Make sure fraction divider lines remain dark and visible in print */
+  .numerator {
+    border-bottom: 1.5px solid #000000 !important;
+  }
+
+  /* Force page breaks cleanly */
+  .page-break {
+    page-break-after: always;
+    break-after: page;
+  }
+}
+
+@media screen {
+  .print-only {
+    display: none !important;
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb {
+  background: #0d9488;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #0f766e;
+}
+
+/* Extra-thick easy-grab scrollbar for Medicine Search Dropdown */
+.med-dropdown-scroll::-webkit-scrollbar {
+  width: 16px;
+}
+.med-dropdown-scroll::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 0 12px 12px 0;
+}
+.med-dropdown-scroll::-webkit-scrollbar-thumb {
+  background: #0d9488;
+  border-radius: 9999px;
+  border: 3px solid #e2e8f0;
+}
+.med-dropdown-scroll::-webkit-scrollbar-thumb:hover {
+  background: #0f766e;
+}
+
+/* Floating Particle / Pulse Animation for Auth Background */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(30px, -40px) scale(1.08);
+  }
+  66% {
+    transform: translate(-25px, 25px) scale(0.95);
+  }
+}
+
+@keyframes floatReverse {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(-35px, 35px) scale(1.05);
+  }
+  66% {
+    transform: translate(30px, -30px) scale(0.92);
+  }
+}
+
+.animate-blob-1 {
+  animation: floatSlow 14s ease-in-out infinite;
+}
+
+.animate-blob-2 {
+  animation: floatReverse 18s ease-in-out infinite;
+}
+
+.animate-blob-3 {
+  animation: floatSlow 20s ease-in-out infinite reverse;
+}

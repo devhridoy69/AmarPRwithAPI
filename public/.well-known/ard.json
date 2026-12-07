@@ -1,0 +1,23 @@
+{
+  "name": "Amar Prescription",
+  "description": "Digital prescription software for doctors, clinics, and hospitals in Bangladesh.",
+  "url": "https://amarprescription.top/",
+  "version": "2.0.0",
+  "resources": [
+    {
+      "name": "Web Application",
+      "type": "web",
+      "url": "https://amarprescription.top/"
+    },
+    {
+      "name": "Assistant Portal",
+      "type": "web",
+      "url": "https://amarprescription.top/?portal=assistant"
+    },
+    {
+      "name": "LLMs Documentation",
+      "type": "llms-txt",
+      "url": "https://amarprescription.top/llms.txt"
+    }
+  ]
+}
