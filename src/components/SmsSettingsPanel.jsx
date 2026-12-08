@@ -20,8 +20,8 @@ const DEFAULTS = {
 const Toggle = ({ checked, onChange, label, hint }) => (
   <label className="flex items-start justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl cursor-pointer">
     <div className="min-w-0">
-      <p className="text-xs font-bold text-slate-900">{label}</p>
-      <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>
+      <p className="text-[13px] font-bold text-slate-900">{label}</p>
+      <p className="text-xs text-slate-700 mt-1 leading-relaxed">{hint}</p>
     </div>
     <button
       type="button"
@@ -143,8 +143,8 @@ export const SmsSettingsPanel = ({ currentUser }) => {
       {s.smsFollowupEnabled && (
         <div className="p-3.5 bg-teal-50/70 border border-teal-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold text-teal-950">অটো ফলো-আপ SMS পাঠানোর সময় (বাংলাদেশ সময়)</p>
-            <p className="text-[11px] text-slate-600 mt-0.5">
+            <p className="text-[13px] font-bold text-teal-950">অটো ফলো-আপ SMS পাঠানোর সময় (বাংলাদেশ সময়)</p>
+            <p className="text-xs text-slate-700 mt-0.5">
               রোগীর ফলো-আপের ১ দিন আগে এই সময় অনুযায়ী অটো SMS পাঠানো হবে।
             </p>
           </div>
@@ -182,31 +182,31 @@ export const SmsSettingsPanel = ({ currentUser }) => {
       <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
         <p className="text-xs font-bold text-slate-800">SMS API (আপনার কেনা লোকাল SMS প্যাকেজ)</p>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-700 mb-1">API URL (https)</label>
+          <label className="block text-xs font-bold text-slate-800 mb-1">API URL (https)</label>
           <input
             className={`${input} font-mono`}
             value={s.apiUrl}
             onChange={(e) => set({ apiUrl: e.target.value })}
             placeholder="https://provider.com/api/send?api_key={api_key}&senderid={sender}&number={number}&message={message}"
           />
-          <p className="text-[10.5px] text-slate-500 mt-1">
+          <p className="text-xs text-slate-700 mt-1.5 leading-relaxed">
             ব্যবহারযোগ্য প্লেসহোল্ডার: <code>{'{api_key}'}</code> <code>{'{sender}'}</code> <code>{'{number}'}</code> (01XXXXXXXXX) <code>{'{number_88}'}</code> (8801XXXXXXXXX) <code>{'{message}'}</code>
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Method</label>
+            <label className="block text-xs font-bold text-slate-800 mb-1">Method</label>
             <select className={input} value={s.apiMethod} onChange={(e) => set({ apiMethod: e.target.value })}>
               <option value="GET">GET</option>
               <option value="POST">POST (form)</option>
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Sender ID</label>
+            <label className="block text-xs font-bold text-slate-800 mb-1">Sender ID</label>
             <input className={input} value={s.sender} onChange={(e) => set({ sender: e.target.value })} placeholder="যেমন: 8809612345678" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">API Key {s.hasApiKey && <span className="text-emerald-700">(সংরক্ষিত ✓)</span>}</label>
+            <label className="block text-xs font-bold text-slate-800 mb-1">API Key {s.hasApiKey && <span className="text-emerald-700">(সংরক্ষিত ✓)</span>}</label>
             <input
               type="password"
               className={input}
@@ -221,19 +221,19 @@ export const SmsSettingsPanel = ({ currentUser }) => {
 
       <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
         <p className="text-xs font-bold text-slate-800">SMS Body</p>
-        <p className="text-[10.5px] text-slate-500">
+        <p className="text-xs text-slate-700 leading-relaxed">
           প্লেসহোল্ডার: <code>{'{doctor_name}'}</code> <code>{'{patient_name}'}</code> <code>{'{serial}'}</code> <code>{'{followup_date}'}</code> <code>{'{date}'}</code> <code>{'{next_visit}'}</code> <code>{'{chamber}'}</code> <code>{'{rx_link}'}</code>
         </p>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-700 mb-1">প্রেসক্রিপশন SMS</label>
+          <label className="block text-xs font-bold text-slate-800 mb-1">প্রেসক্রিপশন SMS</label>
           <textarea rows={3} className={input} value={s.prescriptionTemplate} onChange={(e) => set({ prescriptionTemplate: e.target.value })} />
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-700 mb-1">অ্যাপয়েন্টমেন্ট SMS</label>
+          <label className="block text-xs font-bold text-slate-800 mb-1">অ্যাপয়েন্টমেন্ট SMS</label>
           <textarea rows={3} className={input} value={s.appointmentTemplate} onChange={(e) => set({ appointmentTemplate: e.target.value })} />
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-700 mb-1">ফলো-আপ SMS</label>
+          <label className="block text-xs font-bold text-slate-800 mb-1">ফলো-আপ SMS</label>
           <textarea rows={3} className={input} value={s.followupTemplate} onChange={(e) => set({ followupTemplate: e.target.value })} />
         </div>
       </div>
