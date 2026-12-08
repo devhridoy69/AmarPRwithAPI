@@ -6,6 +6,7 @@ const DEFAULTS = {
   smsPrescriptionEnabled: false,
   smsAppointmentEnabled: false,
   smsFollowupEnabled: false,
+  followupSendHour: 8,
   apiUrl: '',
   apiMethod: 'GET',
   sender: '',
@@ -134,10 +135,49 @@ export const SmsSettingsPanel = ({ currentUser }) => {
         <Toggle
           checked={s.smsFollowupEnabled}
           onChange={(v) => set({ smsFollowupEnabled: v })}
-          label="ফলো-আপ SMS"
-          hint="প্রেসক্রিপশনে Next Visit / Follow-up দিলে রোগীর নম্বরে SMS যাবে।"
+          label="অটো ফলো-আপ SMS"
+          hint="ফলো-আপের দিন নির্ধারিত সময়ে অটো SMS যাবে; অফ থাকলে Dashboard বা Assistant Portal থেকে ম্যানুয়ালি পাঠানো যাবে।"
         />
       </div>
+
+      {s.smsFollowupEnabled && (
+        <div className="p-3.5 bg-teal-50/70 border border-teal-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-teal-950">অটো ফলো-আপ SMS পাঠানোর সময় (বাংলাদেশ সময়)</p>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              যেদিন রোগীর ফলো-আপ হবে সেদিন এই সময় অনুযায়ী অটো SMS পাঠানো হবে।
+            </p>
+          </div>
+          <select
+            className="px-3 py-1.5 bg-white border border-teal-300 rounded-lg text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-teal-500"
+            value={s.followupSendHour}
+            onChange={(e) => set({ followupSendHour: Number(e.target.value) })}
+          >
+            {[
+              { h: 6, label: '6:00 AM (ভোর ৬:০০ টা)' },
+              { h: 7, label: '7:00 AM (সকাল ৭:০০ টা)' },
+              { h: 8, label: '8:00 AM (সকাল ৮:০০ টা — ডিফল্ট)' },
+              { h: 9, label: '9:00 AM (সকাল ৯:০০ টা)' },
+              { h: 10, label: '10:00 AM (সকাল ১০:০০ টা)' },
+              { h: 11, label: '11:00 AM (সকাল ১১:০০ টা)' },
+              { h: 12, label: '12:00 PM (দুপুর ১২:০০ টা)' },
+              { h: 13, label: '1:00 PM (দুপুর ১:০০ টা)' },
+              { h: 14, label: '2:00 PM (দুপুর ২:০০ টা)' },
+              { h: 15, label: '3:00 PM (বিকাল ৩:০০ টা)' },
+              { h: 16, label: '4:00 PM (বিকাল ৪:০০ টা)' },
+              { h: 17, label: '5:00 PM (বিকাল ৫:০০ টা)' },
+              { h: 18, label: '6:00 PM (সন্ধ্যা ৬:০০ টা)' },
+              { h: 19, label: '7:00 PM (সন্ধ্যা ৭:০০ টা)' },
+              { h: 20, label: '8:00 PM (রাত ৮:০০ টা)' },
+              { h: 21, label: '9:00 PM (রাত ৯:০০ টা)' }
+            ].map((opt) => (
+              <option key={opt.h} value={opt.h}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
         <p className="text-xs font-bold text-slate-800">SMS API (আপনার কেনা লোকাল SMS প্যাকেজ)</p>
@@ -182,7 +222,7 @@ export const SmsSettingsPanel = ({ currentUser }) => {
       <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
         <p className="text-xs font-bold text-slate-800">SMS Body</p>
         <p className="text-[10.5px] text-slate-500">
-          প্লেসহোল্ডার: <code>{'{doctor_name}'}</code> <code>{'{patient_name}'}</code> <code>{'{serial}'}</code> <code>{'{date}'}</code> <code>{'{next_visit}'}</code> <code>{'{chamber}'}</code> <code>{'{rx_link}'}</code>
+          প্লেসহোল্ডার: <code>{'{doctor_name}'}</code> <code>{'{patient_name}'}</code> <code>{'{serial}'}</code> <code>{'{followup_date}'}</code> <code>{'{date}'}</code> <code>{'{next_visit}'}</code> <code>{'{chamber}'}</code> <code>{'{rx_link}'}</code>
         </p>
         <div>
           <label className="block text-[11px] font-semibold text-slate-700 mb-1">প্রেসক্রিপশন SMS</label>

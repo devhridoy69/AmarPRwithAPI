@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 // ------------------------------------------------------------------
-// Doctor SMS settings + permanent public booking codes.
+// Doctor SMS settings + permanent public booking codes + follow-up SMS.
 // Everything here is stored in the server-only table `doctor_sms_settings`
 // (NOT in ALLOWED_TABLES, so the browser can never read the API key).
 // Run server/sql/doctor_sms_settings.sql once in Supabase.
@@ -16,10 +16,88 @@ const DEFAULT_TEMPLATES = {
   appointment:
     'আপনার সিরিয়াল নিশ্চিত হয়েছে। ডাঃ {doctor_name}, সিরিয়াল #{serial}, তারিখ {date}. {chamber}',
   followup:
-    'সম্মানিত {patient_name}, ডাঃ {doctor_name}-এর পরবর্তী ফলো-আপ ভিজিট: {next_visit}। প্রেসক্রিপশন: {rx_link}'
+    'সম্মানিত {patient_name}, ডাঃ {doctor_name}-এর চেম্বারে আপনার ফলো-আপ ভিজিটের তারিখ: {followup_date}। প্রেসক্রিপশন: {rx_link}'
 };
 
 const cleanPhone = (p = '') => String(p || '').trim().replace(/\s+/g, '');
+
+const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+function bnDigitsToEn(str = '') {
+  return String(str || '').replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+}
+
+function formatDateDdMmYyyy(isoDateStr) {
+  const m = String(isoDateStr || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(isoDateStr || '');
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function computeFollowUpDueDate(baseDateStr, nextVisitText) {
+  const nvRaw = String(nextVisitText || '').trim();
+  if (!nvRaw) return null;
+
+  const nv = bnDigitsToEn(nvRaw);
+
+  const isoMatch = nv.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const mo = Number(isoMatch[2]);
+    const da = Number(isoMatch[3]);
+    if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+      return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+    }
+  }
+
+  const dmyMatch = nv.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (dmyMatch) {
+    const da = Number(dmyMatch[1]);
+    const mo = Number(dmyMatch[2]);
+    const y = Number(dmyMatch[3]);
+    if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+      return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+    }
+  }
+
+  const relMatch = nv
+    .toLowerCase()
+    .match(/(\d+)\s*(day|days|দিন|রোয|week|weeks|সপ্তাহ|month|months|মাস|year|years|বছর)/);
+  if (!relMatch) return null;
+
+  const amount = parseInt(relMatch[1], 10);
+  const unit = relMatch[2];
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const baseMatch = String(baseDateStr || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!baseMatch) return null;
+
+  const d = new Date(Date.UTC(Number(baseMatch[1]), Number(baseMatch[2]) - 1, Number(baseMatch[3])));
+  if (Number.isNaN(d.getTime())) return null;
+
+  if (/^(year|years|বছর)$/.test(unit)) {
+    d.setUTCFullYear(d.getUTCFullYear() + amount);
+  } else if (/^(month|months|মাস)$/.test(unit)) {
+    d.setUTCMonth(d.getUTCMonth() + amount);
+  } else if (/^(week|weeks|সপ্তাহ)$/.test(unit)) {
+    d.setUTCDate(d.getUTCDate() + amount * 7);
+  } else {
+    d.setUTCDate(d.getUTCDate() + amount);
+  }
+
+  return d.toISOString().slice(0, 10);
+}
+
+function resolveRecordFollowUpDueDate(rec) {
+  const baseDate = String(rec?.patient?.date || rec?.date || '').slice(0, 10);
+  const nv = rec?.nextVisit || rec?.next_visit;
+  const computed = computeFollowUpDueDate(baseDate, nv);
+  if (computed) return computed;
+
+  const stored = String(rec?.followUpDate || '').slice(0, 10);
+  if (stored && stored !== baseDate && /^\d{4}-\d{2}-\d{2}$/.test(stored)) {
+    return stored;
+  }
+  return null;
+}
 
 function normalizeBdNumber(raw = '') {
   let n = String(raw).replace(/[^\d+]/g, '');
@@ -57,8 +135,10 @@ function isBlockedHost(hostname = '') {
   );
 }
 
-// Simple in-memory rate limits (per serverless instance)
+// Simple in-memory rate limits & sent-key fallback (per serverless instance)
 const hits = new Map();
+const memSentFollowups = new Set();
+
 function rateLimited(key, max, windowMs) {
   const now = Date.now();
   const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
@@ -77,6 +157,180 @@ function fillTemplate(tpl, vars) {
 
 const clip = (v, n = 60) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
 
+async function dispatchGatewaySms(row, number, message) {
+  const enc = encodeURIComponent;
+  const url = row.api_url
+    .replace(/\{api_key\}/g, enc(row.api_key))
+    .replace(/\{sender\}/g, enc(row.sender_id || ''))
+    .replace(/\{number\}/g, enc(number))
+    .replace(/\{number_88\}/g, enc('88' + number))
+    .replace(/\{message\}/g, enc(message));
+
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || isBlockedHost(u.hostname)) {
+    return { ok: false, skipped: 'blocked-url', status: 0, text: '' };
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let resp;
+  try {
+    if ((row.api_method || 'GET') === 'POST') {
+      const body = u.search.replace(/^\?/, '');
+      u.search = '';
+      resp = await fetch(u.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+        signal: ctrl.signal,
+        redirect: 'error'
+      });
+    } else {
+      resp = await fetch(u.toString(), { method: 'GET', signal: ctrl.signal, redirect: 'error' });
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = (await resp.text()).slice(0, 200).split(row.api_key).join('***');
+  return { ok: resp.ok, status: resp.status, text };
+}
+
+async function markSentFollowupKeys(db, phone, existingMap, newKeys) {
+  if (!newKeys || newKeys.length === 0) return existingMap || {};
+  const nowIso = new Date().toISOString();
+  const cutoff = Date.now() - 120 * 24 * 60 * 60 * 1000;
+  const merged = {};
+
+  for (const [k, ts] of Object.entries(existingMap || {})) {
+    const t = Date.parse(ts);
+    if (!Number.isFinite(t) || t >= cutoff) {
+      merged[k] = ts;
+    }
+  }
+  for (const k of newKeys) {
+    merged[k] = nowIso;
+    memSentFollowups.add(`${phone}::${k}`);
+  }
+
+  try {
+    await db
+      .from(TABLE)
+      .update({ sent_followup_keys: merged, updated_at: nowIso })
+      .eq('doctor_phone', phone);
+  } catch (e) {
+    console.warn('[markSentFollowupKeys warning]:', e?.message || e);
+  }
+  return merged;
+}
+
+export async function runAutoFollowupDispatch(getDb, filterDoctorPhone = null) {
+  try {
+    const db = getDb();
+    const nowBd = new Date(Date.now() + 6 * 3600 * 1000);
+    const bdDate = nowBd.toISOString().slice(0, 10);
+    const bdHour = nowBd.getUTCHours();
+
+    let query = db.from(TABLE).select('*').eq('sms_followup_enabled', true);
+    if (filterDoctorPhone) {
+      const clean = cleanPhone(filterDoctorPhone);
+      if (!clean) return { checked: 0, sent: 0 };
+      query = query.eq('doctor_phone', clean);
+    }
+
+    const { data: rows, error } = await query;
+    if (error || !Array.isArray(rows) || rows.length === 0) {
+      return { checked: 0, sent: 0 };
+    }
+
+    let totalSent = 0;
+
+    for (const row of rows) {
+      if (!row?.api_url || !row?.api_key) continue;
+      const sendHour = Number.isFinite(Number(row.followup_send_hour))
+        ? Number(row.followup_send_hour)
+        : 8;
+      if (bdHour < sendHour) continue;
+
+      const phone = cleanPhone(row.doctor_phone);
+      if (!phone) continue;
+
+      const { data: doc } = await db
+        .from('doctor_users')
+        .select('full_name')
+        .eq('phone', phone)
+        .maybeSingle();
+
+      const { data: rxRows, error: rxErr } = await db
+        .from('prescriptions')
+        .select('id,date,next_visit,full_data')
+        .eq('full_data->>doctorPhone', phone)
+        .not('next_visit', 'is', null)
+        .neq('next_visit', '')
+        .order('date', { ascending: false })
+        .limit(500);
+
+      if (rxErr || !Array.isArray(rxRows) || rxRows.length === 0) continue;
+
+      const existingMap = row.sent_followup_keys || {};
+      const newKeys = [];
+
+      for (const r of rxRows) {
+        const fd = r.full_data || {};
+        if (fd.isFollowUpDone) continue;
+
+        const rec = {
+          ...fd,
+          id: r.id,
+          date: r.date || fd.date || '',
+          nextVisit: r.next_visit || fd.nextVisit || ''
+        };
+        const dueDate = resolveRecordFollowUpDueDate(rec);
+        if (dueDate !== bdDate) continue;
+
+        const key = `${r.id}:${bdDate}`;
+        if (existingMap[key] || memSentFollowups.has(`${phone}::${key}`)) continue;
+
+        const patientPhone = fd.patient?.phone || '';
+        const number = normalizeBdNumber(patientPhone);
+        if (!number) continue;
+
+        const rxId = clip(fd.patient?.rxId || fd.rxId || '', 40).replace(/[^A-Za-z0-9-]/g, '');
+        const message = fillTemplate(row.followup_template || DEFAULT_TEMPLATES.followup, {
+          doctor_name: clip(doc?.full_name || fd.doctor?.name || 'Doctor'),
+          patient_name: clip(fd.patient?.name || ''),
+          serial: '',
+          followup_date: formatDateDdMmYyyy(dueDate),
+          date: formatDateDdMmYyyy(dueDate),
+          next_visit: clip(rec.nextVisit, 40),
+          chamber: clip(fd.doctor?.chamberName || '', 80),
+          rx_id: rxId,
+          rx_link: rxId ? `${PUBLIC_BASE_URL}/?rx=${rxId}` : PUBLIC_BASE_URL
+        });
+
+        try {
+          memSentFollowups.add(`${phone}::${key}`);
+          const result = await dispatchGatewaySms(row, number, message);
+          if (result.ok) {
+            newKeys.push(key);
+            totalSent++;
+          }
+        } catch (err) {
+          console.error('[Auto follow-up SMS error]', err?.message || err);
+        }
+      }
+
+      if (newKeys.length > 0) {
+        await markSentFollowupKeys(db, phone, existingMap, newKeys);
+      }
+    }
+
+    return { checked: rows.length, sent: totalSent, bdDate, bdHour };
+  } catch (err) {
+    console.error('[runAutoFollowupDispatch error]', err?.message || err);
+    return { checked: 0, sent: 0, error: err?.message || 'error' };
+  }
+}
+
 export function registerSmsRoutes(app, getDb) {
   async function authDoctor(phone, password) {
     const p = cleanPhone(phone);
@@ -86,7 +340,7 @@ export function registerSmsRoutes(app, getDb) {
       .select('*')
       .eq('phone', p)
       .maybeSingle();
-    if (error || !data || !safeEqual(data.password_hash ?? data.password, String(password).trim()) && !safeEqual(data.password_hash ?? data.password, password)) return null;
+    if (error || !data || (!safeEqual(data.password_hash ?? data.password, String(password).trim()) && !safeEqual(data.password_hash ?? data.password, password))) return null;
     return data;
   }
 
@@ -152,6 +406,7 @@ export function registerSmsRoutes(app, getDb) {
           smsPrescriptionEnabled: !!row.sms_prescription_enabled,
           smsAppointmentEnabled: !!row.sms_appointment_enabled,
           smsFollowupEnabled: !!row.sms_followup_enabled,
+          followupSendHour: Number.isFinite(Number(row.followup_send_hour)) ? Number(row.followup_send_hour) : 8,
           apiUrl: row.api_url || '',
           apiMethod: row.api_method || 'GET',
           sender: row.sender_id || '',
@@ -187,10 +442,14 @@ export function registerSmsRoutes(app, getDb) {
         }
       }
 
+      const rawHour = Number(s.followupSendHour ?? 8);
+      const sendHour = Number.isFinite(rawHour) ? Math.min(23, Math.max(0, Math.floor(rawHour))) : 8;
+
       const update = {
         sms_prescription_enabled: !!s.smsPrescriptionEnabled,
         sms_appointment_enabled: !!s.smsAppointmentEnabled,
         sms_followup_enabled: !!s.smsFollowupEnabled,
+        followup_send_hour: sendHour,
         api_url: apiUrl,
         api_method: String(s.apiMethod).toUpperCase() === 'POST' ? 'POST' : 'GET',
         sender_id: clip(s.sender, 40),
@@ -201,7 +460,13 @@ export function registerSmsRoutes(app, getDb) {
       };
       if (typeof s.apiKey === 'string' && s.apiKey.trim()) update.api_key = s.apiKey.trim();
 
-      const { error } = await getDb().from(TABLE).update(update).eq('doctor_phone', doc.phone);
+      const db = getDb();
+      let { error } = await db.from(TABLE).update(update).eq('doctor_phone', doc.phone);
+      if (error && /followup_send_hour/i.test(error.message || '')) {
+        const { followup_send_hour, ...fallbackUpdate } = update;
+        const retry = await db.from(TABLE).update(fallbackUpdate).eq('doctor_phone', doc.phone);
+        error = retry.error;
+      }
       if (error) return res.status(500).json({ error: error.message });
       res.json({ ok: true });
     } catch (e) {
@@ -242,13 +507,15 @@ export function registerSmsRoutes(app, getDb) {
           : type === 'followup'
             ? row.followup_template || DEFAULT_TEMPLATES.followup
             : row.appointment_template || DEFAULT_TEMPLATES.appointment;
+      const formattedDate = formatDateDdMmYyyy(vars.date) || clip(vars.date, 20);
       const message = fillTemplate(
         templateText,
         {
           doctor_name: clip(doc?.full_name || 'Doctor'),
           patient_name: clip(vars.patient_name),
           serial: clip(vars.serial, 10),
-          date: clip(vars.date, 20),
+          followup_date: formattedDate,
+          date: formattedDate,
           next_visit: clip(vars.next_visit, 40),
           chamber: clip(vars.chamber, 80),
           rx_id: rxId,
@@ -256,42 +523,188 @@ export function registerSmsRoutes(app, getDb) {
         }
       );
 
-      const enc = encodeURIComponent;
-      const url = row.api_url
-        .replace(/\{api_key\}/g, enc(row.api_key))
-        .replace(/\{sender\}/g, enc(row.sender_id || ''))
-        .replace(/\{number\}/g, enc(number))
-        .replace(/\{number_88\}/g, enc('88' + number))
-        .replace(/\{message\}/g, enc(message));
-
-      const u = new URL(url);
-      if (u.protocol !== 'https:' || isBlockedHost(u.hostname)) return res.json({ ok: false, skipped: 'blocked-url' });
-
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10000);
-      let resp;
-      try {
-        if ((row.api_method || 'GET') === 'POST') {
-          const body = u.search.replace(/^\?/, '');
-          u.search = '';
-          resp = await fetch(u.toString(), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body,
-            signal: ctrl.signal,
-            redirect: 'error'
-          });
-        } else {
-          resp = await fetch(u.toString(), { method: 'GET', signal: ctrl.signal, redirect: 'error' });
-        }
-      } finally {
-        clearTimeout(timer);
-      }
-      const text = (await resp.text()).slice(0, 200).split(row.api_key).join('***');
-      res.json({ ok: resp.ok, status: resp.status, response: text });
+      const result = await dispatchGatewaySms(row, number, message);
+      if (result.skipped) return res.json({ ok: false, skipped: result.skipped });
+      res.json({ ok: result.ok, status: result.status, response: result.text });
     } catch (e) {
       console.error('[SMS send error]', e?.message || e);
       res.status(500).json({ ok: false, error: 'SMS send failed' });
+    }
+  });
+
+  // Return SMS configuration status and already-sent follow-up keys for Dashboard / Assistant UI
+  app.post('/api/sms/followup/status', async (req, res) => {
+    try {
+      const phone = cleanPhone(req.body?.doctorPhone);
+      if (!phone) return res.status(400).json({ error: 'doctorPhone required' });
+      const { data: row } = await getDb().from(TABLE).select('*').eq('doctor_phone', phone).maybeSingle();
+      const sentMap = row?.sent_followup_keys || {};
+      const memPrefix = `${phone}::`;
+      const keysSet = new Set(Object.keys(sentMap));
+      for (const mk of memSentFollowups) {
+        if (mk.startsWith(memPrefix)) keysSet.add(mk.slice(memPrefix.length));
+      }
+      res.json({
+        configured: Boolean(row?.api_url && row?.api_key),
+        autoEnabled: !!row?.sms_followup_enabled,
+        sendHour: Number.isFinite(Number(row?.followup_send_hour)) ? Number(row.followup_send_hour) : 8,
+        sentKeys: Array.from(keysSet)
+      });
+    } catch (e) {
+      res.status(500).json({ error: e.message || 'Server error' });
+    }
+  });
+
+  // Manual bulk follow-up SMS dispatch (works even when auto-send toggle is OFF)
+  app.post('/api/sms/followup/send-bulk', async (req, res) => {
+    try {
+      const phone = cleanPhone(req.body?.doctorPhone);
+      const doctorUserId = String(req.body?.doctorUserId || '').trim();
+      const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
+
+      if (!phone || items.length === 0) {
+        return res.status(400).json({ ok: false, error: 'অনুগ্রহ করে অন্তত একজন রোগী সিলেক্ট করুন।' });
+      }
+      if (rateLimited(`bulk:${req.ip}`, 30, 60 * 60 * 1000) ||
+          rateLimited(`doc:${phone}`, 400, 24 * 60 * 60 * 1000)) {
+        return res.status(429).json({ ok: false, error: 'অতিরিক্ত SMS অনুরোধ। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+      }
+
+      const db = getDb();
+      const [{ data: row }, { data: doc }] = await Promise.all([
+        db.from(TABLE).select('*').eq('doctor_phone', phone).maybeSingle(),
+        db.from('doctor_users').select('id,full_name').eq('phone', phone).maybeSingle()
+      ]);
+
+      if (!row?.api_url || !row?.api_key) {
+        return res.status(400).json({
+          ok: false,
+          error: 'SMS API সেটআপ করা নেই। Doctor Dashboard → SMS Setup থেকে API URL ও API Key সেভ করুন।'
+        });
+      }
+
+      const ids = items.map((i) => String(i?.id || '').trim()).filter(Boolean);
+      const rxById = new Map();
+      if (ids.length > 0) {
+        const { data: rxRows } = await db
+          .from('prescriptions')
+          .select('id,date,next_visit,full_data')
+          .in('id', ids)
+          .eq('full_data->>doctorPhone', phone);
+        if (Array.isArray(rxRows)) {
+          for (const r of rxRows) rxById.set(String(r.id), r);
+        }
+      }
+
+      const isAuthedDoctor = Boolean(doctorUserId && doc?.id && safeEqual(doc.id, doctorUserId));
+      const newKeys = [];
+      let sent = 0;
+      let failed = 0;
+      let skipped = 0;
+
+      for (const item of items) {
+        const id = String(item?.id || '').trim();
+        const dbRx = id ? rxById.get(id) : null;
+
+        if (!dbRx && !isAuthedDoctor) {
+          skipped++;
+          continue;
+        }
+
+        const fd = dbRx?.full_data || {};
+        const rawPhone = dbRx ? (fd.patient?.phone || item?.phone || '') : (item?.phone || '');
+        const number = normalizeBdNumber(rawPhone);
+        if (!number) {
+          skipped++;
+          continue;
+        }
+
+        const resolvedDue = dbRx
+          ? resolveRecordFollowUpDueDate({
+              ...fd,
+              id: dbRx.id,
+              date: dbRx.date || fd.date || '',
+              nextVisit: dbRx.next_visit || fd.nextVisit || ''
+            }) || String(item?.dueDate || '')
+          : String(item?.dueDate || '');
+
+        const rxId = clip(fd.patient?.rxId || item?.rxId || '', 40).replace(/[^A-Za-z0-9-]/g, '');
+        const patientName = clip(fd.patient?.name || item?.patientName || '');
+        const nextVisitText = clip(dbRx?.next_visit || fd.nextVisit || item?.nextVisit || '', 40);
+        const chamberName = clip(fd.doctor?.chamberName || item?.chamber || '', 80);
+        const formattedFollowupDate = formatDateDdMmYyyy(resolvedDue) || nextVisitText;
+
+        const message = fillTemplate(row.followup_template || DEFAULT_TEMPLATES.followup, {
+          doctor_name: clip(doc?.full_name || fd.doctor?.name || 'Doctor'),
+          patient_name: patientName,
+          serial: '',
+          followup_date: formattedFollowupDate,
+          date: formattedFollowupDate,
+          next_visit: nextVisitText,
+          chamber: chamberName,
+          rx_id: rxId,
+          rx_link: rxId ? `${PUBLIC_BASE_URL}/?rx=${rxId}` : PUBLIC_BASE_URL
+        });
+
+        try {
+          const result = await dispatchGatewaySms(row, number, message);
+          if (result.ok) {
+            sent++;
+            if (id) newKeys.push(`${id}:${resolvedDue || 'manual'}`);
+          } else {
+            failed++;
+          }
+        } catch {
+          failed++;
+        }
+      }
+
+      const updatedMap = await markSentFollowupKeys(db, phone, row.sent_followup_keys || {}, newKeys);
+      res.json({
+        ok: true,
+        sent,
+        failed,
+        skipped,
+        sentKeys: Object.keys(updatedMap || {})
+      });
+    } catch (e) {
+      console.error('[Bulk follow-up SMS error]', e?.message || e);
+      res.status(500).json({ ok: false, error: e.message || 'SMS send failed' });
+    }
+  });
+
+  // Triggered by Vercel Cron daily or external cron
+  const handleCron = async (req, res) => {
+    try {
+      const secret = process.env.CRON_SECRET;
+      if (secret) {
+        const authHeader = req.headers.authorization || '';
+        const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+        if (!safeEqual(token, secret)) {
+          return res.status(401).json({ ok: false, error: 'Unauthorized' });
+        }
+      }
+      const summary = await runAutoFollowupDispatch(getDb);
+      res.json({ ok: true, ...summary });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: e?.message || 'Cron error' });
+    }
+  };
+  app.get('/api/cron/followup-sms', handleCron);
+  app.post('/api/cron/followup-sms', handleCron);
+
+  // Client heartbeat to check & dispatch due auto follow-up SMS for the active doctor
+  app.post('/api/sms/followup/auto-check', async (req, res) => {
+    try {
+      const phone = cleanPhone(req.body?.doctorPhone);
+      if (!phone) return res.json({ ok: false, skipped: 'no-phone' });
+      if (rateLimited(`autocheck:${phone}`, 20, 60 * 60 * 1000)) {
+        return res.json({ ok: true, throttled: true });
+      }
+      const summary = await runAutoFollowupDispatch(getDb, phone);
+      res.json({ ok: true, ...summary });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: e?.message || 'Auto-check error' });
     }
   });
 }

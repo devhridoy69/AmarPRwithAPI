@@ -28,7 +28,7 @@ app.use(express.json({ limit: '15mb' }));
 
 // Lazy server-side Supabase client (uses secret env vars, never exposed to browser)
 let cachedSupabase = null;
-function getServerSupabase() {
+export function getServerSupabase() {
   if (cachedSupabase) return cachedSupabase;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;

@@ -8,5 +8,11 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/followup-sms",
+      "schedule": "0 2 * * *"
+    }
   ]
 }

@@ -2,7 +2,8 @@ import 'dotenv/config';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
-import app from './app.js';
+import app, { getServerSupabase } from './app.js';
+import { runAutoFollowupDispatch } from './sms.js';
 
 const PORT = Number(process.env.PORT) || 4000;
 const __filename = fileURLToPath(import.meta.url);
@@ -19,4 +20,10 @@ if (process.env.NODE_ENV === 'production') {
 
 app.listen(PORT, () => {
   console.log(`[Amar Prescription API] Running on http://localhost:${PORT}`);
+  if (!process.env.VERCEL) {
+    // Periodic auto follow-up SMS scheduler for standalone/cPanel/VPS Node hosting (every 10 minutes)
+    setInterval(() => {
+      runAutoFollowupDispatch(getServerSupabase).catch(() => {});
+    }, 10 * 60 * 1000);
+  }
 });

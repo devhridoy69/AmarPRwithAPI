@@ -3,12 +3,20 @@ import {
   LayoutDashboard, History, CalendarCheck, Search, Eye, 
   Printer, Trash2, ArrowUpRight, User, Clock, CheckCircle2, 
   AlertCircle, FileText, ChevronRight, X, Phone, Plus, Filter,
-  TrendingUp, Activity, Check, RefreshCw, Calendar, RotateCcw, Edit3, Crown, Sparkles, Building, Download, Loader2, QrCode, Copy
+  TrendingUp, Activity, Check, RefreshCw, Calendar, RotateCcw, Edit3, Crown, Sparkles, Building, Download, Loader2, QrCode, Copy, Send
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { getPlanPermissions } from '../data/plansConfig';
 import { exportUserBackupZip } from '../lib/userBackupZip';
-import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
+import {
+  getBookingCode,
+  buildBookingUrl,
+  resolveRecordFollowUpDueDate,
+  addDaysIso,
+  formatDateDdMmYyyy,
+  getFollowupSmsStatus,
+  sendBulkFollowupSms
+} from '../lib/smsClient';
 import SmsSettingsPanel from './SmsSettingsPanel';
 
 export const DashboardModal = ({ 
@@ -32,6 +40,12 @@ export const DashboardModal = ({
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'completed' | 'today'
   const [isBackingUpZip, setIsBackingUpZip] = useState(false);
   const [copiedQrLink, setCopiedQrLink] = useState(false);
+  const [followUpFromDate, setFollowUpFromDate] = useState('');
+  const [followUpToDate, setFollowUpToDate] = useState('');
+  const [selectedFollowUpIds, setSelectedFollowUpIds] = useState([]);
+  const [followupSmsStatus, setFollowupSmsStatus] = useState({ configured: false, autoEnabled: false, sendHour: 8, sentKeys: [] });
+  const [sendingBulkSms, setSendingBulkSms] = useState(false);
+  const [bulkSmsResult, setBulkSmsResult] = useState(null);
 
   const [bookingCode, setBookingCode] = useState('');
   useEffect(() => {
@@ -39,8 +53,13 @@ export const DashboardModal = ({
     if (!isOpen || !rawPhone) return;
     let alive = true;
     getBookingCode(rawPhone).then((c) => { if (alive && c) setBookingCode(c); });
+    getFollowupSmsStatus(rawPhone)
+      .then((st) => {
+        if (alive && st) setFollowupSmsStatus(st);
+      })
+      .catch(() => {});
     return () => { alive = false; };
-  }, [isOpen, currentUser]);
+  }, [isOpen, currentUser, activeTab]);
 
   const permanentBookingUrl = useMemo(
     () => (bookingCode ? buildBookingUrl(bookingCode) : ''),
@@ -120,6 +139,8 @@ export const DashboardModal = ({
   };
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const tomorrowStr = useMemo(() => addDaysIso(todayStr, 1), [todayStr]);
+  const next7EndStr = useMemo(() => addDaysIso(todayStr, 7), [todayStr]);
 
   // Date selection state: default is todayStr
   const [selectedDate, setSelectedDate] = useState(todayStr);
@@ -153,19 +174,21 @@ export const DashboardModal = ({
     });
   }, [records]);
 
-  // Follow-ups logic
+  // Follow-ups logic (parses "৭ দিন পর", "14 Days", "১ মাস পর", explicit dates, etc.)
   const followUpRecords = useMemo(() => {
     return sortedRecords.filter(r => {
       return Boolean(r.nextVisit || r.followUpDate);
     }).map(r => {
-      const dueDate = r.followUpDate || r.patient?.date || r.date;
+      const dueDate = resolveRecordFollowUpDueDate(r);
       return {
         ...r,
+        dueDate,
         isCompleted: Boolean(r.isFollowUpDone),
-        isToday: dueDate === todayStr
+        isToday: dueDate === todayStr,
+        isTomorrow: dueDate === tomorrowStr
       };
     });
-  }, [sortedRecords, todayStr]);
+  }, [sortedRecords, todayStr, tomorrowStr]);
 
   // Filtered Patient History based on Search + Date Filter
   const filteredRecords = useMemo(() => {
@@ -203,18 +226,74 @@ export const DashboardModal = ({
   // Filtered Follow-up List
   const filteredFollowUps = useMemo(() => {
     return followUpRecords.filter(item => {
+      const q = searchTerm.toLowerCase();
       const matchSearch = 
-        (item.patient?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (item.patient?.rxId || item.rxId || '').toLowerCase().includes(searchTerm.toLowerCase());
+        (item.patient?.name || '').toLowerCase().includes(q) ||
+        (item.patient?.phone || '').toLowerCase().includes(q) ||
+        (item.patient?.rxId || item.rxId || '').toLowerCase().includes(q);
 
       if (!matchSearch) return false;
+
+      if (followUpFromDate || followUpToDate) {
+        if (!item.dueDate) return false;
+        if (followUpFromDate && item.dueDate < followUpFromDate) return false;
+        if (followUpToDate && item.dueDate > followUpToDate) return false;
+      }
 
       if (statusFilter === 'pending') return !item.isCompleted;
       if (statusFilter === 'completed') return item.isCompleted;
       if (statusFilter === 'today') return item.isToday && !item.isCompleted;
       return true;
     });
-  }, [followUpRecords, searchTerm, statusFilter]);
+  }, [followUpRecords, searchTerm, statusFilter, followUpFromDate, followUpToDate]);
+
+  const selectableFollowUps = useMemo(
+    () => filteredFollowUps.filter((i) => String(i.patient?.phone || '').trim()),
+    [filteredFollowUps]
+  );
+
+  const handleSendBulkFollowupSms = async () => {
+    const docPhone = String(currentUser?.phone || currentUser?.doctor_profile?.phone || '').trim();
+    const targets = selectableFollowUps.filter((i) => selectedFollowUpIds.includes(i.id));
+    if (!docPhone || targets.length === 0) return;
+
+    setSendingBulkSms(true);
+    setBulkSmsResult(null);
+    try {
+      const payloadItems = targets.map((item) => ({
+        id: item.id,
+        rxId: item.patient?.rxId || item.rxId || '',
+        patientName: item.patient?.name || '',
+        phone: item.patient?.phone || '',
+        dueDate: item.dueDate || '',
+        nextVisit: item.nextVisit || '',
+        chamber: item.doctor?.chamberName || currentUser?.doctor_profile?.chamberName || ''
+      }));
+      const res = await sendBulkFollowupSms({
+        doctorPhone: docPhone,
+        doctorUserId: currentUser?.id || '',
+        items: payloadItems
+      });
+      if (Array.isArray(res.sentKeys)) {
+        setFollowupSmsStatus((prev) => ({ ...prev, sentKeys: res.sentKeys }));
+      }
+      setBulkSmsResult({
+        type: res.sent > 0 ? 'ok' : 'error',
+        text:
+          res.sent > 0
+            ? `সফলভাবে ${res.sent} জন রোগীর ফোনে ফলো-আপ SMS পাঠানো হয়েছে।${res.failed ? ` (${res.failed}টি ব্যর্থ)` : ''}`
+            : 'কোনো SMS পাঠানো যায়নি। রোগীর মোবাইল নম্বর ও SMS API সেটিংস যাচাই করুন।'
+      });
+      if (res.sent > 0) setSelectedFollowUpIds([]);
+    } catch (err) {
+      setBulkSmsResult({
+        type: 'error',
+        text: err.message || 'SMS পাঠানো সম্ভব হয়নি।'
+      });
+    } finally {
+      setSendingBulkSms(false);
+    }
+  };
 
   // Early return AFTER all hooks have run
   if (!isOpen) return null;
@@ -1033,10 +1112,150 @@ export const DashboardModal = ({
                   </button>
                 </div>
 
-                <div className="text-[11px] text-slate-500 font-medium">
-                  Check box when follow-up is completed
+                <div className="flex items-center gap-2 text-[11px] font-semibold">
+                  <span className={`px-2.5 py-1 rounded-lg border ${
+                    followupSmsStatus.autoEnabled
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}>
+                    {followupSmsStatus.autoEnabled
+                      ? `Auto Follow-up SMS: ON (${followupSmsStatus.sendHour < 12 ? `${followupSmsStatus.sendHour}:00 AM` : followupSmsStatus.sendHour === 12 ? '12:00 PM' : `${followupSmsStatus.sendHour - 12}:00 PM`})`
+                      : 'Auto Follow-up SMS: OFF (Manual Send)'}
+                  </span>
                 </div>
               </div>
+
+              {/* Date Range Selector & Bulk Follow-up SMS Action Bar */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-slate-700 mr-1 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-teal-700" />
+                      Follow-up Date:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setFollowUpFromDate(''); setFollowUpToDate(''); setSelectedFollowUpIds([]); }}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                        !followUpFromDate && !followUpToDate
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      All Dates
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setFollowUpFromDate(todayStr); setFollowUpToDate(todayStr); setSelectedFollowUpIds([]); }}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                        followUpFromDate === todayStr && followUpToDate === todayStr
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setFollowUpFromDate(tomorrowStr); setFollowUpToDate(tomorrowStr); setSelectedFollowUpIds([]); }}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                        followUpFromDate === tomorrowStr && followUpToDate === tomorrowStr
+                          ? 'bg-indigo-700 text-white border-indigo-700'
+                          : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                      }`}
+                    >
+                      Tomorrow (১ দিন আগে)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setFollowUpFromDate(todayStr); setFollowUpToDate(next7EndStr); setSelectedFollowUpIds([]); }}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                        followUpFromDate === todayStr && followUpToDate === next7EndStr
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      Next 7 Days
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-slate-600">From:</span>
+                    <input
+                      type="date"
+                      value={followUpFromDate}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setFollowUpFromDate(v);
+                        if (!v) {
+                          setFollowUpToDate('');
+                        } else if (!followUpToDate || followUpToDate < v) {
+                          setFollowUpToDate(v);
+                        }
+                        setSelectedFollowUpIds([]);
+                      }}
+                      className="px-2 py-1 bg-white border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-900 outline-none"
+                    />
+                    <span className="text-[11px] font-semibold text-slate-600">To:</span>
+                    <input
+                      type="date"
+                      value={followUpToDate}
+                      onChange={(e) => {
+                        setFollowUpToDate(e.target.value);
+                        setSelectedFollowUpIds([]);
+                      }}
+                      className="px-2 py-1 bg-white border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-900 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={
+                          selectableFollowUps.length > 0 &&
+                          selectableFollowUps.every((i) => selectedFollowUpIds.includes(i.id))
+                        }
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedFollowUpIds(selectableFollowUps.map((i) => i.id));
+                          } else {
+                            setSelectedFollowUpIds([]);
+                          }
+                        }}
+                        className="w-4 h-4 rounded border-slate-300 text-teal-700 cursor-pointer"
+                      />
+                      <span>Select All ({selectableFollowUps.length})</span>
+                    </label>
+                    <span className="text-[11px] text-slate-500">
+                      সিলেক্টেড: <strong className="text-slate-800">{selectedFollowUpIds.length}</strong> জন
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={sendingBulkSms || selectedFollowUpIds.length === 0}
+                    onClick={handleSendBulkFollowupSms}
+                    className="px-3.5 py-1.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-45 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                  >
+                    {sendingBulkSms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    <span>Send Follow-up SMS ({selectedFollowUpIds.length})</span>
+                  </button>
+                </div>
+              </div>
+
+              {bulkSmsResult && (
+                <div className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                  bulkSmsResult.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}>
+                  {bulkSmsResult.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                  <span>{bulkSmsResult.text}</span>
+                </div>
+              )}
 
               {/* Follow-up Checklist Items */}
               {filteredFollowUps.length === 0 ? (
@@ -1045,7 +1264,11 @@ export const DashboardModal = ({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {filteredFollowUps.map((item, idx) => (
+                  {filteredFollowUps.map((item, idx) => {
+                    const hasPhone = Boolean(String(item.patient?.phone || '').trim());
+                    const sentKey = `${item.id}:${item.dueDate || 'manual'}`;
+                    const isSmsSent = Array.isArray(followupSmsStatus.sentKeys) && followupSmsStatus.sentKeys.includes(sentKey);
+                    return (
                     <div
                       key={item.id || idx}
                       className={`p-3.5 rounded-xl border transition-all flex flex-wrap items-center justify-between gap-3 text-xs ${
@@ -1057,6 +1280,21 @@ export const DashboardModal = ({
                       }`}
                     >
                       <div className="flex items-center gap-3">
+                        {/* SMS Selection Checkbox */}
+                        <input
+                          type="checkbox"
+                          disabled={!hasPhone}
+                          checked={selectedFollowUpIds.includes(item.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedFollowUpIds((prev) => [...prev, item.id]);
+                            } else {
+                              setSelectedFollowUpIds((prev) => prev.filter((id) => id !== item.id));
+                            }
+                          }}
+                          title={hasPhone ? 'SMS পাঠাতে সিলেক্ট করুন' : 'মোবাইল নম্বর নেই'}
+                          className="w-4 h-4 rounded border-slate-300 text-teal-700 cursor-pointer disabled:opacity-30 shrink-0"
+                        />
                         {/* Checkbox to mark complete */}
                         <button
                           type="button"
@@ -1072,17 +1310,42 @@ export const DashboardModal = ({
                         </button>
 
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className={`font-bold text-xs ${item.isCompleted ? 'line-through text-slate-500' : 'text-slate-900'}`}>
                               {item.patient?.name || 'Unnamed Patient'}
                             </span>
                             <span className="font-mono text-[10px] text-teal-700 bg-teal-500/10 px-1.5 py-0.5 rounded border border-teal-500/20">
                               {item.patient?.rxId || item.rxId}
                             </span>
+                            {item.dueDate && (
+                              <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded border font-bold ${
+                                item.isToday
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : item.isTomorrow
+                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                    : 'bg-white text-slate-700 border-slate-200'
+                              }`}>
+                                Due: {formatDateDdMmYyyy(item.dueDate)}
+                              </span>
+                            )}
+                            {isSmsSent && (
+                              <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                                SMS Sent ✓
+                              </span>
+                            )}
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            Diagnosis: <strong className="text-slate-700">{item.diagnosis || 'N/A'}</strong> • 
-                            Follow-up Due: <strong className="text-teal-700">{item.nextVisit || 'Not specified'}</strong>
+                          <p className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                            <span>📞 {hasPhone ? item.patient.phone : 'নম্বর নেই'}</span>
+                            <span>•</span>
+                            <span>Rx: {formatDateDdMmYyyy(item.patient?.date || item.date)}</span>
+                            <span>•</span>
+                            <span>Follow-up: <strong className="text-teal-700">{item.nextVisit || 'Not specified'}</strong></span>
+                            {item.diagnosis && (
+                              <>
+                                <span>•</span>
+                                <span>Dx: <strong className="text-slate-700">{item.diagnosis}</strong></span>
+                              </>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -1120,7 +1383,8 @@ export const DashboardModal = ({
                       </div>
 
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

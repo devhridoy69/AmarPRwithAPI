@@ -10,7 +10,7 @@ import MobileSectionTabs from './components/MobileSectionTabs';
 const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'));
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
-import { sendSmsNotification } from './lib/smsClient';
+import { sendSmsNotification, computeFollowUpDueDate, triggerAutoFollowupCheck } from './lib/smsClient';
 const AdminPanelModal = lazy(() => import('./components/AdminPanelModal'));
 const PublicPrescriptionView = lazy(() => import('./components/PublicPrescriptionView'));
 const PricingModal = lazy(() => import('./components/PricingModal'));
@@ -592,6 +592,15 @@ export function App() {
     };
   }, []);
 
+  // Periodic background check to dispatch scheduled auto follow-up SMS when due
+  useEffect(() => {
+    const phone = currentUser?.phone;
+    if (!phone) return;
+    triggerAutoFollowupCheck(phone);
+    const id = setInterval(() => triggerAutoFollowupCheck(phone), 15 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [currentUser?.phone]);
+
   // Listen to beforeprint / afterprint to expand mobile viewport so printing from phone/tablet fills entire sheet without narrow cutoff or vertical border
   useEffect(() => {
     const handleBeforePrint = () => {
@@ -673,7 +682,9 @@ export function App() {
       format: printSettings?.format || 'format1',
       printSettings: { ...printSettings },
       isFollowUpDone: false,
-      followUpDate: nextVisit ? patient.date : null
+      followUpDate: nextVisit
+        ? computeFollowUpDueDate(patient.date || new Date().toISOString().split('T')[0], nextVisit)
+        : null
     };
 
     const existingIdx = patientRecords.findIndex(r => 
@@ -1215,21 +1226,6 @@ export function App() {
           type: 'prescription',
           to: smsPhone,
           vars: { patient_name: patient?.name || '', rx_id: smsKey, date: patient?.date || '' }
-        });
-      }
-      const followupSentKey = `amar_rx_followup_sms_sent_${smsKey}`;
-      if (savedRecord && smsPhone && smsKey && String(nextVisit || '').trim() && !localStorage.getItem(followupSentKey)) {
-        localStorage.setItem(followupSentKey, '1');
-        sendSmsNotification({
-          doctorPhone: currentUser?.phone || doctor?.phone,
-          type: 'followup',
-          to: smsPhone,
-          vars: {
-            patient_name: patient?.name || '',
-            rx_id: smsKey,
-            date: patient?.date || '',
-            next_visit: String(nextVisit).trim()
-          }
         });
       }
     } catch {}

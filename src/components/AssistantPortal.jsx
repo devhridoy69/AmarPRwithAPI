@@ -1,12 +1,21 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
+import {
+  getBookingCode,
+  buildBookingUrl,
+  addDaysIso,
+  formatDateDdMmYyyy,
+  fetchDoctorFollowUpRecords,
+  getFollowupSmsStatus,
+  sendBulkFollowupSms,
+  triggerAutoFollowupCheck
+} from '../lib/smsClient';
 import { 
   User, Phone, Calendar, Clock, Hash, Scale, HeartPulse, 
   CheckCircle2, Plus, Search, RefreshCw, Printer, AlertCircle, 
   LogOut, Shield, ChevronRight, Check, X, Sparkles, Building, 
   Share2, ArrowRight, CalendarPlus, ListOrdered, Megaphone,
-  Smartphone, Tablet, ExternalLink, Download, Edit3, Globe, Copy, Type
+  Smartphone, Tablet, ExternalLink, Download, Edit3, Globe, Copy, Type, Send, Loader2, MessageSquare
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { 
@@ -130,9 +139,22 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Portal Navigation Tabs
-  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'appointments' | 'ad'
+  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'appointments' | 'followups' | 'ad'
   const todayStr = useMemo(() => getTodayDateString(), []);
+  const tomorrowStr = useMemo(() => addDaysIso(todayStr, 1), [todayStr]);
+  const next7EndStr = useMemo(() => addDaysIso(todayStr, 7), [todayStr]);
   const [selectedApptDate, setSelectedApptDate] = useState(todayStr);
+
+  // Follow-up SMS state (defaults to Tomorrow so assistant can easily send 1-day-before reminders)
+  const [followUpRecords, setFollowUpRecords] = useState([]);
+  const [loadingFollowUps, setLoadingFollowUps] = useState(false);
+  const [followUpFromDate, setFollowUpFromDate] = useState(() => addDaysIso(getTodayDateString(), 1));
+  const [followUpToDate, setFollowUpToDate] = useState(() => addDaysIso(getTodayDateString(), 1));
+  const [followUpSearch, setFollowUpSearch] = useState('');
+  const [selectedFollowUpIds, setSelectedFollowUpIds] = useState([]);
+  const [followupSmsStatus, setFollowupSmsStatus] = useState({ configured: false, autoEnabled: false, sendHour: 8, sentKeys: [] });
+  const [sendingBulkSms, setSendingBulkSms] = useState(false);
+  const [bulkSmsNotice, setBulkSmsNotice] = useState(null);
 
   // Live Queue & Appointments state
   const [todayQueue, setTodayQueue] = useState([]);
@@ -212,6 +234,22 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     } catch (e) {
     } finally {
       setLoadingQueue(false);
+    }
+  };
+
+  const loadFollowUpData = async (phone) => {
+    if (!phone) return;
+    setLoadingFollowUps(true);
+    try {
+      const [records, status] = await Promise.all([
+        fetchDoctorFollowUpRecords(phone),
+        getFollowupSmsStatus(phone).catch(() => null)
+      ]);
+      setFollowUpRecords(Array.isArray(records) ? records : []);
+      if (status) setFollowupSmsStatus(status);
+    } catch {
+    } finally {
+      setLoadingFollowUps(false);
     }
   };
 
@@ -298,11 +336,17 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
     syncDoctorDetails();
     loadQueueData(session.doctorPhone, activeTab === 'appointments' ? selectedApptDate : todayStr);
+    loadFollowUpData(session.doctorPhone);
+    triggerAutoFollowupCheck(session.doctorPhone);
 
     const interval = setInterval(() => {
       syncDoctorDetails();
       loadQueueData(session.doctorPhone, activeTab === 'appointments' ? selectedApptDate : todayStr);
     }, 8000);
+
+    const autoSmsInterval = setInterval(() => {
+      triggerAutoFollowupCheck(session.doctorPhone);
+    }, 15 * 60 * 1000);
 
     const handleQueueEvent = (e) => {
       if (e.detail && e.detail.doctorPhone === session.doctorPhone) {
@@ -313,6 +357,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
     return () => {
       clearInterval(interval);
+      clearInterval(autoSmsInterval);
       window.removeEventListener('amar_rx_queue_updated', handleQueueEvent);
     };
   }, [session?.doctorPhone, activeTab, selectedApptDate, todayStr]);
@@ -476,6 +521,76 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     const completed = queueList.filter(i => i.status === 'completed').length;
     return { total, waiting, inChamber, completed };
   }, [queueList]);
+
+  const tomorrowFollowUpCount = useMemo(
+    () => followUpRecords.filter((r) => !r.isFollowUpDone && r.dueDate === tomorrowStr).length,
+    [followUpRecords, tomorrowStr]
+  );
+
+  const filteredFollowUps = useMemo(() => {
+    const q = followUpSearch.trim().toLowerCase();
+    return followUpRecords.filter((item) => {
+      if (item.isFollowUpDone) return false;
+      if (followUpFromDate || followUpToDate) {
+        if (!item.dueDate) return false;
+        if (followUpFromDate && item.dueDate < followUpFromDate) return false;
+        if (followUpToDate && item.dueDate > followUpToDate) return false;
+      }
+      if (q) {
+        const name = (item.patient?.name || '').toLowerCase();
+        const phone = (item.patient?.phone || '').toLowerCase();
+        const rxId = (item.patient?.rxId || item.rxId || '').toLowerCase();
+        if (!name.includes(q) && !phone.includes(q) && !rxId.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [followUpRecords, followUpFromDate, followUpToDate, followUpSearch]);
+
+  const selectableFollowUps = useMemo(
+    () => filteredFollowUps.filter((i) => String(i.patient?.phone || '').trim()),
+    [filteredFollowUps]
+  );
+
+  const handleSendBulkFollowupSms = async () => {
+    if (!session?.doctorPhone || selectedFollowUpIds.length === 0) return;
+    const targets = selectableFollowUps.filter((i) => selectedFollowUpIds.includes(i.id));
+    if (targets.length === 0) return;
+
+    setSendingBulkSms(true);
+    setBulkSmsNotice(null);
+    try {
+      const res = await sendBulkFollowupSms({
+        doctorPhone: session.doctorPhone,
+        items: targets.map((item) => ({
+          id: item.id,
+          rxId: item.patient?.rxId || item.rxId || '',
+          patientName: item.patient?.name || '',
+          phone: item.patient?.phone || '',
+          dueDate: item.dueDate || '',
+          nextVisit: item.nextVisit || '',
+          chamber: session.chamberName || ''
+        }))
+      });
+      if (Array.isArray(res.sentKeys)) {
+        setFollowupSmsStatus((prev) => ({ ...prev, sentKeys: res.sentKeys }));
+      }
+      setBulkSmsNotice({
+        type: res.sent > 0 ? 'ok' : 'error',
+        text:
+          res.sent > 0
+            ? `সফলভাবে ${res.sent} জন রোগীর ফোনে ফলো-আপ SMS পাঠানো হয়েছে!${res.failed ? ` (${res.failed}টি ব্যর্থ)` : ''}`
+            : 'কোনো SMS পাঠানো যায়নি। রোগীর মোবাইল নম্বর ও ডাক্তারের SMS API সেটিংস দেখুন।'
+      });
+      if (res.sent > 0) setSelectedFollowUpIds([]);
+    } catch (err) {
+      setBulkSmsNotice({
+        type: 'error',
+        text: err.message || 'SMS পাঠানো সম্ভব হয়নি।'
+      });
+    } finally {
+      setSendingBulkSms(false);
+    }
+  };
 
   // ==========================================
   // RENDER: Assistant Login Screen
@@ -722,6 +837,27 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
             {upcomingOnlineList.length > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
                 🌐 {upcomingOnlineList.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('followups');
+              loadFollowUpData(session.doctorPhone);
+            }}
+            className={`py-3 px-3 sm:px-4 text-xs font-bold border-b-2 flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+              activeTab === 'followups'
+                ? 'border-teal-600 text-teal-800 bg-teal-50/50'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4 text-teal-600" />
+            <span>ফলো-আপ SMS</span>
+            {tomorrowFollowUpCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-teal-700 text-white text-[10px] font-bold">
+                {tomorrowFollowUpCount}
               </span>
             )}
           </button>
@@ -1498,6 +1634,245 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               </div>
             </div>
 
+          </div>
+        )}
+
+        {/* ========================================================
+            TAB: FOLLOW-UP SMS REMINDERS (Date Range + Select All)
+            ======================================================== */}
+        {activeTab === 'followups' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <MessageSquare className="w-4 h-4 text-teal-700" />
+                    <span>ফলো-আপ রোগীর তালিকা ও SMS পাঠানো</span>
+                  </h2>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    তারিখ বা রেঞ্জ সিলেক্ট করে একসাথে ফলো-আপ রিমাইন্ডার SMS পাঠান (আগামীকালের রোগীদের ১ দিন আগেই SMS দিতে পারবেন)।
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
+                    followupSmsStatus.autoEnabled
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}>
+                    {followupSmsStatus.autoEnabled
+                      ? `Auto SMS: ON (${followupSmsStatus.sendHour < 12 ? `${followupSmsStatus.sendHour}:00 AM` : followupSmsStatus.sendHour === 12 ? '12:00 PM' : `${followupSmsStatus.sendHour - 12}:00 PM`})`
+                      : 'Auto SMS: OFF'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => loadFollowUpData(session.doctorPhone)}
+                    className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 cursor-pointer"
+                    title="রিফ্রেশ করুন"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingFollowUps ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Date Pills + From/To Date Range + Search */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => { setFollowUpFromDate(tomorrowStr); setFollowUpToDate(tomorrowStr); setSelectedFollowUpIds([]); }}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                      followUpFromDate === tomorrowStr && followUpToDate === tomorrowStr
+                        ? 'bg-indigo-700 text-white border-indigo-700'
+                        : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                    }`}
+                  >
+                    আগামীকাল (১ দিন আগে)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFollowUpFromDate(todayStr); setFollowUpToDate(todayStr); setSelectedFollowUpIds([]); }}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                      followUpFromDate === todayStr && followUpToDate === todayStr
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    আজকে
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFollowUpFromDate(todayStr); setFollowUpToDate(next7EndStr); setSelectedFollowUpIds([]); }}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                      followUpFromDate === todayStr && followUpToDate === next7EndStr
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    পরবর্তী ৭ দিন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFollowUpFromDate(''); setFollowUpToDate(''); setSelectedFollowUpIds([]); }}
+                    className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                      !followUpFromDate && !followUpToDate
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    সব তারিখ
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-slate-600">From:</span>
+                  <input
+                    type="date"
+                    value={followUpFromDate}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setFollowUpFromDate(v);
+                      if (!v) {
+                        setFollowUpToDate('');
+                      } else if (!followUpToDate || followUpToDate < v) {
+                        setFollowUpToDate(v);
+                      }
+                      setSelectedFollowUpIds([]);
+                    }}
+                    className="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none"
+                  />
+                  <span className="text-[11px] font-semibold text-slate-600">To:</span>
+                  <input
+                    type="date"
+                    value={followUpToDate}
+                    onChange={(e) => {
+                      setFollowUpToDate(e.target.value);
+                      setSelectedFollowUpIds([]);
+                    }}
+                    className="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={followUpSearch}
+                    onChange={(e) => setFollowUpSearch(e.target.value)}
+                    placeholder="নাম, ফোন বা Rx ID..."
+                    className="px-3 py-1 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none w-44"
+                  />
+                </div>
+              </div>
+
+              {/* Select All + Send Button */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+                <div className="flex items-center gap-3 text-xs">
+                  <label className="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={
+                        selectableFollowUps.length > 0 &&
+                        selectableFollowUps.every((i) => selectedFollowUpIds.includes(i.id))
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedFollowUpIds(selectableFollowUps.map((i) => i.id));
+                        } else {
+                          setSelectedFollowUpIds([]);
+                        }
+                      }}
+                      className="w-4 h-4 rounded border-slate-300 text-teal-700 cursor-pointer"
+                    />
+                    <span>সব সিলেক্ট করুন ({selectableFollowUps.length})</span>
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    সিলেক্টেড: <strong className="text-slate-800">{selectedFollowUpIds.length}</strong> জন
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={sendingBulkSms || selectedFollowUpIds.length === 0}
+                  onClick={handleSendBulkFollowupSms}
+                  className="px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-45 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  {sendingBulkSms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>ফলো-আপ SMS পাঠান ({selectedFollowUpIds.length})</span>
+                </button>
+              </div>
+
+              {bulkSmsNotice && (
+                <div className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                  bulkSmsNotice.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}>
+                  {bulkSmsNotice.type === 'ok' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                  <span>{bulkSmsNotice.text}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Follow-up Patient List */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+              {loadingFollowUps ? (
+                <div className="py-12 text-center text-slate-500 text-xs flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
+                  <span>ফলো-আপ তালিকা লোড হচ্ছে...</span>
+                </div>
+              ) : filteredFollowUps.length === 0 ? (
+                <div className="py-12 text-center text-slate-400 italic text-xs">
+                  নির্বাচিত তারিখে কোনো ফলো-আপ রোগী পাওয়া যায়নি।
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredFollowUps.map((item, idx) => {
+                    const hasPhone = Boolean(String(item.patient?.phone || '').trim());
+                    const sentKey = `${item.id}:${item.dueDate || 'manual'}`;
+                    const isSmsSent = Array.isArray(followupSmsStatus.sentKeys) && followupSmsStatus.sentKeys.includes(sentKey);
+                    return (
+                      <div
+                        key={item.id || idx}
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <input
+                            type="checkbox"
+                            disabled={!hasPhone}
+                            checked={selectedFollowUpIds.includes(item.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedFollowUpIds((prev) => [...prev, item.id]);
+                              } else {
+                                setSelectedFollowUpIds((prev) => prev.filter((id) => id !== item.id));
+                              }
+                            }}
+                            className="w-4 h-4 rounded border-slate-300 text-teal-700 cursor-pointer disabled:opacity-30 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-slate-900">{item.patient?.name || 'নামহীন রোগী'}</span>
+                              <span className="font-mono text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                                {item.patient?.rxId || item.rxId}
+                              </span>
+                              {item.dueDate && (
+                                <span className="font-mono text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-bold">
+                                  ফলো-আপ: {formatDateDdMmYyyy(item.dueDate)}
+                                </span>
+                              )}
+                              {isSmsSent && (
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
+                                  SMS Sent ✓
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              📞 {hasPhone ? item.patient.phone : 'মোবাইল নম্বর নেই'} • পরামর্শ: <strong className="text-slate-700">{item.nextVisit}</strong>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
