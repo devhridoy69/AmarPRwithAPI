@@ -1773,6 +1773,20 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               }
               #thermal-printable-token, #thermal-printable-token * {
                 visibility: visible !important;
+                color: #000000 !important;
+                -webkit-font-smoothing: none !important;
+                font-smooth: never !important;
+                text-shadow: none !important;
+              }
+              #thermal-printable-token p,
+              #thermal-printable-token span {
+                font-weight: 600 !important;
+              }
+              #thermal-printable-token h2,
+              #thermal-printable-token .font-bold,
+              #thermal-printable-token .font-extrabold,
+              #thermal-printable-token .font-black {
+                font-weight: 800 !important;
               }
               #thermal-printable-token {
                 position: static !important;

@@ -14,7 +14,9 @@ const DEFAULT_TEMPLATES = {
   prescription:
     'Dr. {doctor_name} - আপনার ডিজিটাল প্রেসক্রিপশন দেখুন: {rx_link}',
   appointment:
-    'আপনার সিরিয়াল নিশ্চিত হয়েছে। ডাঃ {doctor_name}, সিরিয়াল #{serial}, তারিখ {date}. {chamber}'
+    'আপনার সিরিয়াল নিশ্চিত হয়েছে। ডাঃ {doctor_name}, সিরিয়াল #{serial}, তারিখ {date}. {chamber}',
+  followup:
+    'সম্মানিত {patient_name}, ডাঃ {doctor_name}-এর পরবর্তী ফলো-আপ ভিজিট: {next_visit}। প্রেসক্রিপশন: {rx_link}'
 };
 
 const cleanPhone = (p = '') => String(p || '').trim().replace(/\s+/g, '');
@@ -149,12 +151,14 @@ export function registerSmsRoutes(app, getDb) {
         settings: {
           smsPrescriptionEnabled: !!row.sms_prescription_enabled,
           smsAppointmentEnabled: !!row.sms_appointment_enabled,
+          smsFollowupEnabled: !!row.sms_followup_enabled,
           apiUrl: row.api_url || '',
           apiMethod: row.api_method || 'GET',
           sender: row.sender_id || '',
           hasApiKey: !!row.api_key,
           prescriptionTemplate: row.prescription_template || DEFAULT_TEMPLATES.prescription,
-          appointmentTemplate: row.appointment_template || DEFAULT_TEMPLATES.appointment
+          appointmentTemplate: row.appointment_template || DEFAULT_TEMPLATES.appointment,
+          followupTemplate: row.followup_template || DEFAULT_TEMPLATES.followup
         }
       });
     } catch (e) {
@@ -186,11 +190,13 @@ export function registerSmsRoutes(app, getDb) {
       const update = {
         sms_prescription_enabled: !!s.smsPrescriptionEnabled,
         sms_appointment_enabled: !!s.smsAppointmentEnabled,
+        sms_followup_enabled: !!s.smsFollowupEnabled,
         api_url: apiUrl,
         api_method: String(s.apiMethod).toUpperCase() === 'POST' ? 'POST' : 'GET',
         sender_id: clip(s.sender, 40),
         prescription_template: clip(s.prescriptionTemplate, 500) || DEFAULT_TEMPLATES.prescription,
         appointment_template: clip(s.appointmentTemplate, 500) || DEFAULT_TEMPLATES.appointment,
+        followup_template: clip(s.followupTemplate, 500) || DEFAULT_TEMPLATES.followup,
         updated_at: new Date().toISOString()
       };
       if (typeof s.apiKey === 'string' && s.apiKey.trim()) update.api_key = s.apiKey.trim();
@@ -210,7 +216,7 @@ export function registerSmsRoutes(app, getDb) {
       const { doctorPhone, type, to, vars = {} } = req.body || {};
       const phone = cleanPhone(doctorPhone);
       const number = normalizeBdNumber(to);
-      if (!phone || !number || !['prescription', 'appointment'].includes(type)) {
+      if (!phone || !number || !['prescription', 'appointment', 'followup'].includes(type)) {
         return res.json({ ok: false, skipped: 'invalid' });
       }
       if (rateLimited(`to:${phone}:${number}:${type}`, 3, 60 * 60 * 1000) ||
@@ -220,20 +226,30 @@ export function registerSmsRoutes(app, getDb) {
       }
 
       const { data: row } = await getDb().from(TABLE).select('*').eq('doctor_phone', phone).maybeSingle();
-      const enabled = type === 'prescription' ? row?.sms_prescription_enabled : row?.sms_appointment_enabled;
+      const enabled =
+        type === 'prescription'
+          ? row?.sms_prescription_enabled
+          : type === 'followup'
+            ? row?.sms_followup_enabled
+            : row?.sms_appointment_enabled;
       if (!row || !enabled || !row.api_url || !row.api_key) return res.json({ ok: false, skipped: 'disabled' });
 
       const { data: doc } = await getDb().from('doctor_users').select('full_name').eq('phone', phone).maybeSingle();
       const rxId = clip(vars.rx_id, 40).replace(/[^A-Za-z0-9-]/g, '');
-      const message = fillTemplate(
+      const templateText =
         type === 'prescription'
           ? row.prescription_template || DEFAULT_TEMPLATES.prescription
-          : row.appointment_template || DEFAULT_TEMPLATES.appointment,
+          : type === 'followup'
+            ? row.followup_template || DEFAULT_TEMPLATES.followup
+            : row.appointment_template || DEFAULT_TEMPLATES.appointment;
+      const message = fillTemplate(
+        templateText,
         {
           doctor_name: clip(doc?.full_name || 'Doctor'),
           patient_name: clip(vars.patient_name),
           serial: clip(vars.serial, 10),
           date: clip(vars.date, 20),
+          next_visit: clip(vars.next_visit, 40),
           chamber: clip(vars.chamber, 80),
           rx_id: rxId,
           rx_link: rxId ? `${PUBLIC_BASE_URL}/?rx=${rxId}` : PUBLIC_BASE_URL

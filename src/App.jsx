@@ -1217,6 +1217,21 @@ export function App() {
           vars: { patient_name: patient?.name || '', rx_id: smsKey, date: patient?.date || '' }
         });
       }
+      const followupSentKey = `amar_rx_followup_sms_sent_${smsKey}`;
+      if (savedRecord && smsPhone && smsKey && String(nextVisit || '').trim() && !localStorage.getItem(followupSentKey)) {
+        localStorage.setItem(followupSentKey, '1');
+        sendSmsNotification({
+          doctorPhone: currentUser?.phone || doctor?.phone,
+          type: 'followup',
+          to: smsPhone,
+          vars: {
+            patient_name: patient?.name || '',
+            rx_id: smsKey,
+            date: patient?.date || '',
+            next_visit: String(nextVisit).trim()
+          }
+        });
+      }
     } catch {}
 
     // Mark active assistant queue patient as 'completed' when doctor clicks Print and Save

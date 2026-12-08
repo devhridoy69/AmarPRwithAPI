@@ -8,14 +8,19 @@ create table if not exists public.doctor_sms_settings (
   public_code text unique,
   sms_prescription_enabled boolean not null default false,
   sms_appointment_enabled boolean not null default false,
+  sms_followup_enabled boolean not null default false,
   api_url text default '',
   api_method text default 'GET',
   api_key text default '',
   sender_id text default '',
   prescription_template text,
   appointment_template text,
+  followup_template text,
   updated_at timestamptz default now()
 );
+
+alter table public.doctor_sms_settings add column if not exists sms_followup_enabled boolean not null default false;
+alter table public.doctor_sms_settings add column if not exists followup_template text;
 
 alter table public.doctor_sms_settings enable row level security;
 

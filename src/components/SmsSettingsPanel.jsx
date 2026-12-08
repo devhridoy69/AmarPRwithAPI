@@ -5,13 +5,15 @@ import { getSmsSettings, saveSmsSettings } from '../lib/smsClient';
 const DEFAULTS = {
   smsPrescriptionEnabled: false,
   smsAppointmentEnabled: false,
+  smsFollowupEnabled: false,
   apiUrl: '',
   apiMethod: 'GET',
   sender: '',
   apiKey: '',
   hasApiKey: false,
   prescriptionTemplate: '',
-  appointmentTemplate: ''
+  appointmentTemplate: '',
+  followupTemplate: ''
 };
 
 const Toggle = ({ checked, onChange, label, hint }) => (
@@ -116,7 +118,7 @@ export const SmsSettingsPanel = ({ currentUser }) => {
         <span>SMS Setup</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Toggle
           checked={s.smsPrescriptionEnabled}
           onChange={(v) => set({ smsPrescriptionEnabled: v })}
@@ -128,6 +130,12 @@ export const SmsSettingsPanel = ({ currentUser }) => {
           onChange={(v) => set({ smsAppointmentEnabled: v })}
           label="অ্যাপয়েন্টমেন্ট SMS"
           hint="রোগী অনলাইনে সিরিয়াল নিলে নিশ্চিতকরণ SMS পাবে।"
+        />
+        <Toggle
+          checked={s.smsFollowupEnabled}
+          onChange={(v) => set({ smsFollowupEnabled: v })}
+          label="ফলো-আপ SMS"
+          hint="প্রেসক্রিপশনে Next Visit / Follow-up দিলে রোগীর নম্বরে SMS যাবে।"
         />
       </div>
 
@@ -174,7 +182,7 @@ export const SmsSettingsPanel = ({ currentUser }) => {
       <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
         <p className="text-xs font-bold text-slate-800">SMS Body</p>
         <p className="text-[10.5px] text-slate-500">
-          প্লেসহোল্ডার: <code>{'{doctor_name}'}</code> <code>{'{patient_name}'}</code> <code>{'{serial}'}</code> <code>{'{date}'}</code> <code>{'{chamber}'}</code> <code>{'{rx_link}'}</code>
+          প্লেসহোল্ডার: <code>{'{doctor_name}'}</code> <code>{'{patient_name}'}</code> <code>{'{serial}'}</code> <code>{'{date}'}</code> <code>{'{next_visit}'}</code> <code>{'{chamber}'}</code> <code>{'{rx_link}'}</code>
         </p>
         <div>
           <label className="block text-[11px] font-semibold text-slate-700 mb-1">প্রেসক্রিপশন SMS</label>
@@ -183,6 +191,10 @@ export const SmsSettingsPanel = ({ currentUser }) => {
         <div>
           <label className="block text-[11px] font-semibold text-slate-700 mb-1">অ্যাপয়েন্টমেন্ট SMS</label>
           <textarea rows={3} className={input} value={s.appointmentTemplate} onChange={(e) => set({ appointmentTemplate: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-slate-700 mb-1">ফলো-আপ SMS</label>
+          <textarea rows={3} className={input} value={s.followupTemplate} onChange={(e) => set({ followupTemplate: e.target.value })} />
         </div>
       </div>
 
