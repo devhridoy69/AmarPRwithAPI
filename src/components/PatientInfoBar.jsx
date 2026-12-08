@@ -15,7 +15,14 @@ export const PatientInfoBar = ({
     onChange({ ...patient, [field]: value });
   };
 
-  const waitingPatients = queue.filter(item => item.status === 'waiting');
+  // Online bookings whose visit fee is not collected yet are not part of the live queue
+  const isPendingOnline = (item) =>
+    (item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')) &&
+    item.paymentStatus !== 'free' &&
+    !(Number(item.visitFee) > 0);
+  const activeQueue = queue.filter(item => !isPendingOnline(item));
+  const waitingPatients = activeQueue.filter(item => item.status === 'waiting');
+  const nextSerial = waitingPatients.reduce((m, i) => (m === null || Number(i.serialNo) < m ? Number(i.serialNo) : m), null);
 
   return (
     <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-3.5 sm:p-4 mb-4 transition-all">
@@ -33,7 +40,7 @@ export const PatientInfoBar = ({
           {waitingPatients.length > 0 && (
             <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 border border-emerald-300">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>{waitingPatients.length} Waiting in Queue</span>
+              <span>{waitingPatients.length} Remaining{nextSerial !== null ? ` • Next SL #${nextSerial}` : ''}</span>
             </span>
           )}
         </div>
@@ -46,9 +53,9 @@ export const PatientInfoBar = ({
               title="Open Assistant Serial & Appointments Queue"
             >
               <span>Serial & Queue</span>
-              {queue.length > 0 && (
-                <span className="bg-teal-700 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
-                  {queue.length}
+              {activeQueue.length > 0 && (
+                <span className="bg-teal-700 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black" title="Remaining / Total">
+                  {waitingPatients.length}/{activeQueue.length}
                 </span>
               )}
             </button>
