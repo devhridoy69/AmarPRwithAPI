@@ -135,8 +135,8 @@ export const SmsSettingsPanel = ({ currentUser }) => {
         <Toggle
           checked={s.smsFollowupEnabled}
           onChange={(v) => set({ smsFollowupEnabled: v })}
-          label="অটো ফলো-আপ SMS"
-          hint="ফলো-আপের দিন নির্ধারিত সময়ে অটো SMS যাবে; অফ থাকলে Dashboard বা Assistant Portal থেকে ম্যানুয়ালি পাঠানো যাবে।"
+          label="অটো ফলো-আপ SMS (১ দিন আগে)"
+          hint="ফলো-আপের ১ দিন আগে নির্ধারিত সময়ে অটো SMS যাবে; অফ থাকলে Dashboard বা Assistant Portal থেকে ম্যানুয়ালি পাঠানো যাবে।"
         />
       </div>
 

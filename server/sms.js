@@ -228,6 +228,7 @@ export async function runAutoFollowupDispatch(getDb, filterDoctorPhone = null) {
     const db = getDb();
     const nowBd = new Date(Date.now() + 6 * 3600 * 1000);
     const bdDate = nowBd.toISOString().slice(0, 10);
+    const bdTomorrow = new Date(nowBd.getTime() + 24 * 3600 * 1000).toISOString().slice(0, 10);
     const bdHour = nowBd.getUTCHours();
 
     let query = db.from(TABLE).select('*').eq('sms_followup_enabled', true);
@@ -285,9 +286,9 @@ export async function runAutoFollowupDispatch(getDb, filterDoctorPhone = null) {
           nextVisit: r.next_visit || fd.nextVisit || ''
         };
         const dueDate = resolveRecordFollowUpDueDate(rec);
-        if (dueDate !== bdDate) continue;
+        if (dueDate !== bdTomorrow) continue;
 
-        const key = `${r.id}:${bdDate}`;
+        const key = `${r.id}:${dueDate}`;
         if (existingMap[key] || memSentFollowups.has(`${phone}::${key}`)) continue;
 
         const patientPhone = fd.patient?.phone || '';
