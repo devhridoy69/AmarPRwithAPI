@@ -49,7 +49,36 @@ export const DoctorAssistantModal = ({
     return `${origin}/?book=${encodeURIComponent(cleanPhone)}`;
   }, [doctorPhone, doctor]);
 
-  // Load PIN and Queue on Open
+  // Permanent QR URL (always the public domain, so a printed QR never points to localhost)
+  const bookingQrUrl = useMemo(() => {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isLocal = !host || host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+    if (!isLocal) return patientBookingUrl;
+    const cleanPhone = String(doctorPhone || doctor?.phone || '').trim().replace(/\s+/g, '');
+    return `https://www.amarprescription.top/?book=${encodeURIComponent(cleanPhone)}`;
+  }, [patientBookingUrl, doctorPhone, doctor]);
+
+  const downloadBookingQr = () => {
+    const svg = document.getElementById('permanent-booking-qr');
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(svg);
+    const img = new Image();
+    img.onload = () => {
+      const size = 600;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, 20, 20, size - 40, size - 40);
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'Online-Appointment-QR.png';
+      a.click();
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  };
   useEffect(() => {
     if (!isOpen) return;
     const phone = doctorPhone || doctor?.phone;
@@ -398,6 +427,26 @@ export const DoctorAssistantModal = ({
                     {copiedPatientLink ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedPatientLink ? 'Copied!' : 'Copy Booking Link'}</span>
                   </button>
+                </div>
+
+                {/* Permanent QR for online appointment */}
+                <div className="flex items-center gap-4 pt-2 mt-1 border-t border-indigo-100">
+                  <div className="p-2 bg-white border border-indigo-200 rounded-xl shrink-0">
+                    <QRCodeSVG id="permanent-booking-qr" value={bookingQrUrl} size={110} level="H" includeMargin />
+                  </div>
+                  <div className="space-y-1.5 min-w-0">
+                    <p className="text-xs font-bold text-indigo-950">Permanent Appointment QR (স্থায়ী কিউআর কোড)</p>
+                    <p className="text-[11px] text-slate-600">
+                      এই QR কখনো বদলাবে না। প্রিন্ট করে চেম্বারে লাগিয়ে রাখুন, রোগী স্ক্যান করলেই সরাসরি অনলাইন সিরিয়াল নিতে পারবে।
+                    </p>
+                    <button
+                      type="button"
+                      onClick={downloadBookingQr}
+                      className="px-3 py-1.5 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-lg text-xs font-bold cursor-pointer"
+                    >
+                      Download QR (PNG)
+                    </button>
+                  </div>
                 </div>
               </div>
 
