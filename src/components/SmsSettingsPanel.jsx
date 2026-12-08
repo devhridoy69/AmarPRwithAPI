@@ -145,7 +145,7 @@ export const SmsSettingsPanel = ({ currentUser }) => {
           <div>
             <p className="text-xs font-bold text-teal-950">অটো ফলো-আপ SMS পাঠানোর সময় (বাংলাদেশ সময়)</p>
             <p className="text-[11px] text-slate-600 mt-0.5">
-              যেদিন রোগীর ফলো-আপ হবে সেদিন এই সময় অনুযায়ী অটো SMS পাঠানো হবে।
+              রোগীর ফলো-আপের ১ দিন আগে এই সময় অনুযায়ী অটো SMS পাঠানো হবে।
             </p>
           </div>
           <select
