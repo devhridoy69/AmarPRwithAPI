@@ -5,6 +5,7 @@ import {
   Trash2, ExternalLink, CalendarPlus, CheckCircle2, ChevronRight
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 import { 
   getDoctorAssistantPin, 
   setDoctorAssistantPin, 
@@ -42,21 +43,27 @@ export const DoctorAssistantModal = ({
     return `${origin}/?assistant=true&doc=${encodeURIComponent(cleanPhone)}`;
   }, [doctorPhone, doctor]);
 
-  // Patient Public Online Serial Booking Direct URL
-  const patientBookingUrl = useMemo(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.amarprescription.top';
-    const cleanPhone = String(doctorPhone || doctor?.phone || '').trim().replace(/\s+/g, '');
-    return `${origin}/?book=${encodeURIComponent(cleanPhone)}`;
-  }, [doctorPhone, doctor]);
+  // Patient Public Online Serial Booking Direct URL (uses a permanent unique code, never the phone number)
+  const [bookingCode, setBookingCode] = useState('');
+  useEffect(() => {
+    const phone = String(doctorPhone || doctor?.phone || '').trim();
+    if (!isOpen || !phone) return;
+    let alive = true;
+    getBookingCode(phone).then((code) => { if (alive && code) setBookingCode(code); });
+    return () => { alive = false; };
+  }, [isOpen, doctorPhone, doctor]);
 
+  const patientBookingUrl = useMemo(
+    () => (bookingCode ? buildBookingUrl(bookingCode) : ''),
+    [bookingCode]
+  );
   // Permanent QR URL (always the public domain, so a printed QR never points to localhost)
   const bookingQrUrl = useMemo(() => {
     const host = typeof window !== 'undefined' ? window.location.hostname : '';
     const isLocal = !host || host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
-    if (!isLocal) return patientBookingUrl;
-    const cleanPhone = String(doctorPhone || doctor?.phone || '').trim().replace(/\s+/g, '');
-    return `https://www.amarprescription.top/?book=${encodeURIComponent(cleanPhone)}`;
-  }, [patientBookingUrl, doctorPhone, doctor]);
+    if (!bookingCode) return '';
+    return isLocal ? buildBookingUrl(bookingCode, 'https://www.amarprescription.top') : patientBookingUrl;
+  }, [patientBookingUrl, bookingCode]);
 
   const downloadBookingQr = () => {
     const svg = document.getElementById('permanent-booking-qr');
@@ -432,7 +439,7 @@ export const DoctorAssistantModal = ({
                 {/* Permanent QR for online appointment */}
                 <div className="flex items-center gap-4 pt-2 mt-1 border-t border-indigo-100">
                   <div className="p-2 bg-white border border-indigo-200 rounded-xl shrink-0">
-                    <QRCodeSVG id="permanent-booking-qr" value={bookingQrUrl} size={110} level="H" includeMargin />
+                    <QRCodeSVG id="permanent-booking-qr" value={bookingQrUrl || 'https://www.amarprescription.top'} size={110} level="H" includeMargin />
                   </div>
                   <div className="space-y-1.5 min-w-0">
                     <p className="text-xs font-bold text-indigo-950">Permanent Appointment QR (স্থায়ী কিউআর কোড)</p>

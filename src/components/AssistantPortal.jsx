@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 import { 
   User, Phone, Calendar, Clock, Hash, Scale, HeartPulse, 
   CheckCircle2, Plus, Search, RefreshCw, Printer, AlertCircle, 
@@ -1255,9 +1256,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.amarprescription.top';
-                    const link = `${origin}/?book=${encodeURIComponent(session.doctorPhone)}`;
+                  onClick={async () => {
+                    const code = await getBookingCode(session.doctorPhone);
+                    if (!code) return;
+                    const link = buildBookingUrl(code);
                     navigator.clipboard?.writeText(link);
                     setCopiedOnlineLink(true);
                     setTimeout(() => setCopiedOnlineLink(false), 2500);

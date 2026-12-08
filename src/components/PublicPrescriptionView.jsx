@@ -14,6 +14,7 @@ import {
   cleanPhone
 } from '../lib/assistantSync';
 import { PrescriptionPreview } from './PrescriptionPreview';
+import { resolveBookingParam, sendSmsNotification } from '../lib/smsClient';
 import {
   getNextChamberDate,
   normalizeVisitingDays,
@@ -45,6 +46,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
   const [apptSubmitting, setApptSubmitting] = useState(false);
   const [apptError, setApptError] = useState('');
   const [bookedToken, setBookedToken] = useState(null);
+  const [resolvedBookPhone, setResolvedBookPhone] = useState('');
 
   useEffect(() => {
     async function loadData() {
@@ -70,8 +72,10 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
             setError(`প্রেসক্রিপশনটি পাওয়া যায়নি (${rxId})। ডাক্তার প্রেসক্রিপশনটি প্রিন্ট বা সেভ করলে ক্লাউড ডেটাবেজে সংরক্ষিত হয়ে এখানে পাওয়া যাবে।`);
           }
         } else if (bookDoctorPhone) {
-          const docInfo = await fetchDoctorInfoForAssistant(bookDoctorPhone);
+          const realPhone = await resolveBookingParam(bookDoctorPhone);
+          const docInfo = realPhone ? await fetchDoctorInfoForAssistant(realPhone) : null;
           if (docInfo) {
+            setResolvedBookPhone(realPhone);
             setDirectDoctorInfo(docInfo);
             setActiveMode('appointment');
           } else {
@@ -204,7 +208,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
   const patient = prescription?.patient || {};
   const rawDoctor = prescription?.doctor || prescription?.doctorProfile || directDoctorInfo || {};
   const resolvedDoctorPhone = cleanPhone(
-    bookDoctorPhone ||
+    resolvedBookPhone ||
     prescription?.doctorPhone ||
     prescription?.doctor_phone ||
     rawDoctor.phone ||
@@ -273,6 +277,17 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
         visitFee: ''
       });
       setBookedToken(saved);
+      sendSmsNotification({
+        doctorPhone: resolvedDoctorPhone,
+        type: 'appointment',
+        to: apptForm.phone.trim(),
+        vars: {
+          patient_name: apptForm.patientName.trim(),
+          serial: saved?.serialNo,
+          date: effectiveAppointmentDate,
+          chamber: doctor.chamberName || ''
+        }
+      });
     } catch (err) {
       console.error('Online booking error:', err);
       setApptError('সিরিয়াল বুক করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');

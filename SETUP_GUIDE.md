@@ -36,3 +36,7 @@
    NODE_ENV=production npm run start:api
    ```
 একই Node.js সার্ভার `dist/` থেকে ফ্রন্টএন্ড এবং `/api/*` থেকে ব্যাকএন্ড চালাবে।
+
+
+## SMS & permanent booking codes
+Run server/sql/doctor_sms_settings.sql once in the Supabase SQL Editor. It creates the server-only table doctor_sms_settings (API keys are never exposed to the browser). Then redeploy.

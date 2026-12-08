@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
+import { registerSmsRoutes } from './sms.js';
 
 const app = express();
 
@@ -163,5 +164,7 @@ app.post('/api/db/query', async (req, res) => {
     });
   }
 });
+
+registerSmsRoutes(app, getServerSupabase);
 
 export default app;

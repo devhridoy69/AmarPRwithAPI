@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   LayoutDashboard, History, CalendarCheck, Search, Eye, 
   Printer, Trash2, ArrowUpRight, User, Clock, CheckCircle2, 
@@ -8,6 +8,8 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { getPlanPermissions } from '../data/plansConfig';
 import { exportUserBackupZip } from '../lib/userBackupZip';
+import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
+import SmsSettingsPanel from './SmsSettingsPanel';
 
 export const DashboardModal = ({ 
   isOpen, 
@@ -31,11 +33,19 @@ export const DashboardModal = ({
   const [isBackingUpZip, setIsBackingUpZip] = useState(false);
   const [copiedQrLink, setCopiedQrLink] = useState(false);
 
-  const permanentBookingUrl = useMemo(() => {
-    const rawPhone = String(currentUser?.phone || currentUser?.doctor_profile?.phone || '').trim().replace(/\s+/g, '');
-    if (!rawPhone || typeof window === 'undefined') return '';
-    return `${window.location.origin}/?book=${encodeURIComponent(rawPhone)}`;
-  }, [currentUser]);
+  const [bookingCode, setBookingCode] = useState('');
+  useEffect(() => {
+    const rawPhone = String(currentUser?.phone || currentUser?.doctor_profile?.phone || '').trim();
+    if (!isOpen || !rawPhone) return;
+    let alive = true;
+    getBookingCode(rawPhone).then((c) => { if (alive && c) setBookingCode(c); });
+    return () => { alive = false; };
+  }, [isOpen, currentUser]);
+
+  const permanentBookingUrl = useMemo(
+    () => (bookingCode ? buildBookingUrl(bookingCode) : ''),
+    [bookingCode]
+  );
 
   const handleDownloadPermanentQr = () => {
     const svgEl = document.getElementById('doctor-permanent-appt-qr');
@@ -413,11 +423,23 @@ export const DashboardModal = ({
               </span>
             )}
           </button>
+
+          <button
+            onClick={() => setActiveTab('sms')}
+            className={`flex items-center gap-2 px-4 py-2.5 border-b-2 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'sms'
+                ? 'border-teal-400 text-teal-700 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-t-lg'
+            }`}
+          >
+            <span>SMS Setup</span>
+          </button>
         </div>
 
         {/* Body Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           
+          {activeTab === 'sms' && <SmsSettingsPanel currentUser={currentUser} />}
           {/* ===================== TAB 1: OVERVIEW ===================== */}
           {activeTab === 'overview' && (
             <div className="space-y-4">

@@ -10,6 +10,7 @@ import MobileSectionTabs from './components/MobileSectionTabs';
 const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'));
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
+import { sendSmsNotification } from './lib/smsClient';
 const AdminPanelModal = lazy(() => import('./components/AdminPanelModal'));
 const PublicPrescriptionView = lazy(() => import('./components/PublicPrescriptionView'));
 const PricingModal = lazy(() => import('./components/PricingModal'));
@@ -1200,7 +1201,23 @@ export function App() {
     }
 
     // Auto-save to patient records upon print so history is always current
-    saveCurrentPrescriptionToHistory();
+    const savedRecord = saveCurrentPrescriptionToHistory();
+
+    // Prescription SMS (only if doctor enabled it server-side and patient has a number; once per prescription)
+    try {
+      const smsPhone = String(patient?.phone || '').trim();
+      const smsKey = savedRecord?.patient?.rxId || patient?.rxId;
+      const sentKey = `amar_rx_sms_sent_${smsKey}`;
+      if (savedRecord && smsPhone && smsKey && !localStorage.getItem(sentKey)) {
+        localStorage.setItem(sentKey, '1');
+        sendSmsNotification({
+          doctorPhone: currentUser?.phone || doctor?.phone,
+          type: 'prescription',
+          to: smsPhone,
+          vars: { patient_name: patient?.name || '', rx_id: smsKey, date: patient?.date || '' }
+        });
+      }
+    } catch {}
 
     // Mark active assistant queue patient as 'completed' when doctor clicks Print and Save
     const docPhone = currentUser?.phone || doctor?.phone;
