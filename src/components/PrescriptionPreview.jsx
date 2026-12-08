@@ -172,8 +172,8 @@ export const PrescriptionPreview = ({
                           includeMargin={false}
                         />
                       </div>
-                      <span className="text-[7.5px] font-bold text-teal-900 tracking-tight mt-1 whitespace-nowrap">
-                        Scan To Download Prescription
+                      <span className="text-[7px] font-bold text-teal-900 tracking-tight leading-tight text-center mt-1 max-w-[100px]">
+                        প্রেসক্রিপশন এর PDF ও সিরিয়াল নিতে স্ক্যান করুন
                       </span>
                     </div>
                   ) : (
@@ -467,8 +467,8 @@ export const PrescriptionPreview = ({
                           includeMargin={false}
                         />
                       </div>
-                      <span className={`${isUltraTight ? 'text-[6.5px]' : 'text-[7.5px]'} font-bold text-teal-900 tracking-tight mt-0.5 whitespace-nowrap`}>
-                        Scan To Download Prescription
+                      <span className={`${isUltraTight ? 'text-[6.5px]' : 'text-[7px]'} font-bold text-teal-900 tracking-tight leading-tight text-center mt-0.5 max-w-[100px]`}>
+                        প্রেসক্রিপশন এর PDF ও সিরিয়াল নিতে স্ক্যান করুন
                       </span>
                     </div>
                   ) : (
@@ -697,7 +697,7 @@ export const PrescriptionPreview = ({
                           />
                         </div>
                         <span className={`${isUltraTight ? 'text-[6.5px]' : 'text-[7.5px]'} font-bold text-teal-900 tracking-tight mt-0.5 whitespace-nowrap`}>
-                          Scan To Download Prescription
+                          প্রেসক্রিপশন এর PDF ও সিরিয়াল নিতে স্ক্যান করুন
                         </span>
                       </div>
                     ) : (
@@ -757,8 +757,6 @@ export const PrescriptionPreview = ({
                 <div className="flex items-center justify-center gap-2 font-medium text-slate-500 flex-wrap text-[9.5px] leading-tight">
                   <img src="/logo.png" alt="AmarPrescription" className="h-3.5 w-auto object-contain inline-block" />
                   <span>Digital Prescription generated via <a href="https://www.amarprescription.top" target="_blank" rel="noopener noreferrer" className="font-bold text-teal-800 hover:underline">AmarPrescription</a></span>
-                  <span className="text-slate-400">•</span>
-                  <span className="font-bold text-teal-900">Powered by Ayan Technology</span>
                   <span className="text-slate-400">|</span>
                   <span className="text-slate-600">Support: <span className="font-semibold text-slate-800 font-mono">01780-960370</span></span>
                 </div>
@@ -795,6 +793,9 @@ export const PrescriptionPreview = ({
           @page {
             size: ${settings.paperSize === 'Letter' ? 'letter' : 'A4'} portrait;
             margin: 0mm !important;
+          }
+          body > *:not(#root) {
+            display: none !important;
           }
           html, body, #root, #root > div, main, main > div, div.print\:static {
             margin: 0 !important;

@@ -181,6 +181,7 @@ export const ClinicalSection = ({
 
   const handleRemovePresetComplaint = (text, e) => {
     if (e) e.stopPropagation();
+    if (!window.confirm(`Are you sure you want to delete "${text}" permanently?`)) return;
     const updated = complaintsList.filter(item => item !== text);
     setComplaintsList(updated);
     try {
@@ -203,6 +204,7 @@ export const ClinicalSection = ({
 
   const handleRemovePresetDiagnosis = (text, e) => {
     if (e) e.stopPropagation();
+    if (!window.confirm(`Are you sure you want to delete "${text}" permanently?`)) return;
     const updated = diagnosesList.filter(item => item !== text);
     setDiagnosesList(updated);
     try {

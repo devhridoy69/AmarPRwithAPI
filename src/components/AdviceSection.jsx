@@ -68,6 +68,7 @@ export const AdviceSection = ({
 
   const handleRemoveFollowUpPreset = (presetToRemove, e) => {
     if (e) e.stopPropagation();
+    if (!window.confirm(`Are you sure you want to delete "${presetToRemove.label || presetToRemove.value}" permanently?`)) return;
     const updated = followUpPresets.filter(p => p.label !== presetToRemove.label && p.value !== presetToRemove.value);
     setFollowUpPresets(updated);
     try {
@@ -90,6 +91,7 @@ export const AdviceSection = ({
 
   const handleRemovePresetAdvice = (text, e) => {
     if (e) e.stopPropagation();
+    if (!window.confirm(`Are you sure you want to delete "${text}" permanently?`)) return;
     const updated = advicesList.filter(item => item !== text);
     setAdvicesList(updated);
     try {
