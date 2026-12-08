@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   User, Phone, Calendar, Clock, Hash, Scale, HeartPulse, 
   CheckCircle2, Plus, Search, RefreshCw, Printer, AlertCircle, 
@@ -449,7 +450,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
   };
 
   // Filtered Queue list
-  const currentList = activeTab === 'appointments' ? apptList : todayQueue;
+  // Online bookings stay in the Advance/Online tab until the visit fee is collected
+  const isPendingOnline = (item) =>
+    (item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')) &&
+    item.paymentStatus !== 'free' &&
+    !(Number(item.visitFee) > 0);
+  const queueList = useMemo(() => todayQueue.filter(i => !isPendingOnline(i)), [todayQueue]);
+  const currentList = activeTab === 'appointments' ? apptList : queueList;
   const filteredList = useMemo(() => {
     if (!searchTerm.trim()) return currentList;
     const q = searchTerm.toLowerCase();
@@ -462,12 +469,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
   // Statistics
   const stats = useMemo(() => {
-    const total = todayQueue.length;
-    const waiting = todayQueue.filter(i => i.status === 'waiting').length;
-    const inChamber = todayQueue.filter(i => i.status === 'in_consultation').length;
-    const completed = todayQueue.filter(i => i.status === 'completed').length;
+    const total = queueList.length;
+    const waiting = queueList.filter(i => i.status === 'waiting').length;
+    const inChamber = queueList.filter(i => i.status === 'in_consultation').length;
+    const completed = queueList.filter(i => i.status === 'completed').length;
     return { total, waiting, inChamber, completed };
-  }, [todayQueue]);
+  }, [queueList]);
 
   // ==========================================
   // RENDER: Assistant Login Screen
@@ -766,7 +773,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   onClick={() => document.getElementById('assistant-queue-card')?.scrollIntoView({ behavior: 'smooth' })}
                   className="md:hidden text-[11px] bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer shrink-0"
                 >
-                  তালিকা ({todayQueue.length}) ↓
+                  তালিকা ({queueList.length}) ↓
                 </button>
                 <span className="hidden md:inline-block text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-bold">
                   ট্যাব ও মোবাইল ফ্রেন্ডলি
@@ -1274,7 +1281,9 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       <div
                         key={item.id}
                         onClick={() => {
-                          if (isTodayItem) {
+                          if (isPendingOnline(item)) {
+                            setEditingPatient({ ...item, paymentStatus: 'paid', visitFee: '' });
+                          } else if (isTodayItem) {
                             setActiveTab('queue');
                           } else {
                             setSelectedApptDate(item.appointmentDate);
@@ -1299,7 +1308,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                             : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
                         }`}>
-                          {isTodayItem ? 'আজকে (Today)' : item.appointmentDate}
+                          {isPendingOnline(item) ? 'Collect Visit' : (isTodayItem ? 'আজকে (Today)' : item.appointmentDate)}
                         </span>
                       </div>
                     );
@@ -1722,10 +1731,16 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
           MODAL: THERMAL PRINTER FRIENDLY APPOINTMENT TOKEN SLIP
           (Matches Exact Bissoy / Chamber Token Slip Sample)
           ======================================================== */}
-      {tokenSlipPatient && (
+      {tokenSlipPatient && createPortal(
         <>
           {/* Thermal Print Injected Stylesheet: ONLY prints #thermal-printable-token */}
           <style dangerouslySetInnerHTML={{ __html: `
+            #thermal-printable-token {
+              font-family: ${thermalFontFamily} !important;
+            }
+            #thermal-printable-token * {
+              font-family: inherit !important;
+            }
             @media print {
               @page {
                 size: 80mm auto;
@@ -1739,16 +1754,26 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
               }
-              body * {
-                visibility: hidden !important;
+              #root {
+                display: none !important;
+              }
+              .thermal-overlay, .thermal-card {
+                position: static !important;
+                display: block !important;
+                background: #fff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                max-width: none !important;
+                width: auto !important;
+                overflow: visible !important;
               }
               #thermal-printable-token, #thermal-printable-token * {
                 visibility: visible !important;
               }
               #thermal-printable-token {
-                position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
+                position: static !important;
                 width: 76mm !important;
                 max-width: 80mm !important;
                 min-width: 58mm !important;
@@ -1769,8 +1794,8 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
           `}} />
 
           {/* Screen Modal Overlay */}
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto animate-in fade-in">
-            <div className="bg-slate-100 rounded-3xl shadow-2xl max-w-sm w-full p-4 border border-slate-300 my-auto text-slate-800 print:bg-transparent print:border-none print:shadow-none print:p-0">
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto animate-in fade-in thermal-overlay">
+            <div className="thermal-card bg-slate-100 rounded-3xl shadow-2xl max-w-sm w-full p-4 border border-slate-300 my-auto text-slate-800 print:bg-transparent print:border-none print:shadow-none print:p-0">
               
               {/* Screen Top Bar */}
               <div className="no-print flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
@@ -1996,7 +2021,8 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
 
     </div>
