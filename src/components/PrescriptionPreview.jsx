@@ -615,7 +615,7 @@ export const PrescriptionPreview = ({
                   {nextVisit && (
                     <div className={`inline-block text-left bg-teal-50/70 ${isUltraTight ? 'p-1' : 'p-1.5'} rounded-lg border border-teal-100`}>
                       <span className={`block ${isUltraTight ? 'text-[8.5px]' : 'text-[10px]'} font-bold text-teal-900 uppercase`}>
-                        পরবর্তী সাক্ষাত (Next Visit) :
+                        পরবর্তী পরামর্শের তারিখ (Next Consultation Date) :
                       </span>
                       <span className={`font-bold ${isUltraTight ? 'text-[10px]' : 'text-xs'} text-teal-950`}>
                         {nextVisit}
@@ -668,14 +668,14 @@ export const PrescriptionPreview = ({
                 </div>
               )}
 
-              {/* Format 2 & Format 4: Bottom QR Code (Format 2 right beside Next Visit; Format 4 centered) */}
+              {/* Format 2 & Format 4: Bottom QR Code (Format 2 right beside Next Consultation Date; Format 4 centered) */}
               {(settings.format === 'format2' || settings.format === 'format4') ? (
                 <div className={`${settings.format === 'format4' ? 'col-span-12 justify-center' : (nextVisit ? 'col-span-6 justify-end' : 'col-span-4 justify-end')} flex items-end gap-3`}>
                   {settings.format === 'format2' && nextVisit && (
                     <div className="flex-1 max-w-[240px]">
                       <div className={`text-left bg-teal-50/70 ${isUltraTight ? 'p-1' : 'p-1.5'} rounded-lg border border-teal-100`}>
                         <span className={`block ${isUltraTight ? 'text-[8.5px]' : 'text-[10px]'} font-bold text-teal-900 uppercase`}>
-                          পরবর্তী সাক্ষাত (Next Visit) :
+                          পরবর্তী পরামর্শের তারিখ (Next Consultation Date) :
                         </span>
                         <span className={`font-bold ${isUltraTight ? 'text-[10px]' : 'text-xs'} text-teal-950`}>
                           {nextVisit}
@@ -723,12 +723,12 @@ export const PrescriptionPreview = ({
                   </div>
                 </div>
               ) : (
-                /* Format 1 / Default Next Visit Area */
+                /* Format 1 / Default Next Consultation Date Area */
                 nextVisit && (
                   <div className="col-span-4 flex flex-col justify-end text-right">
                     <div className={`text-left bg-teal-50/70 ${isUltraTight ? 'p-1' : 'p-1.5'} rounded-lg border border-teal-100`}>
                       <span className={`block ${isUltraTight ? 'text-[8.5px]' : 'text-[10px]'} font-bold text-teal-900 uppercase`}>
-                        পরবর্তী সাক্ষাত (Next Visit) :
+                        পরবর্তী পরামর্শের তারিখ (Next Consultation Date) :
                       </span>
                       <span className={`font-bold ${isUltraTight ? 'text-[10px]' : 'text-xs'} text-teal-950`}>
                         {nextVisit}

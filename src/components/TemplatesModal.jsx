@@ -907,7 +907,7 @@ export const TemplatesModal = ({
                 </div>
                 <div className="space-y-2">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Next Visit</label>
+                    <label className="block font-bold text-slate-700 mb-1">Next Consultation Date</label>
                     <div className="flex flex-wrap gap-1 mb-1">
                       {['৩ দিন পর', '৭ দিন পর', '১৫ দিন পর', '১ মাস পর'].map(nv => (
                         <button

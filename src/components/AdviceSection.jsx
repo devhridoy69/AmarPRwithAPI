@@ -239,12 +239,12 @@ export const AdviceSection = ({
 
         <hr className="border-slate-100" />
 
-        {/* Next Visit / Follow-up */}
+        {/* Next Consultation Date / Follow-up */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-teal-600" /> Next Visit
+                <Calendar className="w-3.5 h-3.5 text-teal-600" /> Next Consultation Date
               </label>
               {nextVisit?.trim() && !followUpPresets.some(p => p.label === nextVisit.trim() || p.value === nextVisit.trim()) && (
                 <button

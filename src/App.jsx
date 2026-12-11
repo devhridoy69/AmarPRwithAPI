@@ -1664,7 +1664,7 @@ export function App() {
                 />
               </div>
 
-              {/* Advice & Next Visit */}
+              {/* Advice & Next Consultation Date */}
               <div className={`transition-all ${mobileTab !== 'advice' ? 'hidden md:block' : 'block'}`}>
                 <AdviceSection
                   adviceList={adviceList}

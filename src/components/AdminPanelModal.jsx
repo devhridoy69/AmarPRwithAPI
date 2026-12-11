@@ -3369,7 +3369,7 @@ export const AdminPanelModal = ({
                             )}
                             <div className="flex items-center gap-3 text-[10px] text-slate-500 font-mono">
                               <span>তারিখ: {rx.date}</span>
-                              {rx.nextVisit && <span>পরবর্তী সাক্ষাৎ: {rx.nextVisit}</span>}
+                              {rx.nextVisit && <span>পরবর্তী পরামর্শের তারিখ: {rx.nextVisit}</span>}
                               <span>ওষুধ সংখ্যা: {rx.medicinesCount}</span>
                             </div>
                           </div>
