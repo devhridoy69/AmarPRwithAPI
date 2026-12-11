@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
-import { fetchSinglePrescriptionForPublic } from '../lib/supabase';
+import { fetchSinglePrescriptionForPublic, fetchChamberProfilesFromCloud } from '../lib/supabase';
 import { 
   fetchDoctorInfoForAssistant, 
   saveAppointmentToCloud, 
@@ -20,6 +20,37 @@ import {
   normalizeVisitingDays,
   formatVisitingDaysLabelBn
 } from '../lib/chamberSchedule';
+
+/**
+ * Normalize a chamber list (cloud row sys_doctor_chambers / local cache
+ * amar_rx_chambers_<phone>) into { id, chamberName, chamberAddress,
+ * visitingHours, visitingDays, appointmentPhone }. Chambers saved by the
+ * app (ChamberModal) carry chamberName/chamberAddress/visitingHours/
+ * visitingDays; older records may use snake_case keys. Entries without a
+ * name are dropped, duplicate ids are dropped.
+ */
+function normalizeChamberList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seenIds = new Set();
+  list.forEach((c, i) => {
+    if (!c || typeof c !== 'object') return;
+    const chamberName = String(c.chamberName || c.chamber_name || c.name || '').trim();
+    if (!chamberName) return;
+    const id = String(c.id || `chamber_${i}`);
+    if (seenIds.has(id)) return;
+    seenIds.add(id);
+    out.push({
+      id,
+      chamberName,
+      chamberAddress: String(c.chamberAddress || c.chamber_address || c.address || '').trim(),
+      visitingHours: String(c.visitingHours || c.visiting_hours || '').trim(),
+      visitingDays: normalizeVisitingDays(c.visitingDays || c.visiting_days || []),
+      appointmentPhone: String(c.appointmentPhone || c.appointment_phone || c.chamberPhone || '').trim()
+    });
+  });
+  return out;
+}
 
 export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, onBackToApp = null }) => {
   const [prescription, setPrescription] = useState(null);
@@ -47,6 +78,15 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
   const [apptError, setApptError] = useState('');
   const [bookedToken, setBookedToken] = useState(null);
   const [resolvedBookPhone, setResolvedBookPhone] = useState('');
+
+  // Doctor's chambers (for the chamber selector on the booking page).
+  // Loaded from the cloud row sys_doctor_chambers (same source the app
+  // uses), with the per-doctor localStorage cache as fallback. Empty until
+  // loaded — the booking page keeps showing the doctor's single chamber
+  // from their profile in the meantime, so a slow/failed load never
+  // breaks the form.
+  const [chambers, setChambers] = useState([]);
+  const [selectedChamberId, setSelectedChamberId] = useState('');
 
   useEffect(() => {
     async function loadData() {
@@ -94,6 +134,59 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
 
     loadData();
   }, [rxId, bookDoctorPhone]);
+
+  // Load the doctor's chamber list once their phone is known (booking link
+  // or the loaded prescription). Cloud first, local cache as fallback.
+  // Default selection: the doctor's active chamber (amar_rx_active_chamber),
+  // else the chamber matching the profile's chamber name, else the first.
+  useEffect(() => {
+    const phone = cleanPhone(
+      resolvedBookPhone ||
+      prescription?.doctorPhone ||
+      prescription?.doctor_phone ||
+      ''
+    );
+    if (!phone) return;
+    let alive = true;
+    (async () => {
+      let list = null;
+      try {
+        list = await fetchChamberProfilesFromCloud(phone);
+      } catch {}
+      if (!Array.isArray(list) || list.length === 0) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(`amar_rx_chambers_${phone}`) || '[]');
+          if (Array.isArray(cached) && cached.length > 0) list = cached;
+        } catch {}
+      }
+      if (!alive) return;
+      const normalized = normalizeChamberList(list);
+      setChambers(normalized);
+      if (normalized.length === 0) {
+        setSelectedChamberId('');
+        return;
+      }
+      let def = '';
+      try {
+        const activeId = localStorage.getItem(`amar_rx_active_chamber_${phone}`);
+        if (activeId && normalized.some((c) => c.id === activeId)) def = activeId;
+      } catch {}
+      if (!def) {
+        const profileName = String(
+          directDoctorInfo?.chamberName ||
+          prescription?.doctor?.chamberName ||
+          prescription?.doctorProfile?.chamberName ||
+          ''
+        ).trim();
+        const byName = profileName
+          ? normalized.find((c) => c.chamberName === profileName)
+          : null;
+        if (byName) def = byName.id;
+      }
+      setSelectedChamberId(def || normalized[0].id);
+    })();
+    return () => { alive = false; };
+  }, [resolvedBookPhone, prescription, directDoctorInfo]);
 
   // Direct High-Resolution PDF Download to Phone/PC Storage
   const handleDownloadDirectPDF = async () => {
@@ -215,6 +308,16 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
     ''
   );
 
+  // Selected chamber: when the doctor has chambers loaded, the selected
+  // one (default = active / first) overrides the profile's single chamber
+  // fields — name, address, hours and visiting days all follow the
+  // selection, so the date, the serial payload and the SMS all record the
+  // chamber the patient picked. With no chambers list loaded, this is
+  // null and the doctor's own profile values are used unchanged.
+  const selectedChamber = chambers.length > 0
+    ? (chambers.find((c) => c.id === selectedChamberId) || chambers[0])
+    : null;
+
   const doctor = {
     name: rawDoctor.name || rawDoctor.full_name || rawDoctor.doctorName || 'ডাক্তার',
     degrees: rawDoctor.degrees || rawDoctor.qualifications || '',
@@ -222,10 +325,12 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
     workplace: rawDoctor.workplace || rawDoctor.designation || '',
     bmdcReg: rawDoctor.bmdcReg || rawDoctor.bmdc_reg || rawDoctor.bmdc_reg_no || '',
     phone: resolvedDoctorPhone || rawDoctor.phone || '',
-    chamberName: rawDoctor.chamberName || rawDoctor.chamber_name || '',
-    chamberAddress: rawDoctor.chamberAddress || rawDoctor.chamber_address || rawDoctor.address || '',
-    visitingHours: rawDoctor.visitingHours || rawDoctor.visiting_hours || '',
-    visitingDays: normalizeVisitingDays(rawDoctor.visitingDays || rawDoctor.visiting_days || []),
+    chamberName: selectedChamber?.chamberName || rawDoctor.chamberName || rawDoctor.chamber_name || '',
+    chamberAddress: selectedChamber?.chamberAddress || rawDoctor.chamberAddress || rawDoctor.chamber_address || rawDoctor.address || '',
+    visitingHours: selectedChamber?.visitingHours || rawDoctor.visitingHours || rawDoctor.visiting_hours || '',
+    visitingDays: (selectedChamber && selectedChamber.visitingDays.length > 0)
+      ? selectedChamber.visitingDays
+      : normalizeVisitingDays(rawDoctor.visitingDays || rawDoctor.visiting_days || []),
     serialPhone: rawDoctor.serialPhone || rawDoctor.appointmentPhone || rawDoctor.chamberPhone || rawDoctor.serial_phone || rawDoctor.appointment_phone || '',
     emergencyNote: rawDoctor.emergencyNote || rawDoctor.emergency_note || '',
     show_qr: rawDoctor.show_qr !== undefined ? rawDoctor.show_qr : true,
@@ -449,12 +554,35 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
           <div className="max-w-lg mx-auto space-y-4">
             {/* Doctor & Chamber Profile Header Card */}
             <div className="bg-gradient-to-br from-teal-900 via-slate-900 to-indigo-950 text-white rounded-3xl p-5 sm:p-6 shadow-lg border border-teal-500/20">
-              {doctor.chamberName && (
+              {/* Chamber: one chamber -> static badge as before. More than
+                  one chamber -> the patient picks the chamber; the badge
+                  name sits under the select control and everything below
+                  (address, visiting days, serial) follows the selection. */}
+              {chambers.length > 1 ? (
+                <div className="mb-2.5">
+                  <label htmlFor="booking-chamber-select" className="flex items-center gap-1.5 text-[11px] font-bold text-teal-200 mb-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-teal-300" />
+                    <span>চেম্বার নির্বাচন করুন (Select Chamber)</span>
+                  </label>
+                  <select
+                    id="booking-chamber-select"
+                    value={selectedChamber?.id || ''}
+                    onChange={(e) => setSelectedChamberId(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-white/10 border border-white/25 rounded-xl text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-teal-400 cursor-pointer"
+                  >
+                    {chambers.map((c) => (
+                      <option key={c.id} value={c.id} className="text-slate-900">
+                        {c.chamberName}{c.chamberAddress ? ` — ${c.chamberAddress}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : doctor.chamberName ? (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-teal-200 text-[11px] font-bold mb-2.5">
                   <Building2 className="w-3.5 h-3.5 text-teal-300" />
                   <span>{doctor.chamberName}</span>
                 </div>
-              )}
+              ) : null}
               <h1 className="text-lg sm:text-xl font-black tracking-tight leading-snug">
                 {doctor.name}
               </h1>
@@ -514,6 +642,12 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                     <span className="text-slate-500 font-semibold">তারিখ:</span>
                     <span className="font-bold font-mono text-indigo-700">{bookedToken.appointmentDate}</span>
                   </div>
+                  {doctor.chamberName && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500 font-semibold shrink-0">চেম্বার:</span>
+                      <span className="font-bold text-slate-900 text-right">{doctor.chamberName}</span>
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-[11px] text-slate-500">
