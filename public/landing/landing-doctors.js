@@ -36,9 +36,12 @@
  *
  * Categories: the same cloud row also carries `categories` (the built-in
  * three plus any custom categories added in the Admin Panel). This script
- * rebuilds the category select and filter buttons from that list, so a
- * newly added category appears as a filter on the landing page. If the row
- * has no categories, the baked-in select/buttons stay untouched.
+ * rebuilds the category select and filter buttons from that list — but
+ * ONLY for categories that actually have at least one managed doctor.
+ * A category with no doctor (e.g. Skin or Surgery when the only added
+ * doctor is a Child Specialist) must not show as a chip at all; "All
+ * Doctors" always shows. If the row has no categories, the baked-in
+ * select/buttons stay untouched.
  *
  * Appointment links: a doctor may have an `appointmentLink` (set in the
  * Admin Panel when the doctor is added/edited) pointing at the doctor's
@@ -433,12 +436,49 @@
     return bn && cat.labelBn ? cat.labelBn : cat.label;
   }
 
+  // Only categories that actually have a doctor show as a filter chip /
+  // select option. The cloud row carries every category ever created
+  // (the built-ins plus any custom category added in the Admin Panel),
+  // but Hridoy only wants the ones his added doctors belong to — an
+  // empty category (no doctor in it) must not show. "All Doctors" is
+  // not a category: it is always rendered separately by the callers.
+  // A doctor whose category id is missing from the category list still
+  // gets a chip, labelled with the id itself, so no doctor ever becomes
+  // unfilterable. Returns [] when no doctor has any category.
+  function usedCategories(categories, doctors) {
+    var used = {};
+    (Array.isArray(doctors) ? doctors : []).forEach(function (d) {
+      var id = String((d && d.category) || '').trim().toLowerCase();
+      if (id) used[id] = true;
+    });
+    var out = [];
+    (Array.isArray(categories) ? categories : []).forEach(function (cat) {
+      if (!cat || !cat.id) return;
+      var id = String(cat.id).trim().toLowerCase();
+      if (used[id]) out.push(cat);
+    });
+    Object.keys(used).forEach(function (id) {
+      var known = false;
+      out.forEach(function (c) { if (String(c.id).trim().toLowerCase() === id) known = true; });
+      if (!known) {
+        var label = id.charAt(0).toUpperCase() + id.slice(1);
+        out.push({ id: id, label: label, labelBn: label });
+      }
+    });
+    return out;
+  }
+
   // Rebuild the category select + filter buttons from the managed category
   // list (built-ins + custom categories from the Admin Panel). The baked-in
   // options/buttons are left alone until a managed list arrives, so the
-  // page still works when the cloud row has no categories yet.
+  // page still works when the cloud row has no categories yet. Callers
+  // pass only categories that have at least one doctor (see
+  // usedCategories); an empty array is a real managed state (no category
+  // has a doctor), so it renders "All Doctors" only instead of leaving
+  // the baked-in chips. A non-array means "not known yet" — leave the
+  // baked-in filter untouched.
   function renderCategoryFilter(categories) {
-    if (!Array.isArray(categories) || categories.length === 0) return;
+    if (!Array.isArray(categories)) return;
     currentCategories = categories;
     if (currentFilter !== 'all' && !categories.some(function (c) { return c.id === currentFilter; })) {
       currentFilter = 'all';
@@ -877,12 +917,14 @@
 
   // Rebuild the hero specialty chips from the managed category list, so a
   // custom category added in the Admin Panel is filterable in the hero
-  // too. Keeps the current selection when it still exists. If no managed
-  // categories are known, the baked-in chips stay untouched.
+  // too. Keeps the current selection when it still exists. Only
+  // categories with at least one managed doctor are passed in (see
+  // usedCategories); an empty array renders "All Doctors" only. If no
+  // managed categories are known, the baked-in chips stay untouched.
   function renderHeroChips(categories) {
     var group = document.querySelector('.book-chips');
     if (!group) return;
-    if (!Array.isArray(categories) || categories.length === 0) return;
+    if (!Array.isArray(categories)) return;
     var bn = isBn();
     var allText = bn ? 'সব ডাক্তার' : 'All Doctors';
     if (heroCat !== 'all' && !categories.some(function (c) { return c.id === heroCat; })) {
@@ -1027,11 +1069,14 @@
         // A row that exists with an empty list is a real admin choice
         // (all doctors removed), so render the empty list.
         if (!Array.isArray(doctors)) return false;
-        // Categories (built-ins + custom) live in the same row: rebuild
-        // the filter from them first, so a new category is filterable.
+        // Categories (built-ins + custom) live in the same row. Only the
+        // categories that actually have a doctor show as chips — an empty
+        // category must not appear, so the list is filtered against the
+        // managed doctors below before anything is rendered.
         var cats = row.full_data.categories;
+        var cleanCats = [];
         if (Array.isArray(cats)) {
-          var cleanCats = cats
+          cleanCats = cats
             .filter(function (c) { return c && (c.id || c.label); })
             .map(function (c) {
               return {
@@ -1041,7 +1086,6 @@
               };
             })
             .filter(function (c) { return c.id && c.label; });
-          renderCategoryFilter(cleanCats);
         }
         var clean = doctors
           .filter(function (d) { return d && d.name && d.specialty; })
@@ -1078,6 +1122,11 @@
               appointment_phone: String(d.appointment_phone || '').trim()
             };
           });
+        // Only categories with at least one managed doctor become chips /
+        // select options (hero + Our Doctors). A doctor added later in a
+        // new category makes that chip appear on the next load, and
+        // removing the last doctor of a category makes it disappear.
+        renderCategoryFilter(usedCategories(cleanCats, clean));
         var rendered = renderManagedDoctors(clean);
         if (rendered) {
           // Hero card: re-render from the same managed list, so admin
