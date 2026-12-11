@@ -27,6 +27,10 @@
 //   photoUrl   — optional photo URL. Empty means the landing page keeps the
 //                photo it already has for that doctor (matched by name), or
 //                shows initials when there is no existing photo.
+//   appointmentLink — optional link to the doctor's main appointment tab
+//                (set in the Admin Panel when the doctor is added/edited).
+//                Empty means booking stays on the WhatsApp serial flow.
+//                Only http(s) links are kept; anything else is dropped.
 //
 // Category shape: { id, label, labelBn } — label is English, labelBn Bangla.
 
@@ -38,6 +42,21 @@ export const LANDING_DOCTOR_CATEGORIES = [
 
 // Built-in category ids — these can never be deleted from the admin panel.
 export const BUILTIN_LANDING_CATEGORY_IDS = LANDING_DOCTOR_CATEGORIES.map((c) => c.id);
+
+// Keep only safe appointment links: http(s) URLs, nothing else.
+// Accepts the raw admin input and returns a trimmed http(s) URL or ''.
+// javascript:, data:, vbscript: and other schemes are dropped.
+export function sanitizeAppointmentLink(url) {
+  const value = String(url || '').trim();
+  if (!value) return '';
+  if (!/^https?:\/\//i.test(value)) return '';
+  return value;
+}
+
+export function normalizeAppointmentLink(doc) {
+  const d = doc || {};
+  return sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl);
+}
 
 // Turn an admin-typed category name into a stable, URL/filter-safe id,
 // e.g. "Heart Specialist" -> "heart-specialist". Returns '' for empty input.
@@ -99,6 +118,7 @@ export const DEFAULT_LANDING_DOCTORS = [
     hoursBn: 'শুক্রবার · রাত ৮:০০ – ১২:০০',
     fee: 115,
     photoUrl: '',
+    appointmentLink: '',
   },
   {
     id: 'doc-fatima',
@@ -110,6 +130,7 @@ export const DEFAULT_LANDING_DOCTORS = [
     hoursBn: 'শুক্রবার · রাত ৯:০০ – ১০:০০',
     fee: 155,
     photoUrl: '',
+    appointmentLink: '',
   },
   {
     id: 'doc-kallol',
@@ -121,6 +142,7 @@ export const DEFAULT_LANDING_DOCTORS = [
     hoursBn: 'শুক্রবার · রাত ৯:০০ – সকাল ৯:০০',
     fee: 144,
     photoUrl: '',
+    appointmentLink: '',
   },
 ];
 
@@ -147,6 +169,7 @@ export function normalizeLandingDoctor(doc, categories) {
     hoursBn: String(d.hoursBn || d.hours || '').trim(),
     fee: Number(d.fee) || 0,
     photoUrl: String(d.photoUrl || '').trim(),
+    appointmentLink: normalizeAppointmentLink(d),
   };
 }
 

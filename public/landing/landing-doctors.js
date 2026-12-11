@@ -20,6 +20,13 @@
  * newly added category appears as a filter on the landing page. If the row
  * has no categories, the baked-in select/buttons stay untouched.
  *
+ * Appointment links: a doctor may have an `appointmentLink` (set in the
+ * Admin Panel when the doctor is added/edited) pointing at the doctor's
+ * main appointment tab. When it is set, clicking the doctor's NAME (in the
+ * hero booking card and in the Our Doctors cards) opens that link in a new
+ * tab, and the hero's Book Serial button opens it too. When it is empty,
+ * the name is plain text and Book Serial keeps the WhatsApp flow.
+ *
  * Language: the page switches EN / বাংলা by setting <html lang>. This
  * script watches that attribute and re-applies the right language to the
  * dynamically rendered cards and category labels. It also re-binds the
@@ -47,6 +54,20 @@
   function isBn() {
     return document.documentElement.getAttribute('lang') === 'bn' ||
       document.body.classList.contains('lang-bn');
+  }
+
+  // Only http(s) links are ever opened. Anything else (javascript:, data:,
+  // relative paths, typos) is treated as "no link" and falls back to WhatsApp.
+  function sanitizeAppointmentLink(url) {
+    var value = String(url || '').trim();
+    if (!value) return '';
+    if (!/^https?:\/\//i.test(value)) return '';
+    return value;
+  }
+
+  function appointmentLinkOf(doc) {
+    if (!doc) return '';
+    return sanitizeAppointmentLink(doc.appointmentLink || doc.appointmentUrl);
   }
 
   function initialsFor(name) {
@@ -91,7 +112,19 @@
     info.className = 'doctor-info';
 
     var h3 = document.createElement('h3');
-    h3.textContent = doc.name;
+    var link = appointmentLinkOf(doc);
+    if (link) {
+      // Doctor's name is a link to their main appointment tab (new tab).
+      var nameA = document.createElement('a');
+      nameA.className = 'doctor-name-link';
+      nameA.href = link;
+      nameA.target = '_blank';
+      nameA.rel = 'noopener';
+      nameA.textContent = doc.name;
+      h3.appendChild(nameA);
+    } else {
+      h3.textContent = doc.name;
+    }
     info.appendChild(h3);
 
     var spec = document.createElement('p');
@@ -229,6 +262,78 @@
     });
   }
 
+  function doctorByName(name) {
+    var key = String(name || '').trim().toLowerCase();
+    if (!key || !Array.isArray(currentDoctors)) return null;
+    for (var i = 0; i < currentDoctors.length; i++) {
+      if (String(currentDoctors[i].name || '').trim().toLowerCase() === key) return currentDoctors[i];
+    }
+    return null;
+  }
+
+  // Wire appointment links into the hero booking card (whose rows are
+  // baked into the page, not re-rendered by this script) and keep the
+  // Book Serial button in step. Runs after the managed list arrives.
+  // Name click -> doctor's appointment tab (new tab). Any other click on
+  // the row keeps the page's own behaviour (select the doctor, WhatsApp
+  // serial) unless the selected doctor has a link — then Book Serial
+  // opens that link instead of WhatsApp.
+  function syncBookSerialButton() {
+    var btn = document.getElementById('bookSerial');
+    if (!btn) return;
+    var selected = document.querySelector('.book-doc.selected');
+    var link = '';
+    if (selected) {
+      link = sanitizeAppointmentLink(selected.getAttribute('data-appointment-link') || '');
+    }
+    if (link) {
+      btn.href = link;
+      btn.setAttribute('data-appointment-link', '1');
+    } else {
+      btn.removeAttribute('data-appointment-link');
+      // The page's own renderBooking() sets the WhatsApp href on every
+      // selection; leave it alone here so it is not overwritten with a
+      // stale appointment link.
+    }
+  }
+
+  function applyAppointmentLinks(doctors) {
+    currentDoctors = Array.isArray(doctors) ? doctors : currentDoctors;
+    Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
+      var nameEl = row.querySelector('.book-info b');
+      var doc = nameEl ? doctorByName(nameEl.textContent) : null;
+      var link = appointmentLinkOf(doc);
+      if (link) {
+        row.setAttribute('data-appointment-link', link);
+        if (nameEl) {
+          nameEl.classList.add('book-name-link');
+          nameEl.title = 'Book an appointment — opens in a new tab';
+          if (!nameEl._apptBound) {
+            nameEl._apptBound = true;
+            nameEl.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              ev.preventDefault();
+              // Read the link live from the row, so a later admin edit
+              // (re-fetch) never opens a stale link.
+              var live = sanitizeAppointmentLink(row.getAttribute('data-appointment-link') || '');
+              if (live) window.open(live, '_blank', 'noopener');
+            });
+          }
+        }
+      } else {
+        row.removeAttribute('data-appointment-link');
+        if (nameEl) nameEl.classList.remove('book-name-link');
+      }
+      // Re-sync after the page's own row-click handler (registered first)
+      // has re-rendered the booking summary and reset the WhatsApp href.
+      if (!row._apptSyncBound) {
+        row._apptSyncBound = true;
+        row.addEventListener('click', function () { syncBookSerialButton(); });
+      }
+    });
+    syncBookSerialButton();
+  }
+
   function bindDoctorFilter() {
     var select = document.getElementById('doctorCategory');
     if (select) {
@@ -326,20 +431,43 @@
               hours: String(d.hours || '').trim(),
               hoursBn: String(d.hoursBn || d.hours || '').trim(),
               fee: Number(d.fee) || 0,
-              photoUrl: String(d.photoUrl || '').trim()
+              photoUrl: String(d.photoUrl || '').trim(),
+              appointmentLink: sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl)
             };
           });
-        return renderManagedDoctors(clean);
+        var rendered = renderManagedDoctors(clean);
+        if (rendered) applyAppointmentLinks(clean);
+        return rendered;
       })
       .catch(function () { return false; });
   }
 
   function init() {
-    // Initials tile styling (only used for managed doctors without a photo).
+    // Initials tile styling (only used for managed doctors without a photo),
+    // plus the appointment-link styling for doctor names.
     var style = document.createElement('style');
     style.textContent =
-      '.doctor-initials{display:flex;align-items:center;justify-content:center;width:76px;height:92px;border-radius:14px;background:linear-gradient(135deg,#0e4e5f,#2fa866);color:#fff;font-weight:800;font-size:1.5rem;letter-spacing:.5px}';
+      '.doctor-initials{display:flex;align-items:center;justify-content:center;width:76px;height:92px;border-radius:14px;background:linear-gradient(135deg,#0e4e5f,#2fa866);color:#fff;font-weight:800;font-size:1.5rem;letter-spacing:.5px}' +
+      '.doctor-name-link{color:#0e4e5f;text-decoration:underline;text-underline-offset:2px;cursor:pointer}' +
+      '.doctor-name-link:hover{color:#2fa866}' +
+      '.book-name-link{cursor:pointer;text-decoration:underline;text-underline-offset:2px}';
     document.head.appendChild(style);
+
+    // Safety net: the page's own renderBooking() rewrites the Book Serial
+    // href to WhatsApp on every selection/language change. If the selected
+    // doctor has an appointment link, intercept the click and open it.
+    var bookSerial = document.getElementById('bookSerial');
+    if (bookSerial && !bookSerial._apptBound) {
+      bookSerial._apptBound = true;
+      bookSerial.addEventListener('click', function (ev) {
+        var selected = document.querySelector('.book-doc.selected');
+        var link = selected ? sanitizeAppointmentLink(selected.getAttribute('data-appointment-link') || '') : '';
+        if (link) {
+          ev.preventDefault();
+          window.open(link, '_blank', 'noopener');
+        }
+      });
+    }
 
     bindDoctorFilter();
     fetchManagedDoctors();
