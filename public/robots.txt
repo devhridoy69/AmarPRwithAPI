@@ -25,4 +25,4 @@ User-agent: Applebot
 Allow: /
 
 # Host & Sitemap
-Sitemap: https://amarprescription.top/sitemap.xml
+Sitemap: https://amarprwithapi.vercel.app/sitemap.xml

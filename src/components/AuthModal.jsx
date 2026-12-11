@@ -129,9 +129,17 @@ export const AuthModal = ({
           </div>
         </div>
 
-        <p className="text-xs text-slate-200 font-medium">
-          © 2026 Amar Prescription · Support: 01780-960370
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-200 font-medium">
+            © 2026 Amar Prescription · Support: 01780-960370
+          </p>
+          <a
+            href="/"
+            className="text-xs font-semibold text-emerald-300 hover:text-white transition-colors whitespace-nowrap"
+          >
+            ← Back to Homepage
+          </a>
+        </div>
       </div>
 
       {/* RIGHT PANEL: Clean White Card */}
@@ -153,6 +161,14 @@ export const AuthModal = ({
             <img src="/logo.png" alt="AmarPrescription" className="h-7 w-auto object-contain" />
             <span className="text-sm font-bold text-[#0b2924]">Amar Prescription</span>
           </div>
+
+          {/* Back to Homepage */}
+          <a
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f6b58] hover:text-[#0c5647] hover:underline mb-4 cursor-pointer"
+          >
+            ← Back to Homepage
+          </a>
 
           <div className="mb-5">
             <h2 className="text-2xl font-bold text-slate-900">
