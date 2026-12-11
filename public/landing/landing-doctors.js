@@ -70,6 +70,98 @@
     return sanitizeAppointmentLink(doc.appointmentLink || doc.appointmentUrl);
   }
 
+  // ---- Chamber sessions (a doctor may chamber twice in one day) ----
+  // The cloud record may carry chamberSessions:
+  //   [{ day: 'Friday', start: '10:00', end: '14:00' },
+  //    { day: 'Friday', start: '18:00', end: '20:00' }]
+  // When it does, the hours text is regenerated from the sessions so
+  // both sessions always show. Old records without sessions keep their
+  // saved hours text untouched.
+  var WEEKDAYS = [
+    { en: 'Saturday', bn: 'শনিবার' }, { en: 'Sunday', bn: 'রবিবার' },
+    { en: 'Monday', bn: 'সোমবার' }, { en: 'Tuesday', bn: 'মঙ্গলবার' },
+    { en: 'Wednesday', bn: 'বুধবার' }, { en: 'Thursday', bn: 'বৃহস্পতিবার' },
+    { en: 'Friday', bn: 'শুক্রবার' }
+  ];
+  function bnPeriodForHour(h) {
+    if (h >= 4 && h < 6) return 'ভোর';
+    if (h >= 6 && h < 12) return 'সকাল';
+    if (h >= 12 && h < 16) return 'দুপুর';
+    if (h >= 16 && h < 18) return 'বিকাল';
+    if (h >= 18 && h < 21) return 'সন্ধ্যা';
+    return 'রাত';
+  }
+  function formatTimeEn(hhmm) {
+    var p = String(hhmm || '').split(':');
+    var h = Number(p[0]) || 0;
+    var m = String(p[1] || '00');
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM');
+  }
+  function formatTimeBn(hhmm) {
+    var p = String(hhmm || '').split(':');
+    var h = Number(p[0]) || 0;
+    var m = String(p[1] || '00');
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return bnPeriodForHour(h) + ' ' + toBnDigits(h12 + ':' + m);
+  }
+  function normalizeChamberSessions(list) {
+    if (!Array.isArray(list)) return [];
+    var seen = {};
+    var out = [];
+    list.forEach(function (s) {
+      if (!s) return;
+      var day = null;
+      WEEKDAYS.forEach(function (w) { if (w.en.toLowerCase() === String(s.day || '').trim().toLowerCase()) day = w.en; });
+      var ok = function (t) { return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(t || '')); };
+      if (!day || !ok(s.start) || !ok(s.end)) return;
+      var key = day + '|' + s.start + '|' + s.end;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ day: day, start: s.start, end: s.end });
+    });
+    var order = {};
+    WEEKDAYS.forEach(function (w, i) { order[w.en] = i; });
+    out.sort(function (a, b) { return (order[a.day] - order[b.day]) || (a.start < b.start ? -1 : 1); });
+    return out;
+  }
+  // "Friday · 10:00 AM – 2:00 PM, 6:00 PM – 8:00 PM" (+ Bangla version).
+  // Days sharing the exact same sessions are grouped with ', '; days
+  // with different sessions are separated with '; '.
+  function formatSessionsToHoursText(sessions) {
+    var list = normalizeChamberSessions(sessions);
+    if (!list.length) return { en: '', bn: '' };
+    var byDay = {};
+    list.forEach(function (s) { (byDay[s.day] = byDay[s.day] || []).push(s); });
+    var groups = WEEKDAYS.filter(function (w) { return byDay[w.en]; }).map(function (w) {
+      return { day: w.en, sessions: byDay[w.en] };
+    });
+    var merged = [];
+    groups.forEach(function (g) {
+      var sig = g.sessions.map(function (s) { return s.start + '-' + s.end; }).join(',');
+      var last = merged[merged.length - 1];
+      if (last && last.sig === sig) last.days.push(g.day);
+      else merged.push({ days: [g.day], sessions: g.sessions, sig: sig });
+    });
+    var en = merged.map(function (g) {
+      return g.days.join(', ') + ' · ' + g.sessions.map(function (s) { return formatTimeEn(s.start) + ' – ' + formatTimeEn(s.end); }).join(', ');
+    }).join('; ');
+    var bn = merged.map(function (g) {
+      var daysBn = g.days.map(function (d) {
+        var w = null;
+        WEEKDAYS.forEach(function (x) { if (x.en === d) w = x; });
+        return w ? w.bn : d;
+      }).join(', ');
+      return daysBn + ' · ' + g.sessions.map(function (s) { return formatTimeBn(s.start) + ' – ' + formatTimeBn(s.end); }).join(', ');
+    }).join('; ');
+    return { en: en, bn: bn };
+  }
+  function stripDayPrefix(text) {
+    var t = String(text || '');
+    var i = t.indexOf('·');
+    return (i >= 0 ? t.slice(i + 1) : t).trim();
+  }
+
   function initialsFor(name) {
     var parts = String(name || '').replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean);
     var init = parts.slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase();
@@ -332,6 +424,37 @@
       }
     });
     syncBookSerialButton();
+    syncHeroDoctorTimes(doctors);
+  }
+
+  // Sync managed hours into the hero booking card, whose rows are baked
+  // into the page (not re-rendered by this script). Updates the time
+  // pill on each row and patches the page's BOOK data (time only, day
+  // stripped) so the booking summary and WhatsApp message also show
+  // every session. Called after the managed list arrives and whenever
+  // the language switches (the page's own i18n re-applies the baked-in
+  // time text on switch, so this re-asserts the managed text after it).
+  function syncHeroDoctorTimes(doctors) {
+    var list = Array.isArray(doctors) ? doctors : currentDoctors;
+    if (!Array.isArray(list)) return;
+    var bn = isBn();
+    Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
+      var nameEl = row.querySelector('.book-info b');
+      var doc = nameEl ? doctorByName(nameEl.textContent) : null;
+      if (!doc) return;
+      var pill = row.querySelector('.book-pill');
+      var timeEl = pill ? pill.querySelector('span') : null;
+      if (timeEl) timeEl.textContent = bn && doc.hoursBn ? doc.hoursBn : doc.hours;
+      var bookId = row.getAttribute('data-book');
+      if (bookId && window.BOOK && window.BOOK[bookId]) {
+        window.BOOK[bookId].time = window.BOOK[bookId].time || {};
+        window.BOOK[bookId].time.en = stripDayPrefix(doc.hours);
+        window.BOOK[bookId].time.bn = stripDayPrefix(doc.hoursBn || doc.hours);
+      }
+    });
+    if (typeof window.renderBooking === 'function') {
+      try { window.renderBooking(); } catch (e) {}
+    }
   }
 
   function bindDoctorFilter() {
@@ -422,14 +545,26 @@
         var clean = doctors
           .filter(function (d) { return d && d.name && d.specialty; })
           .map(function (d) {
+            // Sessions win over saved hours text: regenerate the text
+            // from them so every session shows. Without sessions, the
+            // saved text (old single-session records) is kept as-is.
+            var sessions = normalizeChamberSessions(d.chamberSessions);
+            var hours = String(d.hours || '').trim();
+            var hoursBn = String(d.hoursBn || d.hours || '').trim();
+            if (sessions.length) {
+              var generated = formatSessionsToHoursText(sessions);
+              if (generated.en) hours = generated.en;
+              if (generated.bn) hoursBn = generated.bn;
+            }
             return {
               id: String(d.id || ''),
               name: String(d.name || '').trim(),
               specialty: String(d.specialty || '').trim(),
               specialtyBn: String(d.specialtyBn || d.specialty || '').trim(),
               category: String(d.category || 'child'),
-              hours: String(d.hours || '').trim(),
-              hoursBn: String(d.hoursBn || d.hours || '').trim(),
+              hours: hours,
+              hoursBn: hoursBn,
+              chamberSessions: sessions,
               fee: Number(d.fee) || 0,
               photoUrl: String(d.photoUrl || '').trim(),
               appointmentLink: sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl)
@@ -477,6 +612,7 @@
     if (window.MutationObserver) {
       var observer = new MutationObserver(function () {
         applyDoctorLang();
+        if (currentDoctors) syncHeroDoctorTimes(currentDoctors);
         if (currentCategories) renderCategoryFilter(currentCategories);
         else renderDoctorFilter();
       });

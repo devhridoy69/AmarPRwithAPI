@@ -23,6 +23,15 @@
 //                (slugified from the English label, e.g. 'cardiology').
 //   hours      — Friday chamber time, English, e.g. 'Friday · 8:00 PM – 12:00 AM'
 //   hoursBn    — Friday chamber time, Bangla
+//   chamberSessions — one or more chamber sessions per day, e.g.
+//                [{ day: 'Friday', start: '10:00', end: '14:00' },
+//                 { day: 'Friday', start: '18:00', end: '20:00' }]
+//                (start/end are 24-hour "HH:MM"). A doctor who chambers
+//                twice a day (morning + evening) has two sessions on the
+//                same day. `hours` / `hoursBn` are auto-generated from
+//                this list on save; old records without it keep their
+//                hand-typed hours text (parsed back into sessions when
+//                possible, see parseHoursTextToChamberSessions).
 //   fee        — consultation fee in Taka (number)
 //   photoUrl   — optional photo URL. Empty means the landing page keeps the
 //                photo it already has for that doctor (matched by name), or
@@ -56,6 +65,164 @@ export function sanitizeAppointmentLink(url) {
 export function normalizeAppointmentLink(doc) {
   const d = doc || {};
   return sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl);
+}
+
+// ---- Chamber sessions: one doctor, several sessions a day ----
+// Weekdays in week order, with Bangla names. Shared by the admin panel
+// picker and by the hours-text generation/parsing below, so the three
+// never drift apart.
+export const LANDING_WEEKDAYS = [
+  { en: 'Saturday', bn: 'শনিবার' },
+  { en: 'Sunday', bn: 'রবিবার' },
+  { en: 'Monday', bn: 'সোমবার' },
+  { en: 'Tuesday', bn: 'মঙ্গলবার' },
+  { en: 'Wednesday', bn: 'বুধবার' },
+  { en: 'Thursday', bn: 'বৃহস্পতিবার' },
+  { en: 'Friday', bn: 'শুক্রবার' },
+];
+
+const BN_DIGITS = { 0: '০', 1: '১', 2: '২', 3: '৩', 4: '৪', 5: '৫', 6: '৬', 7: '৭', 8: '৮', 9: '৯' };
+export function toBnDigits(s) {
+  return String(s == null ? '' : s).replace(/[0-9]/g, (d) => BN_DIGITS[d] || d);
+}
+
+function to24Hour(hhmm) {
+  const parts = String(hhmm || '').split(':');
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+
+function formatTimeEn(hhmm) {
+  const parts = String(hhmm || '').split(':');
+  const h = Number(parts[0]) || 0;
+  const m = String(parts[1] || '00').padStart(2, '0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return h12 + ':' + m + ' ' + ampm;
+}
+
+function bnPeriodForHour(h) {
+  if (h >= 4 && h < 6) return 'ভোর';
+  if (h >= 6 && h < 12) return 'সকাল';
+  if (h >= 12 && h < 16) return 'দুপুর';
+  if (h >= 16 && h < 18) return 'বিকাল';
+  if (h >= 18 && h < 21) return 'সন্ধ্যা';
+  return 'রাত';
+}
+
+function formatTimeBn(hhmm) {
+  const parts = String(hhmm || '').split(':');
+  const h = Number(parts[0]) || 0;
+  const m = String(parts[1] || '00').padStart(2, '0');
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return bnPeriodForHour(h) + ' ' + toBnDigits(h12 + ':' + m);
+}
+
+// Normalise one chamber session { day, start, end }. start/end are
+// 24-hour "HH:MM". Returns null for anything unusable.
+export function normalizeChamberSession(s) {
+  const raw = s || {};
+  const dayRaw = String(raw.day || '').trim().toLowerCase();
+  const day = LANDING_WEEKDAYS.find((w) => w.en.toLowerCase() === dayRaw);
+  const start = to24Hour(raw.start);
+  const end = to24Hour(raw.end);
+  if (!day || !start || !end) return null;
+  return { day: day.en, start, end };
+}
+
+export function normalizeChamberSessions(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const s = normalizeChamberSession(item);
+    if (!s) continue;
+    const key = s.day + '|' + s.start + '|' + s.end;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  // Week order, then start time, so the generated text reads naturally.
+  const dayOrder = new Map(LANDING_WEEKDAYS.map((w, i) => [w.en, i]));
+  out.sort((a, b) => (dayOrder.get(a.day) - dayOrder.get(b.day)) || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  return out;
+}
+
+// Group sessions by day, in week order:
+//   [{ day: 'Friday', sessions: [{ start, end }, ...] }, ...]
+export function groupChamberSessionsByDay(sessions) {
+  const list = normalizeChamberSessions(sessions);
+  const byDay = new Map();
+  for (const s of list) {
+    if (!byDay.has(s.day)) byDay.set(s.day, []);
+    byDay.get(s.day).push({ start: s.start, end: s.end });
+  }
+  return LANDING_WEEKDAYS.filter((w) => byDay.has(w.en)).map((w) => ({
+    day: w.en,
+    sessions: byDay.get(w.en),
+  }));
+}
+
+// Generate the display hours text from sessions, e.g.
+//   EN: "Friday · 10:00 AM – 2:00 PM, 6:00 PM – 8:00 PM"
+//   BN: "শুক্রবার · সকাল ১০:০০ – দুপুর ২:০০, সন্ধ্যা ৬:০০ – রাত ৮:০০"
+// Days sharing the exact same sessions are grouped:
+//   "Friday, Saturday · 10:00 AM – 2:00 PM, 6:00 PM – 8:00 PM"
+// Days with different sessions are separated with '; '.
+export function formatChamberSessionsToHoursText(sessions) {
+  const groups = groupChamberSessionsByDay(sessions);
+  if (groups.length === 0) return { en: '', bn: '' };
+  const signature = (g) => g.sessions.map((s) => s.start + '-' + s.end).join(',');
+  const merged = [];
+  for (const g of groups) {
+    const last = merged[merged.length - 1];
+    if (last && last.signature === signature(g)) last.days.push(g.day);
+    else merged.push({ days: [g.day], sessions: g.sessions, signature: signature(g) });
+  }
+  const rangeEn = (s) => formatTimeEn(s.start) + ' – ' + formatTimeEn(s.end);
+  const rangeBn = (s) => formatTimeBn(s.start) + ' – ' + formatTimeBn(s.end);
+  return {
+    en: merged.map((g) => g.days.join(', ') + ' · ' + g.sessions.map(rangeEn).join(', ')).join('; '),
+    bn: merged.map((g) => g.days.map((d) => (LANDING_WEEKDAYS.find((w) => w.en === d) || { bn: d }).bn).join(', ') + ' · ' + g.sessions.map(rangeBn).join(', ')).join('; '),
+  };
+}
+
+// Parse a free-text hours value back into sessions. Understands both the
+// generated multi-session text ("Friday · 10:00 AM – 2:00 PM, 6:00 PM –
+// 8:00 PM", "Friday, Saturday · ...", "Friday · ...; Saturday · ...")
+// and the old single-session text ("Friday · 8:00 PM – 12:00 AM").
+// Returns [] when nothing can be parsed — the caller then leaves the
+// hand-typed text untouched.
+export function parseHoursTextToChamberSessions(text) {
+  const raw = String(text || '');
+  if (!raw) return [];
+  const out = [];
+  const groups = raw.split(';');
+  let lastDays = [];
+  for (const group of groups) {
+    const beforeFirstTime = group.split(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i)[0];
+    const days = LANDING_WEEKDAYS.filter((w) => new RegExp('\\b' + w.en + '\\b', 'i').test(beforeFirstTime)).map((w) => w.en);
+    const useDays = days.length > 0 ? days : lastDays;
+    if (useDays.length === 0) continue;
+    lastDays = useDays;
+    const times = [...group.matchAll(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/gi)];
+    for (let i = 0; i + 1 < times.length; i += 2) {
+      const to24 = (m) => {
+        let h = Number(m[1]) % 12;
+        if (/pm/i.test(m[3])) h += 12;
+        return String(h).padStart(2, '0') + ':' + String(m[2] || '00').padStart(2, '0');
+      };
+      const start = to24(times[i]);
+      const end = to24(times[i + 1]);
+      for (const day of useDays) {
+        const s = normalizeChamberSession({ day, start, end });
+        if (s) out.push(s);
+      }
+    }
+  }
+  return normalizeChamberSessions(out);
 }
 
 // Turn an admin-typed category name into a stable, URL/filter-safe id,
@@ -116,6 +283,7 @@ export const DEFAULT_LANDING_DOCTORS = [
     category: 'child',
     hours: 'Friday · 8:00 PM – 12:00 AM',
     hoursBn: 'শুক্রবার · রাত ৮:০০ – ১২:০০',
+    chamberSessions: [{ day: 'Friday', start: '20:00', end: '00:00' }],
     fee: 115,
     photoUrl: '',
     appointmentLink: '',
@@ -128,6 +296,7 @@ export const DEFAULT_LANDING_DOCTORS = [
     category: 'skin',
     hours: 'Friday · 9:00 PM – 10:00 PM',
     hoursBn: 'শুক্রবার · রাত ৯:০০ – ১০:০০',
+    chamberSessions: [{ day: 'Friday', start: '21:00', end: '22:00' }],
     fee: 155,
     photoUrl: '',
     appointmentLink: '',
@@ -140,6 +309,7 @@ export const DEFAULT_LANDING_DOCTORS = [
     category: 'surgery',
     hours: 'Friday · 9:00 PM – 9:00 AM',
     hoursBn: 'শুক্রবার · রাত ৯:০০ – সকাল ৯:০০',
+    chamberSessions: [{ day: 'Friday', start: '21:00', end: '09:00' }],
     fee: 144,
     photoUrl: '',
     appointmentLink: '',
@@ -159,14 +329,27 @@ export function normalizeLandingDoctor(doc, categories) {
     ? categories.map((c) => c.id)
     : LANDING_DOCTOR_CATEGORIES.map((c) => c.id);
   const rawCategory = slugifyCategoryId(d.category);
+  // Chamber sessions: prefer a saved session list (canonical — the hours
+  // text is regenerated from it); otherwise parse the hours text back
+  // into sessions so an old record still edits/displays correctly.
+  const savedSessions = normalizeChamberSessions(d.chamberSessions);
+  const parsedSessions = savedSessions.length > 0 ? savedSessions : parseHoursTextToChamberSessions(d.hours);
+  let hours = String(d.hours || '').trim();
+  let hoursBn = String(d.hoursBn || d.hours || '').trim();
+  if (savedSessions.length > 0) {
+    const generated = formatChamberSessionsToHoursText(savedSessions);
+    if (generated.en) hours = generated.en;
+    if (generated.bn) hoursBn = generated.bn;
+  }
   return {
     id: String(d.id || ('doc_' + Date.now() + '_' + Math.floor(Math.random() * 1000))),
     name: String(d.name || '').trim(),
     specialty: String(d.specialty || '').trim(),
     specialtyBn: String(d.specialtyBn || d.specialty || '').trim(),
     category: rawCategory && (knownIds.includes(rawCategory) || rawCategory) ? rawCategory : 'child',
-    hours: String(d.hours || '').trim(),
-    hoursBn: String(d.hoursBn || d.hours || '').trim(),
+    hours,
+    hoursBn,
+    chamberSessions: parsedSessions,
     fee: Number(d.fee) || 0,
     photoUrl: String(d.photoUrl || '').trim(),
     appointmentLink: normalizeAppointmentLink(d),

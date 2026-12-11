@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   ShieldAlert, ShieldCheck, Users, Clock, CheckCircle2, Check,
   XCircle, Ban, Trash2, Calendar, Search, RefreshCw, 
@@ -32,7 +32,8 @@ import {
   importFullDatabaseZip
 } from '../lib/fullDatabaseBackup';
 import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } from '../data/plansConfig';
-import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink } from '../data/landingDoctors';
+import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions } from '../data/landingDoctors';
+import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 
 export const AdminPanelModal = ({ 
   isOpen, 
@@ -108,10 +109,32 @@ export const AdminPanelModal = ({
   // means a blank form; a doctor-account phone autofills the form from
   // that account (and from the matching landing doctor, if there is one).
   const [landingDoctorSource, setLandingDoctorSource] = useState('__new__');
-  // Easy chamber day/time picker state. The hours text fields below it are
-  // auto-generated from these pickers on every picker change, but stay
-  // editable by hand afterwards.
-  const [landingHoursPicker, setLandingHoursPicker] = useState({ days: ['Friday'], start: '20:00', end: '00:00' });
+  // Easy chamber day/time picker state: one entry per selected day, each
+  // day holding one or more sessions, e.g. Friday morning 10:00–14:00
+  // plus Friday evening 18:00–20:00. The hours text fields below the
+  // picker are auto-generated from these sessions on every picker
+  // change, but stay editable by hand afterwards.
+  const [landingHoursPicker, setLandingHoursPicker] = useState({ entries: [{ day: 'Friday', sessions: [{ start: '20:00', end: '00:00' }] }] });
+  // Appointment-link auto-set: `landingLinkTouched` is true once Hridoy
+  // types/pastes in the Appointment Link field himself — his own link
+  // then always wins and auto-set never overwrites it. `landingLinkAuto`
+  // remembers the last auto-generated link, so a later auto-set only
+  // replaces the field when it still holds that generated value (or is
+  // empty); a hand-typed link is never replaced.
+  // Whether Hridoy has typed/pasted his own Appointment Link in this
+  // modal session. Kept in a ref (no UI renders from it) so handlers
+  // called in the same render — e.g. opening the modal, then auto-
+  // setting the link — see the fresh value.
+  const landingLinkTouchedRef = useRef(false);
+  const setLandingLinkTouchedBoth = (value) => {
+    landingLinkTouchedRef.current = value;
+  };
+  // Last auto-generated appointment link. A hand-typed link is never
+  // stored here.
+  const landingLinkAutoRef = useRef('');
+  const setLandingLinkAutoBoth = (value) => {
+    landingLinkAutoRef.current = value;
+  };
   const [landingDoctorForm, setLandingDoctorForm] = useState({
     name: '',
     specialty: '',
@@ -557,68 +580,34 @@ export const AdminPanelModal = ({
   };
 
   // ---- Chamber day/time picker helpers (Landing Doctors modal) ----
-  // Weekdays in order, with Bangla names. The admin picks one or more
-  // days (default Friday) plus start/end times; the hours text is then
-  // generated from them so nobody has to type it by hand.
-  const LANDING_WEEKDAYS = [
-    { en: 'Saturday', bn: 'শনিবার' },
-    { en: 'Sunday', bn: 'রবিবার' },
-    { en: 'Monday', bn: 'সোমবার' },
-    { en: 'Tuesday', bn: 'মঙ্গলবার' },
-    { en: 'Wednesday', bn: 'বুধবার' },
-    { en: 'Thursday', bn: 'বৃহস্পতিবার' },
-    { en: 'Friday', bn: 'শুক্রবার' },
-  ];
-  const BN_DIGITS_MAP = { 0: '০', 1: '১', 2: '২', 3: '৩', 4: '৪', 5: '৫', 6: '৬', 7: '৭', 8: '৮', 9: '৯' };
-  const toBnDigits = (s) => String(s).replace(/[0-9]/g, (d) => BN_DIGITS_MAP[d] || d);
-  const formatTimeEn = (hhmm) => {
-    const parts = String(hhmm || '').split(':');
-    let h = Number(parts[0]) || 0;
-    const m = String(parts[1] || '00').padStart(2, '0');
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const h12 = h % 12 === 0 ? 12 : h % 12;
-    return h12 + ':' + m + ' ' + ampm;
+  // The picker holds one entry per selected day; each day holds one or
+  // more sessions, so a doctor can chamber twice a day (e.g. Friday
+  // morning 10:00 AM–2:00 PM and Friday evening 6:00 PM–8:00 PM).
+  // The hours text is generated from the sessions, so nobody has to
+  // type it by hand. Weekday names come from landingDoctors.js.
+  const DEFAULT_LANDING_HOURS_PICKER = { entries: [{ day: 'Friday', sessions: [{ start: '20:00', end: '00:00' }] }] };
+  // Flatten the per-day picker entries into a session list.
+  const pickerToSessions = (picker) => {
+    const entries = Array.isArray(picker?.entries) ? picker.entries : [];
+    const sessions = [];
+    for (const entry of entries) {
+      for (const s of (entry?.sessions || [])) sessions.push({ day: entry.day, start: s.start, end: s.end });
+    }
+    return normalizeChamberSessions(sessions);
   };
-  const bnPeriodForHour = (h) => {
-    if (h >= 4 && h < 6) return 'ভোর';
-    if (h >= 6 && h < 12) return 'সকাল';
-    if (h >= 12 && h < 16) return 'দুপুর';
-    if (h >= 16 && h < 18) return 'বিকাল';
-    if (h >= 18 && h < 21) return 'সন্ধ্যা';
-    return 'রাত';
-  };
-  const formatTimeBn = (hhmm) => {
-    const parts = String(hhmm || '').split(':');
-    const h = Number(parts[0]) || 0;
-    const m = String(parts[1] || '00').padStart(2, '0');
-    const h12 = h % 12 === 0 ? 12 : h % 12;
-    return bnPeriodForHour(h) + ' ' + toBnDigits(h12 + ':' + m);
-  };
-  // "Friday · 8:00 PM – 12:00 AM" / "শুক্রবার · রাত ৮:০০ – রাত ১২:০০"
-  const generateHoursText = (picker) => {
-    const days = (picker.days && picker.days.length > 0 ? picker.days : ['Friday']);
-    const enDays = days.join(', ');
-    const bnDays = days.map((d) => (LANDING_WEEKDAYS.find((w) => w.en === d) || { bn: d }).bn).join(', ');
-    return {
-      en: enDays + ' · ' + formatTimeEn(picker.start) + ' – ' + formatTimeEn(picker.end),
-      bn: bnDays + ' · ' + formatTimeBn(picker.start) + ' – ' + formatTimeBn(picker.end),
-    };
-  };
-  // Parse an old free-text hours value ("Friday · 8:00 PM – 12:00 AM")
-  // back into the picker. Returns null when it cannot be parsed — the
-  // caller then keeps the default picker and leaves the text untouched.
-  const parseHoursToPicker = (hoursEn) => {
-    const text = String(hoursEn || '');
-    if (!text) return null;
-    const days = LANDING_WEEKDAYS.filter((w) => new RegExp('\\b' + w.en + '\\b', 'i').test(text)).map((w) => w.en);
-    const times = [...text.matchAll(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi)];
-    if (days.length === 0 || times.length < 2) return null;
-    const to24 = (m) => {
-      let h = Number(m[1]) % 12;
-      if (/pm/i.test(m[3])) h += 12;
-      return String(h).padStart(2, '0') + ':' + m[2];
-    };
-    return { days, start: to24(times[0]), end: to24(times[1]) };
+  // "Friday · 10:00 AM – 2:00 PM, 6:00 PM – 8:00 PM" /
+  // "শুক্রবার · সকাল ১০:০০ – দুপুর ২:০০, সন্ধ্যা ৬:০০ – রাত ৮:০০"
+  const generateHoursText = (picker) => formatChamberSessionsToHoursText(pickerToSessions(picker));
+  // Parse a saved hours value back into the picker — understands the
+  // generated multi-session text as well as the old single-session
+  // text ("Friday · 8:00 PM – 12:00 AM"). Returns null when it cannot
+  // be parsed — the caller then keeps the default picker and leaves
+  // the text untouched.
+  const parseHoursToPicker = (hoursEn, sessions) => {
+    const list = normalizeChamberSessions(sessions);
+    const parsed = list.length > 0 ? list : parseHoursTextToChamberSessions(hoursEn);
+    if (parsed.length === 0) return null;
+    return { entries: groupChamberSessionsByDay(parsed) };
   };
   // Apply a new picker value: update the picker and regenerate the hours
   // text fields from it. Called only when the admin changes a picker, so
@@ -627,6 +616,121 @@ export const AdminPanelModal = ({
     setLandingHoursPicker(next);
     const generated = generateHoursText(next);
     setLandingDoctorForm((prev) => ({ ...prev, hours: generated.en, hoursBn: generated.bn }));
+  };
+  // Toggle one weekday in the picker (never allow zero days).
+  const toggleLandingPickerDay = (dayEn) => {
+    const entries = [...(landingHoursPicker.entries || [])];
+    const idx = entries.findIndex((e) => e.day === dayEn);
+    if (idx >= 0) {
+      if (entries.length <= 1) return;
+      entries.splice(idx, 1);
+    } else {
+      entries.push({ day: dayEn, sessions: [{ start: '20:00', end: '00:00' }] });
+    }
+    entries.sort((a, b) => LANDING_WEEKDAYS.findIndex((w) => w.en === a.day) - LANDING_WEEKDAYS.findIndex((w) => w.en === b.day));
+    applyLandingHoursPicker({ entries });
+  };
+  // Update one session's start/end time inside a day entry.
+  const updateLandingPickerSession = (dayEn, sessionIdx, patch) => {
+    const entries = (landingHoursPicker.entries || []).map((e) => (
+      e.day === dayEn
+        ? { ...e, sessions: e.sessions.map((s, i) => (i === sessionIdx ? { ...s, ...patch } : s)) }
+        : e
+    ));
+    applyLandingHoursPicker({ entries });
+  };
+  // Add another session to a day (e.g. an evening session after the
+  // morning one). The new session defaults to 6:00 PM–8:00 PM.
+  const addLandingPickerSession = (dayEn) => {
+    const entries = (landingHoursPicker.entries || []).map((e) => (
+      e.day === dayEn ? { ...e, sessions: [...e.sessions, { start: '18:00', end: '20:00' }] } : e
+    ));
+    applyLandingHoursPicker({ entries });
+  };
+  const removeLandingPickerSession = (dayEn, sessionIdx) => {
+    const entries = (landingHoursPicker.entries || []).map((e) => {
+      if (e.day !== dayEn || e.sessions.length <= 1) return e;
+      return { ...e, sessions: e.sessions.filter((_, i) => i !== sessionIdx) };
+    });
+    applyLandingHoursPicker({ entries });
+  };
+
+  // ---- Appointment-link auto-set (Landing Doctors modal) ----
+  // The app's own booking view is reached at /login?book=<doctorPhone>
+  // (App.jsx reads ?book= / ?appointment= and PublicPrescriptionView
+  // resolves it with resolveBookingParam in smsClient.js, which accepts
+  // a phone number directly). The nicer permanent link uses the
+  // doctor's booking code: buildBookingUrl(code) -> "/?book=<code>",
+  // which the landing page redirects to /login?book=<code> — the same
+  // canonical link DashboardModal / DoctorAssistantModal show doctors.
+  const cleanPhoneDigits = (p) => String(p || '').replace(/[^\d+]/g, '').trim();
+  const phoneBasedAppointmentLink = (phone) => {
+    const p = cleanPhoneDigits(phone);
+    if (!p || !/^\+?\d{6,}$/.test(p)) return '';
+    if (typeof window === 'undefined' || !window.location?.origin) return '';
+    return window.location.origin + '/login?book=' + encodeURIComponent(p);
+  };
+  // Auto-set the Appointment Link field for a doctor, unless Hridoy
+  // already typed his own link (landingLinkTouched) or the field holds
+  // a different hand-typed value. Priority: the doctor's saved link
+  // (landing record) first; otherwise a generated link from the
+  // doctor's phone — synchronously the /login?book=<phone> link, then
+  // upgraded to the permanent booking-code link when the code service
+  // answers (getBookingCode caches the code in localStorage).
+  const autoSetAppointmentLink = (savedLink, phone) => {
+    const saved = sanitizeAppointmentLink(savedLink);
+    if (saved) {
+      if (!landingLinkTouchedRef.current) {
+        setLandingLinkAutoBoth('');
+        setLandingDoctorForm((prev) => ({ ...prev, appointmentLink: saved }));
+      }
+      return;
+    }
+    if (landingLinkTouchedRef.current) return;
+    const generated = phoneBasedAppointmentLink(phone);
+    if (!generated) return;
+    setLandingLinkAutoBoth(generated);
+    setLandingDoctorForm((prev) => {
+      const current = String(prev.appointmentLink || '').trim();
+      if (current && current !== landingLinkAutoRef.current && current !== generated) return prev; // hand-typed: keep it
+      return { ...prev, appointmentLink: generated };
+    });
+    // Upgrade to the permanent booking-code link when available — but
+    // only if the field still holds the generated link and Hridoy has
+    // not typed his own since.
+    const phoneDigits = cleanPhoneDigits(phone);
+    if (phoneDigits) {
+      getBookingCode(phoneDigits).then((code) => {
+        if (!code) return;
+        const codeLink = buildBookingUrl(code);
+        if (!codeLink) return;
+        setLandingDoctorForm((prev) => {
+          const current = String(prev.appointmentLink || '').trim();
+          if (current !== generated && current !== landingLinkAutoRef.current) return prev; // edited since: keep it
+          setLandingLinkAutoBoth(codeLink);
+          return { ...prev, appointmentLink: codeLink };
+        });
+      }).catch(() => {});
+    }
+  };
+  // Manual edit of the Appointment Link field: Hridoy's own link wins.
+  const handleAppointmentLinkManualChange = (value) => {
+    setLandingLinkTouchedBoth(true);
+    setLandingLinkAutoBoth('');
+    setLandingDoctorForm((prev) => ({ ...prev, appointmentLink: value }));
+  };
+  // Name typed by hand: when the name matches a doctor account already
+  // in the system, auto-set that doctor's appointment link (saved link
+  // first, otherwise the generated booking link) — same as picking the
+  // doctor from the dropdown.
+  const handleLandingDoctorNameChange = (value) => {
+    setLandingDoctorForm((prev) => ({ ...prev, name: value }));
+    const match = users.find((u) => (u.full_name || '').trim().toLowerCase() === String(value || '').trim().toLowerCase());
+    if (!match) return;
+    const existing = landingDoctors.find(
+      (d) => (d.name || '').trim().toLowerCase() === (match.full_name || '').trim().toLowerCase()
+    );
+    autoSetAppointmentLink(existing?.appointmentLink || existing?.appointmentUrl || '', match.appointment_phone || match.phone);
   };
   // Guess a landing category from a specialty string, e.g. a doctor
   // account's specialty ("Child Disease Specialist" -> 'child').
@@ -643,11 +747,13 @@ export const AdminPanelModal = ({
   // the local cache, so the landing page picks it up without a code edit.
   const handleOpenLandingDoctorModal = (doc = null) => {
     setNewCategory({ label: '', labelBn: '' });
-    // Restore the day/time picker from the doctor's saved hours text when
-    // it can be parsed; otherwise keep the default (Friday 8pm–12am) and
-    // leave the old free-text hours untouched.
-    const parsed = doc ? parseHoursToPicker(doc.hours) : null;
-    setLandingHoursPicker(parsed || { days: ['Friday'], start: '20:00', end: '00:00' });
+    setLandingLinkTouchedBoth(false);
+    setLandingLinkAutoBoth('');
+    // Restore the day/time picker from the doctor's saved sessions (or
+    // hours text when it can be parsed); otherwise keep the default
+    // (Friday 8pm–12am) and leave the old free-text hours untouched.
+    const parsed = doc ? parseHoursToPicker(doc.hours, doc.chamberSessions) : null;
+    setLandingHoursPicker(parsed || DEFAULT_LANDING_HOURS_PICKER);
     // Preselect the matching doctor account in the "Select existing doctor"
     // dropdown when the doctor's name matches an account, else "new doctor".
     const matchedAccount = doc
@@ -667,6 +773,11 @@ export const AdminPanelModal = ({
         photoUrl: doc.photoUrl || '',
         appointmentLink: doc.appointmentLink || doc.appointmentUrl || ''
       });
+      // No saved link yet? Auto-set one from the doctor's account phone
+      // (saved link wins when there is one; see autoSetAppointmentLink).
+      if (!doc.appointmentLink && !doc.appointmentUrl && matchedAccount) {
+        autoSetAppointmentLink('', matchedAccount.appointment_phone || matchedAccount.phone);
+      }
     } else {
       setEditingLandingDoctorId(null);
       setLandingDoctorForm({
@@ -692,13 +803,15 @@ export const AdminPanelModal = ({
   // "Add new doctor" clears the form to a blank one.
   const handleLandingDoctorSourceChange = (value) => {
     setLandingDoctorSource(value);
+    setLandingLinkTouchedBoth(false);
+    setLandingLinkAutoBoth('');
     if (value === '__new__') {
       setEditingLandingDoctorId(null);
       setLandingDoctorForm({
         name: '', specialty: '', specialtyBn: '', category: 'child',
         hours: '', hoursBn: '', fee: '', photoUrl: '', appointmentLink: ''
       });
-      setLandingHoursPicker({ days: ['Friday'], start: '20:00', end: '00:00' });
+      setLandingHoursPicker(DEFAULT_LANDING_HOURS_PICKER);
       return;
     }
     const user = users.find((u) => String(u.phone || u.id || '') === value);
@@ -706,7 +819,7 @@ export const AdminPanelModal = ({
     const existing = landingDoctors.find(
       (d) => (d.name || '').trim().toLowerCase() === (user.full_name || '').trim().toLowerCase()
     );
-    const parsed = existing ? parseHoursToPicker(existing.hours) : null;
+    const parsed = existing ? parseHoursToPicker(existing.hours, existing.chamberSessions) : null;
     if (parsed) setLandingHoursPicker(parsed);
     setLandingDoctorForm((prev) => ({
       ...prev,
@@ -718,8 +831,15 @@ export const AdminPanelModal = ({
       hours: existing ? existing.hours || '' : prev.hours,
       hoursBn: existing ? existing.hoursBn || '' : prev.hoursBn,
       photoUrl: existing ? existing.photoUrl || '' : prev.photoUrl,
-      appointmentLink: existing ? existing.appointmentLink || existing.appointmentUrl || '' : prev.appointmentLink,
+      appointmentLink: existing ? existing.appointmentLink || existing.appointmentUrl || '' : '',
     }));
+    // Appointment link auto-set: the doctor's saved link first; if none,
+    // a generated booking link from the doctor's phone (appointment
+    // phone preferred). A link Hridoy typed himself is never replaced.
+    autoSetAppointmentLink(
+      existing ? existing.appointmentLink || existing.appointmentUrl || '' : '',
+      user.appointment_phone || user.phone
+    );
     // Keep editing the same landing record when the picked account is the
     // doctor already being edited; otherwise this becomes a new record.
     if (!existing) setEditingLandingDoctorId(null);
@@ -767,6 +887,15 @@ export const AdminPanelModal = ({
       showToast('অ্যাপয়েন্টমেন্ট লিংকটি সঠিক নয় — https:// দিয়ে শুরু হওয়া লিংক দিন, অথবা খালি রাখুন।', 'warning');
       return;
     }
+    // If the Appointment Link field is still empty at save time but the
+    // doctor's account phone is known, fill the generated booking link
+    // rather than saving a blank one — unless Hridoy cleared it himself.
+    let finalAppointmentLink = sanitizeAppointmentLink(appointmentLinkRaw);
+    if (!finalAppointmentLink && !landingLinkTouchedRef.current) {
+      const matchedAccount = users.find((u) => (u.full_name || '').trim().toLowerCase() === name.toLowerCase());
+      const generated = matchedAccount ? phoneBasedAppointmentLink(matchedAccount.appointment_phone || matchedAccount.phone) : '';
+      if (generated) finalAppointmentLink = generated;
+    }
     const record = {
       id: editingLandingDoctorId || ('doc_' + Date.now()),
       name,
@@ -775,9 +904,10 @@ export const AdminPanelModal = ({
       category,
       hours: landingDoctorForm.hours.trim(),
       hoursBn: landingDoctorForm.hoursBn.trim() || landingDoctorForm.hours.trim(),
+      chamberSessions: pickerToSessions(landingHoursPicker),
       fee,
       photoUrl: landingDoctorForm.photoUrl.trim(),
-      appointmentLink: sanitizeAppointmentLink(appointmentLinkRaw)
+      appointmentLink: finalAppointmentLink
     };
     const nextList = editingLandingDoctorId
       ? landingDoctors.map((d) => (d.id === editingLandingDoctorId ? record : d))
@@ -3420,7 +3550,7 @@ export const AdminPanelModal = ({
                     </option>
                   ))}
                 </select>
-                <span className="text-[10px] text-slate-500 mt-0.5 block">ডাক্তার বেছে নিলে নাম ও বিশেষজ্ঞতা নিজে থেকেই বসে যাবে — তারপর যা দরকার এডিট করে নিন।</span>
+                <span className="text-[10px] text-slate-500 mt-0.5 block">ডাক্তার বেছে নিলে নাম, বিশেষজ্ঞতা ও অ্যাপয়েন্টমেন্ট লিংক নিজে থেকেই বসে যাবে — তারপর যা দরকার এডিট করে নিন।</span>
               </div>
 
               <div>
@@ -3429,7 +3559,7 @@ export const AdminPanelModal = ({
                   type="text"
                   required
                   value={landingDoctorForm.name}
-                  onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, name: e.target.value })}
+                  onChange={(e) => handleLandingDoctorNameChange(e.target.value)}
                   placeholder="e.g. Dr. Md. Shahjalal Sohag"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
@@ -3520,20 +3650,12 @@ export const AdminPanelModal = ({
                   <label className="block font-bold text-slate-700 mb-1.5">চেম্বারের দিন (Chamber days — এক বা একাধিক দিন বেছে নিন)</label>
                   <div className="flex flex-wrap gap-1.5">
                     {LANDING_WEEKDAYS.map((w) => {
-                      const on = landingHoursPicker.days.includes(w.en);
+                      const on = (landingHoursPicker.entries || []).some((e) => e.day === w.en);
                       return (
                         <button
                           key={w.en}
                           type="button"
-                          onClick={() => {
-                            const days = on
-                              ? landingHoursPicker.days.filter((d) => d !== w.en)
-                              : [...landingHoursPicker.days, w.en];
-                            // Keep the week order and never allow zero days.
-                            const ordered = LANDING_WEEKDAYS.filter((x) => days.includes(x.en)).map((x) => x.en);
-                            if (ordered.length === 0) return;
-                            applyLandingHoursPicker({ ...landingHoursPicker, days: ordered });
-                          }}
+                          onClick={() => toggleLandingPickerDay(w.en)}
                           aria-pressed={on}
                           className={
                             'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-all ' +
@@ -3548,30 +3670,62 @@ export const AdminPanelModal = ({
                     })}
                   </div>
                   <span className="text-[10px] text-slate-400 mt-1 block">
-                    {landingHoursPicker.days.map((d) => (LANDING_WEEKDAYS.find((w) => w.en === d) || { bn: d }).bn).join(', ')}
+                    {(landingHoursPicker.entries || []).map((e) => (LANDING_WEEKDAYS.find((w) => w.en === e.day) || { bn: e.day }).bn).join(', ')}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">শুরুর সময় (Start time)</label>
-                    <input
-                      type="time"
-                      value={landingHoursPicker.start}
-                      onChange={(e) => e.target.value && applyLandingHoursPicker({ ...landingHoursPicker, start: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">শেষের সময় (End time)</label>
-                    <input
-                      type="time"
-                      value={landingHoursPicker.end}
-                      onChange={(e) => e.target.value && applyLandingHoursPicker({ ...landingHoursPicker, end: e.target.value })}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
-                    />
-                  </div>
-                </div>
-                <span className="text-[10px] text-slate-400 block">দিন/সময় বদলালে নিচের লেখা দুটো নিজে থেকেই তৈরি হবে — চাইলে হাতে এডিটও করতে পারবেন।</span>
+                {/* One block per selected day: each day can have several
+                    sessions (morning + evening), added/removed below. */}
+                {(landingHoursPicker.entries || []).map((entry) => {
+                  const dayBn = (LANDING_WEEKDAYS.find((w) => w.en === entry.day) || { bn: entry.day }).bn;
+                  return (
+                    <div key={entry.day} className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                      <div className="font-bold text-slate-700">{entry.day} <span className="text-slate-400 font-semibold">({dayBn})</span></div>
+                      {entry.sessions.map((session, si) => (
+                        <div key={si} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
+                          <div>
+                            <label className="block font-bold text-slate-600 mb-1 text-[11px]">
+                              {entry.sessions.length > 1 ? 'Session ' + (si + 1) + ' — শুরু (Start)' : 'শুরুর সময় (Start time)'}
+                            </label>
+                            <input
+                              type="time"
+                              value={session.start}
+                              onChange={(e) => e.target.value && updateLandingPickerSession(entry.day, si, { start: e.target.value })}
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-slate-600 mb-1 text-[11px]">
+                              {entry.sessions.length > 1 ? 'Session ' + (si + 1) + ' — শেষ (End)' : 'শেষের সময় (End time)'}
+                            </label>
+                            <input
+                              type="time"
+                              value={session.end}
+                              onChange={(e) => e.target.value && updateLandingPickerSession(entry.day, si, { end: e.target.value })}
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeLandingPickerSession(entry.day, si)}
+                            disabled={entry.sessions.length <= 1}
+                            title="এই সময়টি সরান (Remove this session)"
+                            className="px-2 py-2 rounded-xl border border-slate-300 text-slate-500 font-bold hover:bg-red-50 hover:text-red-600 hover:border-red-300 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => addLandingPickerSession(entry.day)}
+                        className="w-full px-3 py-2 rounded-xl border-2 border-dashed border-teal-400 text-[#0e4e5f] font-bold hover:bg-teal-50 cursor-pointer"
+                      >
+                        ＋ আরেকটি সময় যোগ করুন (Add another session — যেমন সকালে + সন্ধ্যায়)
+                      </button>
+                    </div>
+                  );
+                })}
+                <span className="text-[10px] text-slate-400 block">একদিনে দুই বেলা চেম্বার হলে “আরেকটি সময় যোগ করুন” চাপুন — যেমন সকাল ১০:০০–২:০০, আবার সন্ধ্যা ৬:০০–৮:০০। দিন/সময় বদলালে নিচের লেখা দুটো নিজে থেকেই তৈরি হবে — চাইলে হাতে এডিটও করতে পারবেন।</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">সময় — English (auto-generated, editable)</label>
@@ -3579,7 +3733,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={landingDoctorForm.hours}
                       onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, hours: e.target.value })}
-                      placeholder="e.g. Friday · 8:00 PM – 12:00 AM"
+                      placeholder="e.g. Friday · 10:00 AM – 2:00 PM, 6:00 PM – 8:00 PM"
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
@@ -3589,7 +3743,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={landingDoctorForm.hoursBn}
                       onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, hoursBn: e.target.value })}
-                      placeholder="e.g. শুক্রবার · রাত ৮:০০ – ১২:০০"
+                      placeholder="e.g. শুক্রবার · সকাল ১০:০০ – দুপুর ২:০০, সন্ধ্যা ৬:০০ – রাত ৮:০০"
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
@@ -3613,11 +3767,11 @@ export const AdminPanelModal = ({
                 <input
                   type="url"
                   value={landingDoctorForm.appointmentLink}
-                  onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, appointmentLink: e.target.value })}
+                  onChange={(e) => handleAppointmentLinkManualChange(e.target.value)}
                   placeholder="https://... (ডাক্তারের মূল অ্যাপয়েন্টমেন্ট ট্যাব / পেজের লিংক)"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
-                <span className="text-[10px] text-slate-400 mt-0.5 block">লিংক দিলে ল্যান্ডিং পেজে ডাক্তারের নামে ক্লিক করলে এই লিংকে যাবে, আর Book Serial বোতামও এখানেই যাবে। খালি রাখলে আগের মতো WhatsApp-এ সিরিয়াল বুক হবে।</span>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তার বেছে নিলে বা নাম লিখলে এই লিংকটি নিজে থেকেই বসে যায় (অ্যাপের বুকিং পেজের লিংক) — চাইলে নিজের লিংক লিখে বদলে নিতে পারেন। লিংক দিলে ল্যান্ডিং পেজে ডাক্তারের নামে ক্লিক করলে এই লিংকে যাবে, আর Book Serial বোতামও এখানেই যাবে। খালি রাখলে আগের মতো WhatsApp-এ সিরিয়াল বুক হবে।</span>
               </div>
 
               <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
