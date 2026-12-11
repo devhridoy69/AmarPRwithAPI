@@ -542,3 +542,114 @@
 .animate-blob-3 {
   animation: floatSlow 20s ease-in-out infinite reverse;
 }
+
+/* ================= Admin Panel: entrance & modal animations ================= */
+@keyframes adminFadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes adminModalIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.admin-panel .admin-fade-in { animation: adminFadeSlideIn 0.25s ease-out both; }
+/* Sub-modal cards animate in when they mount (backdrops are direct children of the panel root) */
+.admin-panel .fixed.inset-0 > div[class*="rounded-"] { animation: adminModalIn 0.22s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-panel .admin-fade-in,
+  .admin-panel .fixed.inset-0 > div[class*="rounded-"] { animation: none; }
+  .admin-panel * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ================= Admin Panel: light theme (.admin-light on panel root) ================= */
+/* Scoped to .admin-light so the app's global dark mode and the prescription
+   workspace are untouched. Placed after the global .dark rules so that on
+   equal specificity the panel's own theme wins (e.g. app dark + panel light). */
+.admin-light { color-scheme: light; }
+
+/* Shell backgrounds (hardcoded deep-teal values in the panel) */
+.admin-light[class*="bg-[#0a3542]"] { background-color: #f1f5f9 !important; }
+.admin-light [class*="bg-[#0a3542]"] { background-color: #ffffff !important; }
+.admin-light [class*="bg-[#0d3f4d]"] { background-color: #ffffff !important; }
+.admin-light [class*="flex-1"][class*="bg-[#0d3f4d]"] { background-color: #f8fafc !important; }
+.admin-light input[class*="bg-[#124a5a]"] { background-color: #f1f5f9 !important; color: #0f172a !important; }
+.admin-light div[class*="bg-[#124a5a]"] { background-color: #ffffff !important; }
+.admin-light [class*="bg-[#1a5c6e]"] { background-color: #ccfbf1 !important; color: #134e4a !important; }
+.admin-light [class*="bg-[#155263]"] { background-color: #e2e8f0 !important; color: #334155 !important; }
+.admin-light [class*="bg-[#3d2f10]"] { background-color: #fef3c7 !important; }
+.admin-light [class*="bg-[#0f4250]"] { background-color: #f1f5f9 !important; }
+.admin-light [class*="bg-[#1a1b20]"] { background-color: #f1f5f9 !important; }
+.admin-light [class*="bg-[#1c1d22]"] { background-color: #e2e8f0 !important; color: #334155 !important; }
+.admin-light [class*="hover:bg-[#25262c]"]:hover { background-color: #cbd5e1 !important; }
+
+/* Toast banners */
+.admin-light [class*="bg-amber-950/40"] { background-color: #fef3c7 !important; }
+.admin-light [class*="bg-emerald-950/40"] { background-color: #d1fae5 !important; }
+.admin-light [class*="border-amber-800/60"] { border-color: #fcd34d !important; }
+.admin-light [class*="border-emerald-800/60"] { border-color: #6ee7b7 !important; }
+
+/* Teal tinted sections / chips */
+.admin-light [class*="bg-teal-500/5"] { background-color: #f0fdfa !important; }
+.admin-light [class*="bg-teal-500/10"] { background-color: #ccfbf1 !important; }
+.admin-light [class*="bg-teal-500/20"] { background-color: #99f6e4 !important; }
+.admin-light [class*="hover:bg-teal-500/10"]:hover { background-color: #ccfbf1 !important; }
+.admin-light [class*="hover:bg-teal-500/20"]:hover { background-color: #99f6e4 !important; }
+
+/* Translucent white fills / hovers */
+.admin-light [class*="bg-white/5"] { background-color: #f1f5f9 !important; }
+.admin-light [class*="bg-white/10"] { background-color: #e2e8f0 !important; }
+.admin-light [class*="hover:bg-white/5"]:hover { background-color: #f1f5f9 !important; }
+.admin-light [class*="hover:bg-white/10"]:hover { background-color: #e2e8f0 !important; }
+
+/* Borders */
+.admin-light [class*="border-white/5"] { border-color: #e2e8f0 !important; }
+.admin-light [class*="border-white/10"] { border-color: #e2e8f0 !important; }
+.admin-light [class*="border-teal-300/15"] { border-color: #e2e8f0 !important; }
+.admin-light [class*="hover:border-white/10"]:hover { border-color: #cbd5e1 !important; }
+
+/* Text — darken light-on-dark text for light backgrounds */
+.admin-light .text-white { color: #0f172a !important; }
+.admin-light .text-slate-200 { color: #334155 !important; }
+.admin-light .text-slate-300 { color: #475569 !important; }
+.admin-light .text-slate-400 { color: #64748b !important; }
+.admin-light .text-slate-500 { color: #64748b !important; }
+.admin-light .text-slate-600 { color: #475569 !important; }
+.admin-light .text-slate-700 { color: #334155 !important; }
+.admin-light .text-slate-900 { color: #0f172a !important; }
+.admin-light .text-teal-200 { color: #115e59 !important; }
+.admin-light .text-teal-300 { color: #0f766e !important; }
+.admin-light .text-teal-400 { color: #0d9488 !important; }
+.admin-light .text-amber-300 { color: #b45309 !important; }
+.admin-light .text-amber-400 { color: #b45309 !important; }
+.admin-light .text-emerald-300 { color: #047857 !important; }
+.admin-light .text-emerald-400 { color: #059669 !important; }
+.admin-light .text-rose-300 { color: #be123c !important; }
+.admin-light .text-rose-400 { color: #e11d48 !important; }
+/* Hover text that was designed for dark backgrounds */
+.admin-light [class*="hover:text-white"]:hover { color: #0f172a !important; }
+.admin-light [class*="hover:text-slate-200"]:hover { color: #0f172a !important; }
+.admin-light [class*="hover:text-amber-200"]:hover { color: #92400e !important; }
+.admin-light [class*="hover:text-teal-200"]:hover { color: #115e59 !important; }
+
+/* Keep white text on brand-coloured buttons, badges and the teal modal headers */
+.admin-light [class*="bg-[#0e4e5f]"].text-white,
+.admin-light [class*="bg-[#2fa866]"].text-white,
+.admin-light [class*="bg-teal-600"].text-white,
+.admin-light [class*="bg-rose-600"].text-white { color: #ffffff !important; }
+.admin-light [class*="bg-[#0e4e5f]"] .text-white { color: #ffffff !important; }
+.admin-light [class*="bg-[#0e4e5f]"] .text-slate-400 { color: #cbd5e1 !important; }
+.admin-light [class*="bg-[#0e4e5f]"] .text-teal-400 { color: #2dd4bf !important; }
+.admin-light [class*="from-[#2fa866]"] .text-white { color: #ffffff !important; }
+
+/* Sub-modal cards, inputs and standard surfaces (also wins over .dark when the
+   app is dark but the panel is light — same specificity, later in the file) */
+.admin-light .bg-white { background-color: #ffffff !important; color: #0f172a !important; }
+.admin-light .bg-slate-50 { background-color: #f8fafc !important; }
+.admin-light .border-slate-200 { border-color: #e2e8f0 !important; }
+.admin-light .border-slate-300 { border-color: #cbd5e1 !important; }
+.admin-light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.admin-light select,
+.admin-light textarea { background-color: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important; }
+.admin-light input[class*="bg-[#124a5a]"] { background-color: #f1f5f9 !important; }
+.admin-light input::placeholder,
+.admin-light textarea::placeholder { color: #94a3b8 !important; }

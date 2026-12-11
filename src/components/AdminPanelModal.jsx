@@ -4,7 +4,7 @@ import {
   XCircle, Ban, Trash2, Calendar, Search, RefreshCw, 
   X, Phone, Award, Stethoscope, AlertTriangle, Key, LogOut,
   Menu, Sliders, UserCheck, UserX, FileText, ChevronRight, Edit3, Save, Sparkles, Building, Lock, UserPlus, QrCode, Crown, Settings2, Plus,
-  FileCheck, Activity, Download, Eye, EyeOff, ExternalLink, BarChart3, Database, UserMinus, RotateCcw, Megaphone, Upload
+  FileCheck, Activity, Download, Eye, EyeOff, ExternalLink, BarChart3, Database, UserMinus, RotateCcw, Megaphone, Upload, Sun, Moon
 } from 'lucide-react';
 import { 
   adminFetchAllUsers, 
@@ -58,6 +58,24 @@ export const AdminPanelModal = ({
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [planFilter, setPlanFilter] = useState('all');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  // Admin panel theme: 'dark' (deep-teal shell, default) or 'light'.
+  // Panel-scoped: saved under amar_rx_admin_theme, else device preference.
+  const [adminTheme, setAdminTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('amar_rx_admin_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('amar_rx_admin_theme', adminTheme);
+    } catch {}
+  }, [adminTheme]);
   const [notification, setNotification] = useState(null);
 
   // Modal Sub-state: Edit Doctor Details
@@ -1165,7 +1183,7 @@ export const AdminPanelModal = ({
          elements; React then throws "NotFoundError: removeChild" when it
          next updates/removes one. The panel is Bengali-first and must
          never be machine-translated. */
-    <div translate="no" className="notranslate fixed inset-0 z-50 bg-[#0a3542] h-[100dvh] overflow-y-auto overflow-x-hidden md:overflow-hidden md:flex md:items-stretch md:justify-stretch">
+    <div translate="no" className={"notranslate admin-panel fixed inset-0 z-50 bg-[#0a3542] h-[100dvh] overflow-y-auto overflow-x-hidden md:overflow-hidden md:flex md:items-stretch md:justify-stretch " + (adminTheme === 'light' ? 'admin-light' : '')}>
       {/* Amar Prescription Admin — deep-teal shell in the logo's colours
           (#0e4e5f teal-blue, #2fa866 green). On phone/tablet the sidebar is
           a slide-over drawer opened from the top bar; on desktop it is fixed. */}
@@ -1224,99 +1242,116 @@ export const AdminPanelModal = ({
               </div>
             </div>
 
-            {/* Navigation Section */}
-            <div className="space-y-1">
-              <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
-                Navigation
-              </div>
-              
-              <button
-                type="button"
-                onClick={() => { setStatusFilter('all'); setIsMobileSidebarOpen(false); }}
-                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'all' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4 text-slate-400" />
-                  <span>All Doctors</span>
-                </span>
-                <span className="text-[11px] font-mono text-slate-500">{totalUsers}</span>
-              </button>
+            {/* Navigation — grouped by category */}
+            <div className="space-y-4">
+              {/* Doctors */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
+                  Doctors
+                </div>
 
-              <button
-                type="button"
-                onClick={() => { setStatusFilter('pending'); setIsMobileSidebarOpen(false); }}
-                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'pending' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Clock className="w-4 h-4 text-amber-400" />
-                  <span>Pending</span>
-                </span>
-                {pendingUsers > 0 && (
-                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20">
-                    {pendingUsers}
+                <button
+                  type="button"
+                  onClick={() => { setStatusFilter('all'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (statusFilter === 'all' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Users className="w-4 h-4 text-slate-400" />
+                    <span>All Doctors</span>
                   </span>
-                )}
-              </button>
+                  <span className="text-[11px] font-mono text-slate-500">{totalUsers}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => { setStatusFilter('approved'); setIsMobileSidebarOpen(false); }}
-                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'approved' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
-              >
-                <span className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  <span>Approved</span>
-                </span>
-                <span className="text-[11px] font-mono text-slate-500">{approvedUsers}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => { setStatusFilter('pending'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (statusFilter === 'pending' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Clock className="w-4 h-4 text-amber-400" />
+                    <span>Pending</span>
+                  </span>
+                  {pendingUsers > 0 && (
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20">
+                      {pendingUsers}
+                    </span>
+                  )}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => { setIsUpdateModalOpen(true); setIsMobileSidebarOpen(false); }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border border-amber-500/20 mt-2"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Megaphone className="w-4 h-4 text-amber-400" />
-                  <span>Update Alerts</span>
-                </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300">
-                  {appUpdates.length}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => { setStatusFilter('approved'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (statusFilter === 'approved' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>Approved</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-500">{approvedUsers}</span>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  document.getElementById('landing-doctors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  setIsMobileSidebarOpen(false);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20 mt-2"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Stethoscope className="w-4 h-4 text-teal-400" />
-                  <span>Landing Doctors</span>
-                </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
-                  {landingDoctors.length}
-                </span>
-              </button>
+              {/* Website / Landing Page */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
+                  Website
+                </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  document.getElementById('landing-pricing-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  setIsMobileSidebarOpen(false);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20 mt-2"
-              >
-                <span className="flex items-center gap-2.5">
-                  <FileText className="w-4 h-4 text-teal-400" />
-                  <span>Pricing Plans</span>
-                </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
-                  {landingPricing.length}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById('landing-doctors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Stethoscope className="w-4 h-4 text-teal-400" />
+                    <span>Landing Doctors</span>
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
+                    {landingDoctors.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById('landing-pricing-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FileText className="w-4 h-4 text-teal-400" />
+                    <span>Pricing Plans</span>
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
+                    {landingPricing.length}
+                  </span>
+                </button>
+              </div>
+
+              {/* System */}
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
+                  System
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => { setIsUpdateModalOpen(true); setIsMobileSidebarOpen(false); }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border border-amber-500/20"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Megaphone className="w-4 h-4 text-amber-400" />
+                    <span>Update Alerts</span>
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300">
+                    {appUpdates.length}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Plans Breakdown Section (Like Ember Plans list) */}
@@ -1477,6 +1512,16 @@ export const AdminPanelModal = ({
               </button>
 
               <button
+                type="button"
+                onClick={() => setAdminTheme(adminTheme === 'dark' ? 'light' : 'dark')}
+                className="p-2 bg-[#155263] hover:bg-[#1a5c6e] text-slate-300 border border-white/5 rounded-xl transition-all cursor-pointer"
+                title={adminTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-label={adminTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                {adminTheme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
+
+              <button
                 onClick={() => {
                   setAdminPassError('');
                   setAdminPassForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -1510,7 +1555,7 @@ export const AdminPanelModal = ({
           </div>
 
           {/* Ember-style Top Stat Cards Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-5 border-b border-white/5">
+          <div className="admin-fade-in grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-5 border-b border-white/5">
             
             {/* Card 1: Total Doctors with Card Graphics */}
             <div className="bg-[#124a5a] p-4 rounded-2xl border border-white/5 flex items-center justify-between relative overflow-hidden">
@@ -1594,7 +1639,7 @@ export const AdminPanelModal = ({
           )}
 
           {/* Doctor Accounts Ledger List */}
-          <div className="md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
+          <div className="admin-fade-in md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
             {/* ================= Our Doctors — Landing Page ================= */}
             <div id="landing-doctors-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1817,7 +1862,8 @@ export const AdminPanelModal = ({
                   : 'No doctor records currently found.'}
               </div>
             ) : (
-              filteredUsers.map((user) => {
+              <div key={statusFilter + '-' + planFilter} className="admin-fade-in space-y-2.5">
+                {filteredUsers.map((user) => {
                 const isPending = user.status === 'pending';
                 const isApproved = user.status === 'approved';
                 const isSuspended = user.status === 'suspended';
@@ -2118,7 +2164,8 @@ export const AdminPanelModal = ({
 
                   </div>
                 );
-              })
+                })}
+              </div>
             )}
           </div>
 
