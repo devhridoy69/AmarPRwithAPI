@@ -991,7 +991,7 @@ export async function saveAppUpdatesToCloud(updatesList) {
 /**
  * Landing-page "Our Doctors" Cloud Synchronization:
  * Saves and fetches the doctor list shown in the Our Doctors section of the
- * landing page (amarprescription.top /) so the admin can add/remove doctors
+ * landing page (www.amarprescription.top /) so the admin can add/remove doctors
  * from the Admin Panel and the landing page updates without a code edit.
  * Same pattern as sys_plans_config / sys_app_updates: one shared row in the
  * `prescriptions` table, id 'sys_landing_doctors', with

@@ -166,7 +166,7 @@ export const PrescriptionPreview = ({
                     <div className="flex flex-col items-center">
                       <div className="p-1 bg-white border border-slate-300 rounded shadow-2xs">
                         <QRCodeSVG
-                          value={`${typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') ? window.location.origin : 'https://amarprescription.top'}/?rx=${encodeURIComponent(patient.rxId)}`}
+                          value={`${typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') ? window.location.origin : 'https://www.amarprescription.top'}/?rx=${encodeURIComponent(patient.rxId)}`}
                           size={56}
                           level="M"
                           includeMargin={false}
@@ -461,7 +461,7 @@ export const PrescriptionPreview = ({
                     <div className="flex flex-col items-center">
                       <div className="p-0.5 bg-white border border-slate-300 rounded shadow-2xs">
                         <QRCodeSVG
-                          value={`${typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') ? window.location.origin : 'https://amarprescription.top'}/?rx=${encodeURIComponent(patient.rxId)}`}
+                          value={`${typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') ? window.location.origin : 'https://www.amarprescription.top'}/?rx=${encodeURIComponent(patient.rxId)}`}
                           size={isUltraTight ? 44 : isTight ? 48 : isCompact ? 52 : 56}
                           level="M"
                           includeMargin={false}
@@ -690,7 +690,7 @@ export const PrescriptionPreview = ({
                       <div className="flex flex-col items-center">
                         <div className="p-0.5 bg-white border border-slate-300 rounded shadow-2xs">
                           <QRCodeSVG
-                            value={`${typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') ? window.location.origin : 'https://amarprescription.top'}/?rx=${encodeURIComponent(patient.rxId)}`}
+                            value={`${typeof window !== 'undefined' && window.location.origin && !window.location.origin.includes('localhost') ? window.location.origin : 'https://www.amarprescription.top'}/?rx=${encodeURIComponent(patient.rxId)}`}
                             size={isUltraTight ? 44 : isTight ? 48 : isCompact ? 52 : 58}
                             level="M"
                             includeMargin={false}
