@@ -987,7 +987,12 @@ export const AdminPanelModal = ({
   const rejectedUsers = users.filter(u => u.status === 'rejected' || u.status === 'suspended').length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0a3542] h-[100dvh] overflow-y-auto overflow-x-hidden md:overflow-hidden md:flex md:items-stretch md:justify-stretch">
+      /* translate="no" on the root div below: browser auto-translation
+         (Chrome Translate) rewrites text nodes inside React-managed
+         elements; React then throws "NotFoundError: removeChild" when it
+         next updates/removes one. The panel is Bengali-first and must
+         never be machine-translated. */
+    <div translate="no" className="notranslate fixed inset-0 z-50 bg-[#0a3542] h-[100dvh] overflow-y-auto overflow-x-hidden md:overflow-hidden md:flex md:items-stretch md:justify-stretch">
       {/* Amar Prescription Admin — deep-teal shell in the logo's colours
           (#0e4e5f teal-blue, #2fa866 green). On phone/tablet the sidebar is
           a slide-over drawer opened from the top bar; on desktop it is fixed. */}
@@ -1057,10 +1062,10 @@ export const AdminPanelModal = ({
                 onClick={() => { setStatusFilter('all'); setIsMobileSidebarOpen(false); }}
                 className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'all' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
               >
-                <div className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2.5">
                   <Users className="w-4 h-4 text-slate-400" />
                   <span>All Doctors</span>
-                </div>
+                </span>
                 <span className="text-[11px] font-mono text-slate-500">{totalUsers}</span>
               </button>
 
@@ -1069,10 +1074,10 @@ export const AdminPanelModal = ({
                 onClick={() => { setStatusFilter('pending'); setIsMobileSidebarOpen(false); }}
                 className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'pending' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
               >
-                <div className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2.5">
                   <Clock className="w-4 h-4 text-amber-400" />
                   <span>Pending</span>
-                </div>
+                </span>
                 {pendingUsers > 0 && (
                   <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20">
                     {pendingUsers}
@@ -1085,10 +1090,10 @@ export const AdminPanelModal = ({
                 onClick={() => { setStatusFilter('approved'); setIsMobileSidebarOpen(false); }}
                 className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'approved' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
               >
-                <div className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   <span>Approved</span>
-                </div>
+                </span>
                 <span className="text-[11px] font-mono text-slate-500">{approvedUsers}</span>
               </button>
 
@@ -1097,10 +1102,10 @@ export const AdminPanelModal = ({
                 onClick={() => { setIsUpdateModalOpen(true); setIsMobileSidebarOpen(false); }}
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border border-amber-500/20 mt-2"
               >
-                <div className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2.5">
                   <Megaphone className="w-4 h-4 text-amber-400" />
                   <span>Update Alerts</span>
-                </div>
+                </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300">
                   {appUpdates.length}
                 </span>
@@ -1114,10 +1119,10 @@ export const AdminPanelModal = ({
                 }}
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20 mt-2"
               >
-                <div className="flex items-center gap-2.5">
+                <span className="flex items-center gap-2.5">
                   <Stethoscope className="w-4 h-4 text-teal-400" />
                   <span>Landing Doctors</span>
-                </div>
+                </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
                   {landingDoctors.length}
                 </span>
@@ -1169,14 +1174,14 @@ export const AdminPanelModal = ({
                           : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
+                      <span className="flex items-center gap-2">
                         <span className={"w-2 h-2 rounded-full shrink-0 " + (colorDots[p.id] || 'bg-slate-500')}></span>
                         <span className="truncate">{p.name}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
+                      </span>
+                      <span className="flex items-center gap-1.5">
                         {isSelected && <span className="text-[9px] px-1 py-0.2 rounded bg-white/10 text-teal-300">Active</span>}
                         <span className="text-[11px] font-mono text-slate-400">{count}</span>
-                      </div>
+                      </span>
                     </button>
                   );
                 });
@@ -2102,7 +2107,7 @@ export const AdminPanelModal = ({
                         onChange={(e) => setEditFormData({ ...editFormData, has_watermark: e.target.checked })}
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+                      <span className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></span>
                     </label>
                   </div>
                 </div>
@@ -2122,7 +2127,7 @@ export const AdminPanelModal = ({
                       onChange={(e) => setEditFormData({ ...editFormData, show_qr: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                    <span className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></span>
                   </label>
                 </div>
 
@@ -2138,7 +2143,7 @@ export const AdminPanelModal = ({
                       onChange={(e) => setEditFormData({ ...editFormData, show_footer: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+                    <span className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></span>
                   </label>
                 </div>
 
@@ -2157,7 +2162,7 @@ export const AdminPanelModal = ({
                       onChange={(e) => setEditFormData({ ...editFormData, can_switch_chambers: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                    <span className="w-9 h-5 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></span>
                   </label>
                 </div>
               </div>
@@ -2869,10 +2874,10 @@ export const AdminPanelModal = ({
                           }`}>
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
                           </span>
-                          <div className="min-w-0">
+                          <span className="block min-w-0">
                             <span className="font-bold text-slate-800 block leading-tight">Chamber Management</span>
                             <span className="text-[10px] text-slate-500 block">একাধিক চেম্বার ও সুইচিং</span>
-                          </div>
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -3424,12 +3429,12 @@ export const AdminPanelModal = ({
                     }}
                   />
                   <Upload className="w-5 h-5 text-teal-600 mx-auto mb-1" />
-                  <p className="font-bold text-slate-700">
+                  <span className="block font-bold text-slate-700">
                     {fullDbPreview ? fullDbPreview.fileName : 'Full DB Backup (.zip) ফাইল সিলেক্ট করুন'}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">
+                  </span>
+                  <span className="block text-[10px] text-slate-400 mt-0.5">
                     AmarPrescription-Full-DB-Backup-YYYY-MM-DD.zip
-                  </p>
+                  </span>
                 </label>
 
                 {fullDbPreview && (
