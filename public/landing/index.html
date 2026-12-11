@@ -60,8 +60,11 @@
   button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
   section,[id]{scroll-margin-top:92px}
-  main{transition:opacity .16s ease}
-  main.switching{opacity:.25}
+  /* Language switching must never dim or recolour the page: main is
+     always fully opaque, in English and in Bangla alike. (The old
+     switch faded main to 25% opacity on a timer; if that timer or
+     the fade was interrupted the page stayed dimmed/dark-looking.) */
+  main{opacity:1;filter:none}
   ::selection{background:var(--mint);color:#062a33}
 
   /* scroll progress */
@@ -275,6 +278,14 @@
   @keyframes tagShimmer{
     0%,100%{background-position:110% 0}
     50%{background-position:-10% 0}
+  }
+  /* After a language switch the tagline words appear at once in the
+     new language — replaying the blur/fade-in left the headline box
+     looking empty and dimmed for about a second after every switch.
+     The entrance still plays on first load, and the shimmer stays. */
+  body.lang-switched .hero-tagline .tw{animation:none}
+  body.lang-switched .hero-tagline .tw.powered{
+    animation:tagShimmer 3.6s ease-in-out infinite;
   }
   h1{font-size:clamp(2.35rem,5.4vw,3.75rem);font-weight:800;letter-spacing:-.02em}
   h1 .accent{
@@ -2427,23 +2438,42 @@
   function applyLang(next){
     lang = next;
     document.documentElement.lang = next === 'bn' ? 'bn' : 'en';
+    /* Only the heading font follows the language. No theme, colour,
+       opacity or filter state is set here, and any dimming left
+       behind by an older switch is cleared, so returning to English
+       always restores the exact original light teal-green look. */
     document.body.classList.toggle('lang-bn', next === 'bn');
+    document.body.classList.add('lang-switched');
+    var mainEl = document.getElementById('main');
+    if (mainEl) {
+      mainEl.classList.remove('switching');
+      mainEl.style.removeProperty('opacity');
+      mainEl.style.removeProperty('filter');
+    }
     document.title = TITLES[next];
     i18nEls.forEach(function(el){
       var key = el.getAttribute('data-i18n');
-      el.innerHTML = (next === 'bn' && BN[key] != null) ? BN[key] : enHTML.get(el);
+      var en = enHTML.get(el);
+      el.innerHTML = (next === 'bn' && BN[key] != null) ? BN[key]
+        : (en != null ? en : el.innerHTML);
     });
+    /* Guard every captured-English lookup: a missing entry must
+       never throw mid-switch and leave the page half-switched. */
+    function enAttrFor(el, field, attr){
+      var saved = enAttr.get(el);
+      return saved && saved[field] != null ? saved[field] : el.getAttribute(attr);
+    }
     document.querySelectorAll('[data-i18n-ph]').forEach(function(el){
       var key = el.getAttribute('data-i18n-ph');
-      el.setAttribute('placeholder', next === 'bn' && BN[key] ? BN[key] : enAttr.get(el).ph);
+      el.setAttribute('placeholder', next === 'bn' && BN[key] ? BN[key] : enAttrFor(el, 'ph', 'placeholder'));
     });
     document.querySelectorAll('[data-i18n-aria]').forEach(function(el){
       var key = el.getAttribute('data-i18n-aria');
-      el.setAttribute('aria-label', next === 'bn' && BN[key] ? BN[key] : enAttr.get(el).aria);
+      el.setAttribute('aria-label', next === 'bn' && BN[key] ? BN[key] : enAttrFor(el, 'aria', 'aria-label'));
     });
     document.querySelectorAll('[data-i18n-alt]').forEach(function(el){
       var key = el.getAttribute('data-i18n-alt');
-      el.setAttribute('alt', next === 'bn' && BN[key] ? BN[key] : enAttr.get(el).alt);
+      el.setAttribute('alt', next === 'bn' && BN[key] ? BN[key] : enAttrFor(el, 'alt', 'alt'));
     });
     langBtns.forEach(function(b){
       var on = b.getAttribute('data-lang') === next;
@@ -2461,13 +2491,10 @@
     b.addEventListener('click', function(){
       var next = b.getAttribute('data-lang');
       if (next === lang) return;
-      if (reduced) { applyLang(next); return; }
-      var main = document.getElementById('main');
-      main.classList.add('switching');
-      setTimeout(function(){
-        applyLang(next);
-        main.classList.remove('switching');
-      }, 170);
+      /* Instant switch, no fade timer: the page colours and opacity
+         are identical before, during and after switching, so there
+         is no dimmed state that can be left behind. */
+      applyLang(next);
     });
   });
   window.addEventListener('resize', moveThumb);
