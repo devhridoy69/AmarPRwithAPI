@@ -367,6 +367,7 @@ export function normalizeLandingDoctor(doc, categories) {
     chamberAddress: String(d.chamberAddress || d.address || '').trim().slice(0, 500),
     bio: String(d.bio || d.about || '').trim().slice(0, 1000),
     phone: String(d.phone || '').trim().slice(0, 30),
+    appointment_phone: String(d.appointment_phone || '').trim().slice(0, 30),
   };
 }
 

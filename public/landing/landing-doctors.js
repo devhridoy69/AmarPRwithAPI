@@ -42,8 +42,12 @@
  *
  * Appointment links: a doctor may have an `appointmentLink` (set in the
  * Admin Panel when the doctor is added/edited) pointing at the doctor's
- * main appointment tab. When it is set, the hero's Book Serial button
- * opens it; when it is empty, Book Serial keeps the WhatsApp flow.
+ * main appointment tab. Book (hero Book Serial + profile Book
+ * Appointment) opens that link when it is set; otherwise it builds the
+ * doctor's appointment portal URL from the doctor's phone
+ * (/login?book=<phone> — the booking view the app accepts) and opens
+ * that. Only when the doctor has neither a link nor a phone does Book
+ * fall back to the WhatsApp serial flow.
  *
  * Doctor profile pages: clicking a doctor's NAME (in the hero booking
  * card and in the Our Doctors cards) opens that doctor's public profile
@@ -101,6 +105,53 @@
   function appointmentLinkOf(doc) {
     if (!doc) return '';
     return sanitizeAppointmentLink(doc.appointmentLink || doc.appointmentUrl);
+  }
+
+  // ---- Book target: appointment portal by default ----
+  // Book goes to the doctor's appointment portal automatically:
+  //  1. the doctor's saved appointmentLink when set (their main
+  //     appointment tab), else
+  //  2. a portal URL built from the doctor's phone —
+  //     /login?book=<phone> (App.jsx reads ?book= / ?appointment= and
+  //     smsClient resolveBookingParam accepts a digit phone directly),
+  //     else
+  //  3. no portal possible (no link, no phone) -> WhatsApp fallback.
+  // The portal URL is built from the live origin so it works on any
+  // deployment of the site.
+  function portalUrlFor(doc) {
+    if (!doc) return '';
+    var phone = String(doc.appointment_phone || doc.phone || '').replace(/[^\d+]/g, '').trim();
+    if (!phone || !/^\+?\d{6,}$/.test(phone)) return '';
+    if (typeof window === 'undefined' || !window.location || !window.location.origin) return '';
+    return window.location.origin + '/login?book=' + encodeURIComponent(phone);
+  }
+
+  // { url, kind } — kind is 'link' (saved appointment link), 'portal'
+  // (auto-built /login?book=<phone>) or 'whatsapp' (no link, no phone).
+  function bookingTargetFor(doc) {
+    var link = appointmentLinkOf(doc);
+    if (link) return { url: link, kind: 'link' };
+    var portal = portalUrlFor(doc);
+    if (portal) return { url: portal, kind: 'portal' };
+    return { url: '', kind: 'whatsapp' };
+  }
+
+  // The note under the hero Book button: portal text when Book opens the
+  // appointment portal, the original WhatsApp note otherwise. The page's
+  // own i18n restores the WhatsApp note on every language switch, so
+  // applyHeroBooking re-asserts this after every switch.
+  var BOOK_NOTE_WA_EN = 'Opens WhatsApp to <a href="tel:+8801780960370">01780-960370</a> with your serial request ready — just press send.';
+  var BOOK_NOTE_WA_BN = '<a href="tel:+8801780960370">01780-960370</a> নম্বরে হোয়াটসঅ্যাপ খুলবে, আপনার সিরিয়ালের অনুরোধ তৈরি থাকবে — শুধু সেন্ড চাপুন।';
+  function setBookNote(portal, bn) {
+    var note = document.querySelector('.book-note');
+    if (!note) return;
+    if (portal) {
+      note.textContent = bn
+        ? 'ডাক্তারের অ্যাপয়েন্টমেন্ট পোর্টালে যাবে — সেখানেই আপনার সিরিয়াল বুক করুন।'
+        : 'Opens the doctor\u2019s appointment portal — book your serial there.';
+    } else {
+      note.innerHTML = bn ? BOOK_NOTE_WA_BN : BOOK_NOTE_WA_EN;
+    }
   }
 
   // ---- Doctor profile pages (/doctor/<id>) ----
@@ -466,13 +517,14 @@
     return null;
   }
 
-  // Wire appointment links into the hero booking card and keep the
+  // Wire the booking target into the hero booking card and keep the
   // Book Serial button in step. Runs after the managed list arrives.
   // Name clicks are NOT handled here — bindProfileLinks() sends them to
   // the doctor's profile page (/doctor/<id>). Any other click on the
-  // row keeps the page's own behaviour (select the doctor, WhatsApp
-  // serial) unless the selected doctor has a link — then Book Serial
-  // opens that link instead of WhatsApp.
+  // row keeps the page's own behaviour (select the doctor) and Book
+  // opens the doctor's booking target — saved appointment link, else
+  // the auto-built appointment portal (/login?book=<phone>), else
+  // WhatsApp (see bookingTargetFor).
   function syncBookSerialButton() {
     var btn = document.getElementById('bookSerial');
     if (!btn) return;
@@ -497,9 +549,13 @@
     Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
       var nameEl = row.querySelector('.book-info b');
       var doc = nameEl ? doctorByName(nameEl.textContent) : null;
-      var link = appointmentLinkOf(doc);
-      if (link) {
-        row.setAttribute('data-appointment-link', link);
+      // The row carries the doctor's effective booking target (saved
+      // appointment link, else the auto-built portal URL) so the Book
+      // button and the safety net below can read it live. No target
+      // (no link, no phone) means the WhatsApp fallback.
+      var target = bookingTargetFor(doc);
+      if (target.url) {
+        row.setAttribute('data-appointment-link', target.url);
       } else {
         row.removeAttribute('data-appointment-link');
       }
@@ -757,12 +813,20 @@
         (bn ? toBnDigits(doc.fee) : doc.fee);
     }
     if (serial) {
-      var link = sanitizeAppointmentLink(selRow.getAttribute('data-appointment-link') || '');
-      if (link) {
-        serial.href = link;
-        serial.setAttribute('data-appointment-link', '1');
-      } else {
+      // Book goes to the doctor's appointment portal automatically:
+      // saved appointment link first, else the portal URL built from
+      // the doctor's phone (/login?book=<phone>), else WhatsApp.
+      // The button reads "Book Appointment" (and hides the WhatsApp
+      // icon) whenever it opens a portal/link, and the note under it
+      // says so; only the WhatsApp fallback keeps the WhatsApp label.
+      var target = bookingTargetFor(doc);
+      var labelSpan = serial.querySelector('span');
+      var waIcon = serial.querySelector('svg');
+      if (target.kind === 'whatsapp') {
         serial.removeAttribute('data-appointment-link');
+        if (labelSpan) labelSpan.textContent = bn ? 'হোয়াটসঅ্যাপে সিরিয়াল বুক করুন' : 'Book Serial on WhatsApp';
+        if (waIcon) waIcon.style.display = '';
+        setBookNote(false, bn);
         var lines = bn ? [
           'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।',
           'ডাক্তার: ' + doc.name + ' (' + (doc.specialtyBn || doc.specialty) + ')',
@@ -779,6 +843,13 @@
           'Please confirm my serial.'
         ];
         serial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(lines.join('\n'));
+      } else {
+        // Appointment portal (saved link or /login?book=<phone>).
+        serial.href = target.url;
+        serial.setAttribute('data-appointment-link', '1');
+        if (labelSpan) labelSpan.textContent = bn ? 'অ্যাপয়েন্টমেন্ট বুক করুন' : 'Book Appointment';
+        if (waIcon) waIcon.style.display = 'none';
+        setBookNote(true, bn);
       }
     }
     syncBookSerialButton();
@@ -836,13 +907,22 @@
   }
 
   // Empty hero state: no managed doctors — summary says so and Book
-  // Serial falls back to a plain WhatsApp message.
+  // Serial falls back to a plain WhatsApp message (with the WhatsApp
+  // label, icon and note restored).
   function fixHeroEmptyState() {
     var summary = document.getElementById('bookSummary');
     var serial = document.getElementById('bookSerial');
     var bn = isBn();
     if (summary) summary.textContent = bn ? 'এখনো কোনো ডাক্তার যোগ করা হয়নি' : 'No doctors added yet';
-    if (serial) serial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(bn ? 'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।' : 'Hello, I want to book a serial.');
+    if (serial) {
+      serial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(bn ? 'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।' : 'Hello, I want to book a serial.');
+      serial.removeAttribute('data-appointment-link');
+      var labelSpan = serial.querySelector('span');
+      var waIcon = serial.querySelector('svg');
+      if (labelSpan) labelSpan.textContent = bn ? 'হোয়াটসঅ্যাপে সিরিয়াল বুক করুন' : 'Book Serial on WhatsApp';
+      if (waIcon) waIcon.style.display = '';
+      setBookNote(false, bn);
+    }
   }
 
   // Re-render the hero booking card from the managed list. Added doctors
@@ -994,7 +1074,8 @@
               chamberName: String(d.chamberName || d.chamber || '').trim(),
               chamberAddress: String(d.chamberAddress || d.address || '').trim(),
               bio: String(d.bio || d.about || '').trim(),
-              phone: String(d.phone || '').trim()
+              phone: String(d.phone || '').trim(),
+              appointment_phone: String(d.appointment_phone || '').trim()
             };
           });
         var rendered = renderManagedDoctors(clean);
@@ -1024,7 +1105,9 @@
 
     // Safety net: the page's own renderBooking() rewrites the Book Serial
     // href to WhatsApp on every selection/language change. If the selected
-    // doctor has an appointment link, intercept the click and open it.
+    // doctor has a booking target (saved appointment link or the
+    // auto-built portal URL — see bookingTargetFor), intercept the click
+    // and open it instead.
     var bookSerial = document.getElementById('bookSerial');
     if (bookSerial && !bookSerial._apptBound) {
       bookSerial._apptBound = true;

@@ -784,10 +784,19 @@ export const AdminPanelModal = ({
         bio: doc.bio || doc.about || '',
         phone: doc.phone || ''
       });
-      // No saved link yet? Auto-set one from the doctor's account phone
-      // (saved link wins when there is one; see autoSetAppointmentLink).
-      if (!doc.appointmentLink && !doc.appointmentUrl && matchedAccount) {
-        autoSetAppointmentLink('', matchedAccount.appointment_phone || matchedAccount.phone);
+      // No saved link yet? Auto-set one — from the doctor's account
+      // phone when there is one, else from the phone saved on the
+      // doctor's own landing record (a saved link wins when there is
+      // one; see autoSetAppointmentLink). This is what makes Book open
+      // the appointment portal for a doctor added by hand (no account
+      // match), once his phone is in the form.
+      if (!doc.appointmentLink && !doc.appointmentUrl) {
+        autoSetAppointmentLink(
+          '',
+          matchedAccount
+            ? (matchedAccount.appointment_phone || matchedAccount.phone)
+            : (doc.phone || '')
+        );
       }
     } else {
       setEditingLandingDoctorId(null);
@@ -911,13 +920,18 @@ export const AdminPanelModal = ({
       showToast('অ্যাপয়েন্টমেন্ট লিংকটি সঠিক নয় — https:// দিয়ে শুরু হওয়া লিংক দিন, অথবা খালি রাখুন।', 'warning');
       return;
     }
-    // If the Appointment Link field is still empty at save time but the
-    // doctor's account phone is known, fill the generated booking link
-    // rather than saving a blank one — unless Hridoy cleared it himself.
+    // If the Appointment Link field is still empty at save time but a
+    // phone is known, fill the generated booking link rather than
+    // saving a blank one — unless Hridoy cleared it himself. The
+    // phone comes from the form first (this is how a hand-added doctor
+    // with no account still gets a portal link), else the matched
+    // account's phone.
     let finalAppointmentLink = sanitizeAppointmentLink(appointmentLinkRaw);
     if (!finalAppointmentLink && !landingLinkTouchedRef.current) {
       const matchedAccount = users.find((u) => (u.full_name || '').trim().toLowerCase() === name.toLowerCase());
-      const generated = matchedAccount ? phoneBasedAppointmentLink(matchedAccount.appointment_phone || matchedAccount.phone) : '';
+      const savePhone = landingDoctorForm.phone.trim() ||
+        (matchedAccount ? (matchedAccount.appointment_phone || matchedAccount.phone) : '');
+      const generated = savePhone ? phoneBasedAppointmentLink(savePhone) : '';
       if (generated) finalAppointmentLink = generated;
     }
     const record = {
@@ -3722,6 +3736,7 @@ export const AdminPanelModal = ({
                       placeholder="e.g. 01780-960370"
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তারের ফোন নম্বর দিলে ল্যান্ডিং পেজের Book বোতামটি সরাসরি ডাক্তারের অ্যাপয়েন্টমেন্ট পোর্টালে যাবে — ফোন না থাকলে আর অ্যাপয়েন্টমেন্ট লিংকও না থাকলে Book WhatsApp-এ যাবে।</span>
                   </div>
                 </div>
                 <div>
@@ -3872,7 +3887,7 @@ export const AdminPanelModal = ({
                   placeholder="https://... (ডাক্তারের মূল অ্যাপয়েন্টমেন্ট ট্যাব / পেজের লিংক)"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
-                <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তার বেছে নিলে বা নাম লিখলে এই লিংকটি নিজে থেকেই বসে যায় (অ্যাপের বুকিং পেজের লিংক) — চাইলে নিজের লিংক লিখে বদলে নিতে পারেন। লিংক দিলে ল্যান্ডিং পেজের Book Serial বোতাম এখানেই যাবে; ডাক্তারের নামে ক্লিক করলে ডাক্তারের প্রোফাইল পেজ খুলবে। খালি রাখলে Book Serial আগের মতো WhatsApp-এ যাবে।</span>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তার বেছে নিলে বা নাম লিখলে এই লিংকটি নিজে থেকেই বসে যায় (অ্যাপের বুকিং পেজের লিংক) — চাইলে নিজের লিংক লিখে বদলে নিতে পারেন। লিংক দিলে ল্যান্ডিং পেজের Book বোতাম এখানেই যাবে; ডাক্তারের নামে ক্লিক করলে ডাক্তারের প্রোফাইল পেজ খুলবে। খালি রাখলে: ফোন নম্বর থাকলে Book বোতামটি ডাক্তারের অ্যাপয়েন্টমেন্ট পোর্টালে (/login?book=ফোন) যাবে; ফোনও না থাকলে তবেই Book WhatsApp-এ যাবে।</span>
               </div>
 
               <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
