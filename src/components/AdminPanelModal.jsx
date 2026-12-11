@@ -22,6 +22,8 @@ import {
   fetchLandingDoctorsDataFromCloud,
   saveLandingDoctorsToCloud,
   saveLandingDoctorsDataToCloud,
+  fetchLandingPricingFromCloud,
+  saveLandingPricingToCloud,
   exportAllTablesAsCsv
 } from '../lib/supabase';
 import { parseUserBackupZip, importUserBackupToCloud } from '../lib/userBackupZip';
@@ -33,6 +35,7 @@ import {
 } from '../lib/fullDatabaseBackup';
 import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } from '../data/plansConfig';
 import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions } from '../data/landingDoctors';
+import { DEFAULT_LANDING_PRICING, normalizeLandingPricing, newLandingPlan } from '../data/landingPricing';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 
 export const AdminPanelModal = ({ 
@@ -153,6 +156,32 @@ export const AdminPanelModal = ({
     phone: ''
   });
 
+  // Landing-page "Pricing" State (managed here, shown on the site root).
+  // This is LANDING-PAGE pricing only — it never touches the app's doctor
+  // subscription plans (plansConfig). Saved to its own cloud row
+  // (sys_landing_pricing), so the landing page picks it up without a
+  // code edit.
+  const [landingPricing, setLandingPricing] = useState(DEFAULT_LANDING_PRICING);
+  const [landingPricingLoading, setLandingPricingLoading] = useState(false);
+  const [isLandingPlanModalOpen, setIsLandingPlanModalOpen] = useState(false);
+  const [editingLandingPlanId, setEditingLandingPlanId] = useState(null);
+  // priceMode: 'number' = fixed ৳ price (+ suffix), 'text' = custom
+  // price text (e.g. "Please contact for more information").
+  // features is one input per line, with + / × per line.
+  const [landingPlanForm, setLandingPlanForm] = useState({
+    name: '',
+    tagline: '',
+    priceMode: 'number',
+    price: '',
+    priceText: '',
+    priceSuffix: '/ month',
+    prescriptionsPerDay: '',
+    badge: '',
+    features: [],
+    note: '',
+    ctaLabel: 'Call 01780-960370'
+  });
+
   // Modal Sub-state: Create New Doctor by Admin
   const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
   const [createUserForm, setCreateUserForm] = useState({
@@ -222,6 +251,24 @@ export const AdminPanelModal = ({
     }
   };
 
+  const loadLandingPricing = async () => {
+    setLandingPricingLoading(true);
+    try {
+      const data = await fetchLandingPricingFromCloud();
+      if (data && Array.isArray(data)) {
+        // An empty array is a real saved state (admin removed all plans);
+        // only a null return (no cloud row / cache yet) keeps the seed list.
+        setLandingPricing(normalizeLandingPricing(data));
+      }
+      // No cloud row yet: keep DEFAULT_LANDING_PRICING until the admin
+      // saves a list for the first time.
+    } catch (e) {
+      console.warn('Failed to load landing pricing:', e);
+    } finally {
+      setLandingPricingLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       loadUsers();
@@ -230,6 +277,7 @@ export const AdminPanelModal = ({
         if (Array.isArray(list)) setAppUpdates(list);
       });
       loadLandingDoctors();
+      loadLandingPricing();
     }
   }, [isOpen]);
 
@@ -1008,6 +1056,86 @@ export const AdminPanelModal = ({
     );
   };
 
+  // Landing-page "Pricing": add / edit / remove a plan shown on the
+  // landing page. Saved to its own cloud row (sys_landing_pricing), so
+  // the landing page picks it up without a code edit. Removing a plan
+  // only affects the landing page — never a doctor's account or app plan.
+  const planFormFromPlan = (plan) => ({
+    name: plan.name || '',
+    tagline: plan.tagline || '',
+    priceMode: plan.price !== null && plan.price !== undefined ? 'number' : 'text',
+    price: plan.price !== null && plan.price !== undefined ? String(plan.price) : '',
+    priceText: plan.priceText || '',
+    priceSuffix: plan.priceSuffix || '/ month',
+    prescriptionsPerDay:
+      plan.prescriptionsPerDay !== null && plan.prescriptionsPerDay !== undefined
+        ? String(plan.prescriptionsPerDay)
+        : '',
+    badge: plan.badge || '',
+    features: Array.isArray(plan.features) ? [...plan.features] : [],
+    note: plan.note || '',
+    ctaLabel: plan.ctaLabel || 'Call 01780-960370'
+  });
+
+  const handleOpenLandingPlanModal = (plan = null) => {
+    if (plan) {
+      setEditingLandingPlanId(plan.id);
+      setLandingPlanForm(planFormFromPlan(plan));
+    } else {
+      setEditingLandingPlanId(null);
+      setLandingPlanForm(planFormFromPlan(newLandingPlan()));
+    }
+    setIsLandingPlanModalOpen(true);
+  };
+
+  const handleSaveLandingPlan = async (e) => {
+    e.preventDefault();
+    const name = landingPlanForm.name.trim();
+    if (!name) return;
+    const priceMode = landingPlanForm.priceMode === 'text' ? 'text' : 'number';
+    const record = {
+      id: editingLandingPlanId || ('plan_' + Date.now()),
+      name,
+      tagline: landingPlanForm.tagline.trim(),
+      price: priceMode === 'number' ? (landingPlanForm.price === '' ? null : Math.max(0, Number(landingPlanForm.price) || 0)) : null,
+      priceText: priceMode === 'text' ? landingPlanForm.priceText.trim() : '',
+      priceSuffix: priceMode === 'number' ? (landingPlanForm.priceSuffix.trim() || '/ month') : '',
+      prescriptionsPerDay:
+        landingPlanForm.prescriptionsPerDay === '' ? null : Math.max(0, Math.floor(Number(landingPlanForm.prescriptionsPerDay) || 0)),
+      badge: landingPlanForm.badge.trim(),
+      features: (landingPlanForm.features || []).map((f) => String(f || '').trim()).filter(Boolean),
+      note: landingPlanForm.note.trim(),
+      ctaLabel: landingPlanForm.ctaLabel.trim() || 'Call 01780-960370'
+    };
+    const nextList = editingLandingPlanId
+      ? landingPricing.map((p) => (p.id === editingLandingPlanId ? record : p))
+      : [...landingPricing, record];
+    const normalized = normalizeLandingPricing(nextList);
+    setLandingPricing(normalized);
+    const ok = await saveLandingPricingToCloud(normalized);
+    setIsLandingPlanModalOpen(false);
+    setEditingLandingPlanId(null);
+    showToast(
+      ok
+        ? `"${name}" প্রাইসিং প্ল্যান ${editingLandingPlanId ? 'আপডেট' : 'যোগ'} করা হয়েছে — ল্যান্ডিং পেজে দেখাবে।`
+        : `"${name}" স্থানীয়ভাবে সেভ হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট সংযোগ পরীক্ষা করুন।`,
+      ok ? 'success' : 'warning'
+    );
+  };
+
+  const handleRemoveLandingPlan = async (plan) => {
+    if (!window.confirm(`আপনি কি "${plan.name}" প্ল্যানটি ল্যান্ডিং পেজের প্রাইসিং থেকে সরাতে চান? (কোনো ডাক্তারের অ্যাকাউন্ট বা অ্যাপের প্ল্যান মুছবে না — শুধু ল্যান্ডিং পেজ থেকে সরবে।)`)) return;
+    const nextList = landingPricing.filter((p) => p.id !== plan.id);
+    setLandingPricing(nextList);
+    const ok = await saveLandingPricingToCloud(nextList);
+    showToast(
+      ok
+        ? `"${plan.name}" ল্যান্ডিং পেজের প্রাইসিং থেকে সরানো হয়েছে।`
+        : `"${plan.name}" স্থানীয়ভাবে সরানো হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট সংযোগ পরীক্ষা করুন।`,
+      ok ? 'success' : 'warning'
+    );
+  };
+
   const filteredUsers = useMemo(() => {
     return users.filter(u => {
       const q = searchTerm.toLowerCase();
@@ -1170,6 +1298,23 @@ export const AdminPanelModal = ({
                 </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
                   {landingDoctors.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  document.getElementById('landing-pricing-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20 mt-2"
+              >
+                <span className="flex items-center gap-2.5">
+                  <FileText className="w-4 h-4 text-teal-400" />
+                  <span>Pricing Plans</span>
+                </span>
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
+                  {landingPricing.length}
                 </span>
               </button>
             </div>
@@ -1568,6 +1713,100 @@ export const AdminPanelModal = ({
                     </div>
                   );
                 })
+              )}
+            </div>
+
+            {/* ================= Pricing Plans — Landing Page ================= */}
+            <div id="landing-pricing-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-teal-400" />
+                    <span>Pricing Plans — Landing Page</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                      {landingPricing.length} টি
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    ল্যান্ডিং পেজের Pricing সেকশনের প্ল্যানগুলো এখান থেকে এডিট / যোগ / সরান। পরিবর্তন ক্লাউডে সেভ হয় — কোড এডিট ছাড়াই ল্যান্ডিং পেজ আপডেট হবে।
+                    {landingPricingLoading && ' (লোড হচ্ছে...)'}
+                  </p>
+                  <p className="text-[11px] text-amber-300/90 mt-1">
+                    ⚠️ এটা শুধু ল্যান্ডিং পেজের প্রাইসিং — ডাক্তারদের অ্যাপের সাবস্ক্রিপশন প্ল্যান (Enterprise / Standard / Free) এখানে বদলাবে না, সেটা আলাদা "Manage" প্ল্যান সেটিংসে থাকে।
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenLandingPlanModal(null)}
+                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Plan</span>
+                </button>
+              </div>
+
+              {landingPricing.length === 0 ? (
+                <div className="py-8 text-center text-slate-500 text-xs border border-dashed border-white/10 rounded-xl">
+                  ল্যান্ডিং পেজে কোনো প্রাইসিং প্ল্যান নেই। Add Plan দিয়ে প্রথম প্ল্যান যোগ করুন।
+                </div>
+              ) : (
+                landingPricing.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className="p-3 rounded-xl bg-[#124a5a] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-white">{plan.name}</span>
+                        {plan.badge ? (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            {plan.badge}
+                          </span>
+                        ) : null}
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white/5 text-slate-300 border border-white/10">
+                          {plan.price !== null && plan.price !== undefined
+                            ? '৳' + plan.price + (plan.priceSuffix ? ' ' + plan.priceSuffix : '')
+                            : (plan.priceText || '—')}
+                        </span>
+                        {plan.prescriptionsPerDay !== null && plan.prescriptionsPerDay !== undefined && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-teal-500/10 text-teal-300 border border-teal-500/20">
+                            {plan.prescriptionsPerDay} / দিন
+                          </span>
+                        )}
+                      </div>
+                      {plan.tagline ? (
+                        <div className="text-slate-400">{plan.tagline}</div>
+                      ) : null}
+                      {Array.isArray(plan.features) && plan.features.length > 0 && (
+                        <div className="text-[11px] text-slate-500">
+                          ✓ {plan.features.slice(0, 3).join(' · ')}
+                          {plan.features.length > 3 ? ` · +${plan.features.length - 3} আরও` : ''}
+                        </div>
+                      )}
+                      {plan.note ? (
+                        <div className="text-[11px] text-slate-500">{plan.note}</div>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenLandingPlanModal(plan)}
+                        className="px-2.5 py-1.5 bg-[#1a5c6e] hover:bg-[#1e6a80] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="w-3 h-3 text-slate-400" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveLandingPlan(plan)}
+                        className="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </div>
+                ))
               )}
             </div>
 
@@ -3904,6 +4143,214 @@ export const AdminPanelModal = ({
                 >
                   <Save className="w-4 h-4" />
                   <span>{editingLandingDoctorId ? 'আপডেট করুন' : 'ডাক্তার যোগ করুন'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== SUB-MODAL: ADD / EDIT LANDING-PAGE PRICING PLAN ===================== */}
+      {isLandingPlanModalOpen && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center border border-teal-500/30">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-white">
+                    {editingLandingPlanId ? 'প্রাইসিং প্ল্যান এডিট করুন' : 'ল্যান্ডিং পেজে নতুন প্রাইসিং প্ল্যান যোগ করুন'}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">এই প্ল্যান ল্যান্ডিং পেজের Pricing সেকশনে দেখাবে (ডাক্তারের অ্যাপের প্ল্যান নয়)</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLandingPlanModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLandingPlan} className="p-6 space-y-3.5 text-xs overflow-y-auto max-h-[75vh]">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">প্ল্যানের নাম (Name) *</label>
+                <input
+                  type="text"
+                  required
+                  value={landingPlanForm.name}
+                  onChange={(e) => setLandingPlanForm({ ...landingPlanForm, name: e.target.value })}
+                  placeholder="e.g. Starter"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">ট্যাগলাইন (Tagline)</label>
+                <input
+                  type="text"
+                  value={landingPlanForm.tagline}
+                  onChange={(e) => setLandingPlanForm({ ...landingPlanForm, tagline: e.target.value })}
+                  placeholder="e.g. For a single doctor getting started with digital prescriptions."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">দাম (Price)</label>
+                <select
+                  value={landingPlanForm.priceMode}
+                  onChange={(e) => setLandingPlanForm({ ...landingPlanForm, priceMode: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-teal-500 focus:bg-white mb-2"
+                >
+                  <option value="number">নির্দিষ্ট দাম (৳ — e.g. 499)</option>
+                  <option value="text">নিজের লেখা দাম (e.g. Please contact for more information)</option>
+                </select>
+                {landingPlanForm.priceMode === 'number' ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">দাম — ৳</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={landingPlanForm.price}
+                        onChange={(e) => setLandingPlanForm({ ...landingPlanForm, price: e.target.value })}
+                        placeholder="e.g. 499"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">দামের পাশে (Suffix)</label>
+                      <input
+                        type="text"
+                        value={landingPlanForm.priceSuffix}
+                        onChange={(e) => setLandingPlanForm({ ...landingPlanForm, priceSuffix: e.target.value })}
+                        placeholder="e.g. / month"
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">দামের লেখা (Price text)</label>
+                    <input
+                      type="text"
+                      value={landingPlanForm.priceText}
+                      onChange={(e) => setLandingPlanForm({ ...landingPlanForm, priceText: e.target.value })}
+                      placeholder="e.g. Please contact for more information"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">দিনে কয়টি প্রেসক্রিপশন (ঐচ্ছিক)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={landingPlanForm.prescriptionsPerDay}
+                    onChange={(e) => setLandingPlanForm({ ...landingPlanForm, prescriptionsPerDay: e.target.value })}
+                    placeholder="e.g. 30 (খালি রাখলে বাক্স দেখাবে না)"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">ব্যাজ (Badge — ঐচ্ছিক)</label>
+                  <input
+                    type="text"
+                    value={landingPlanForm.badge}
+                    onChange={(e) => setLandingPlanForm({ ...landingPlanForm, badge: e.target.value })}
+                    placeholder="e.g. Most popular (খালি = সাধারণ কার্ড)"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">ব্যাজ দিলে কার্ডটি হাইলাইট (গাঢ়) রঙে দেখাবে।</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">নোট বাক্স (Note — ঐচ্ছিক)</label>
+                <input
+                  type="text"
+                  value={landingPlanForm.note}
+                  onChange={(e) => setLandingPlanForm({ ...landingPlanForm, note: e.target.value })}
+                  placeholder="e.g. Call us and we will share the Clinical Package details with you."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">বোতামের লেখা (Call button label)</label>
+                <input
+                  type="text"
+                  value={landingPlanForm.ctaLabel}
+                  onChange={(e) => setLandingPlanForm({ ...landingPlanForm, ctaLabel: e.target.value })}
+                  placeholder="e.g. Call 01780-960370"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                />
+                <span className="text-[10px] text-slate-400 mt-0.5 block">বোতামটি সবসময় 01780-960370 নম্বরে কল করবে।</span>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">সুবিধার তালিকা (Features — প্রতিটি লাইনে একটি করে)</label>
+                <div className="space-y-2">
+                  {(landingPlanForm.features || []).map((feat, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="text-teal-600 font-bold">✓</span>
+                      <input
+                        type="text"
+                        value={feat}
+                        onChange={(e) => {
+                          const next = [...(landingPlanForm.features || [])];
+                          next[idx] = e.target.value;
+                          setLandingPlanForm({ ...landingPlanForm, features: next });
+                        }}
+                        placeholder="e.g. QR Code PDF"
+                        className="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (landingPlanForm.features || []).filter((_, i) => i !== idx);
+                          setLandingPlanForm({ ...landingPlanForm, features: next });
+                        }}
+                        className="w-8 h-8 shrink-0 rounded-lg bg-rose-50 text-rose-500 border border-rose-200 hover:bg-rose-100 flex items-center justify-center cursor-pointer"
+                        title="এই লাইনটি মুছুন"
+                        aria-label="Remove feature"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLandingPlanForm({ ...landingPlanForm, features: [...(landingPlanForm.features || []), ''] })}
+                  className="mt-2 px-3 py-2 bg-teal-50 text-teal-700 border border-teal-200 rounded-xl font-bold hover:bg-teal-100 cursor-pointer flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>＋ Add feature</span>
+                </button>
+              </div>
+
+              <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsLandingPlanModalOpen(false)}
+                  className="w-full sm:w-auto px-4 py-2.5 border border-slate-300 text-slate-700 rounded-xl font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  বাতিল (Cancel)
+                </button>
+                <button
+                  type="submit"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-[#2fa866] hover:bg-[#279a5c] text-white rounded-xl font-bold shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{editingLandingPlanId ? 'আপডেট করুন' : 'প্ল্যান যোগ করুন'}</span>
                 </button>
               </div>
             </form>

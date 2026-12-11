@@ -1120,6 +1120,78 @@ export async function saveLandingDoctorsToCloud(doctorsList, categoriesList) {
 }
 
 /**
+ * Landing-page "Pricing" cloud sync (Admin Panel → Pricing Plans).
+ * Same pattern as the landing doctors: one shared row in the
+ * `prescriptions` table, id 'sys_landing_pricing', with
+ * full_data = { plans: [...], updated_at: ... }, plus a localStorage
+ * cache (amar_rx_landing_pricing) as fallback when offline / cloud is
+ * empty. This is LANDING-PAGE pricing only — it never touches the app's
+ * doctor subscription plans (sys_plans_config).
+ * fetchLandingPricingFromCloud returns a plan list or null when no cloud
+ * row (or cache) exists yet — callers then fall back to
+ * DEFAULT_LANDING_PRICING. An empty array is a real saved state (admin
+ * removed all plans), so the landing page renders the section empty.
+ */
+const LANDING_PRICING_ROW_ID = 'sys_landing_pricing';
+const LANDING_PRICING_CACHE_KEY = 'amar_rx_landing_pricing';
+
+export async function fetchLandingPricingFromCloud() {
+  try {
+    const { data, error } = await supabase
+      .from('prescriptions')
+      .select('full_data')
+      .eq('id', LANDING_PRICING_ROW_ID)
+      .maybeSingle();
+
+    if (!error && data && data.full_data && Array.isArray(data.full_data.plans)) {
+      try {
+        localStorage.setItem(LANDING_PRICING_CACHE_KEY, JSON.stringify(data.full_data));
+      } catch (e) {}
+      return data.full_data.plans;
+    }
+  } catch (e) {
+    console.warn('Fetch sys_landing_pricing notice:', e);
+  }
+  try {
+    const cached = localStorage.getItem(LANDING_PRICING_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      const list = Array.isArray(parsed) ? parsed : parsed?.plans;
+      if (Array.isArray(list)) return list;
+    }
+  } catch (e) {}
+  return null;
+}
+
+export async function saveLandingPricingToCloud(plansList) {
+  if (!Array.isArray(plansList)) return false;
+  const fullData = {
+    plans: plansList,
+    updated_at: new Date().toISOString()
+  };
+  try {
+    localStorage.setItem(LANDING_PRICING_CACHE_KEY, JSON.stringify(fullData));
+  } catch (e) {}
+  try {
+    const payload = {
+      id: LANDING_PRICING_ROW_ID,
+      date: new Date().toISOString().split('T')[0],
+      full_data: fullData
+    };
+    const { error } = await supabase
+      .from('prescriptions')
+      .upsert(payload, { onConflict: 'id' });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('amar_rx_landing_pricing_changed'));
+    }
+    return !error;
+  } catch (e) {
+    console.warn('Save sys_landing_pricing notice:', e);
+    return false;
+  }
+}
+
+/**
  * Medicine Custom Defaults Cloud Synchronization:
  * Saves and fetches per-doctor custom medicine defaults (e.g. Napa slots, dosage, unit, instruction, duration)
  * from Supabase cloud so defaults persist across logout/login and across devices.
