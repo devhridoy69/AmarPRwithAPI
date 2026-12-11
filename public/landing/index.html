@@ -293,8 +293,10 @@
   .hero .tick{color:var(--mint)}
 
   /* ---------- Hero booking card: find your doctor, book serial ---------- */
-  /* Booking card stands completely straight: no float, tilt,
-     rotation, parallax lean or skew — on scroll, hover or touch. */
+  /* Booking card is fixed in place — no movement at all: no entrance,
+     float, bob, tilt, hover lift, scroll parallax, mouse-follow or
+     badge movement, on desktop, tablet or phone. Elements inside only
+     change colour instantly when selected; nothing animates. */
   .book-float{position:relative}
   .book-badge{
     position:absolute;z-index:3;display:inline-flex;align-items:center;gap:7px;
@@ -338,7 +340,6 @@
     width:100%;min-height:52px;padding:12px 16px 12px 46px;border-radius:15px;
     border:1.5px solid rgba(255,255,255,.28);background:rgba(4,36,44,.58);
     color:#fff;font:inherit;font-size:1rem;
-    transition:border-color .2s ease,box-shadow .2s ease;
   }
   .book-search input::placeholder{color:#8fb8ae}
   .book-search input:focus{outline:none;border-color:var(--mint);box-shadow:0 0 0 3px rgba(70,201,126,.28)}
@@ -346,22 +347,16 @@
   .book-chip{
     min-height:42px;padding:8px 15px;border-radius:999px;border:1.5px solid rgba(255,255,255,.32);
     background:rgba(255,255,255,.06);color:#eafff8;font-weight:700;font-size:.91rem;
-    transition:border-color .18s ease,background .18s ease,transform .18s ease,color .18s ease;
   }
-  .book-chip:hover{border-color:var(--mint);transform:translateY(-2px)}
-  .book-chip:active{transform:scale(.96)}
+  .book-chip:hover{border-color:var(--mint)}
   .book-chip.active{background:var(--mint);border-color:var(--mint);color:#062a33;box-shadow:0 8px 20px rgba(70,201,126,.35)}
   .book-list{display:grid;gap:10px;margin-top:16px}
   .book-doc{
     display:flex;align-items:center;gap:13px;width:100%;text-align:left;
     padding:12px 14px;border-radius:18px;color:#eafff8;
     border:1.5px solid rgba(255,255,255,.18);background:rgba(4,36,44,.45);
-    transition:border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease;
-    animation:bookIn .7s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(.5s + var(--d,0s));
   }
-  @keyframes bookIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-  .book-doc:hover{border-color:rgba(143,224,178,.7);transform:translateY(-2px)}
-  .book-doc:active{transform:scale(.99)}
+  .book-doc:hover{border-color:rgba(143,224,178,.7)}
   .book-doc.selected{
     border-color:var(--mint);
     background:linear-gradient(135deg,rgba(70,201,126,.26),rgba(14,90,107,.38));
@@ -388,7 +383,6 @@
   .book-check{
     flex:none;width:29px;height:29px;border-radius:50%;display:grid;place-items:center;
     border:1.5px solid rgba(255,255,255,.38);color:transparent;
-    transition:background .2s ease,color .2s ease,border-color .2s ease,transform .25s cubic-bezier(.34,1.56,.64,1);
   }
   .book-check svg{width:16px;height:16px}
   .book-doc.selected .book-check{background:var(--mint);border-color:var(--mint);color:#062a33;transform:scale(1.12)}
@@ -408,7 +402,10 @@
   }
   .book-summary strong{display:block;font-family:var(--font-head);font-size:1.02rem;font-weight:800;color:#fff;line-height:1.35}
   .book-who{text-align:right}
-  .book-cta{width:100%;margin-top:16px;min-height:57px;font-size:1.06rem}
+  .book-cta{width:100%;margin-top:16px;min-height:57px;font-size:1.06rem;transition:none}
+  /* no hover lift, press shrink or shine sweep inside the fixed card */
+  .book-cta:hover,.book-cta:active{transform:none}
+  .book-cta::after{display:none}
   .book-note{margin-top:13px;text-align:center;color:#a9d8c6;font-size:.92rem;line-height:1.55}
   .book-note a{color:#fff;font-weight:800;white-space:nowrap}
 
@@ -1470,7 +1467,7 @@
         </div>
       </div>
 
-      <div class="rise-in hero-visual" style="--d:.3s">
+      <div class="hero-visual">
         <div class="book-float">
           <span class="book-badge b1"><span class="tick">✓</span><span data-i18n="book_badge1">Friday serial open</span></span>
           <span class="book-badge b2"><span class="tick">✓</span><span data-i18n="book_badge2">Book from home</span></span>
@@ -1493,7 +1490,7 @@
               <button type="button" class="book-chip" data-book-filter="surgery" aria-pressed="false" data-i18n="cat_surgery">Surgery &amp; Cancer</button>
             </div>
             <div class="book-list" id="bookList" role="group" aria-label="Choose your doctor" data-i18n-aria="book_list_aria">
-            <button type="button" class="book-doc selected" data-book="sohag" data-category="child" aria-pressed="true" style="--d:0s">
+            <button type="button" class="book-doc selected" data-book="sohag" data-category="child" aria-pressed="true">
               <span class="book-photo"><img src="data:image/jpeg;base64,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" alt="" width="54" height="64" loading="lazy" /></span>
               <span class="book-info">
                 <b data-i18n="doc1_name">Dr. Md. Shahjalal Sohag</b>
@@ -1505,7 +1502,7 @@
               </span>
               <span class="book-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg></span>
             </button>
-            <button type="button" class="book-doc" data-book="wahida" data-category="skin" aria-pressed="false" style="--d:.1s">
+            <button type="button" class="book-doc" data-book="wahida" data-category="skin" aria-pressed="false">
               <span class="book-photo"><img src="data:image/jpeg;base64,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" alt="" width="54" height="64" loading="lazy" /></span>
               <span class="book-info">
                 <b data-i18n="doc2_name">Dr. Fatima Wahida</b>
@@ -1517,7 +1514,7 @@
               </span>
               <span class="book-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg></span>
             </button>
-            <button type="button" class="book-doc" data-book="kallol" data-category="surgery" aria-pressed="false" style="--d:.2s">
+            <button type="button" class="book-doc" data-book="kallol" data-category="surgery" aria-pressed="false">
               <span class="book-photo"><img src="data:image/jpeg;base64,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" alt="" width="54" height="64" loading="lazy" /></span>
               <span class="book-info">
                 <b data-i18n="doc3_name">Dr. Kallol De</b>
