@@ -15,6 +15,14 @@
       "src": "/"
     },
     {
+      "dest": "/landing/doctor.html",
+      "src": "/doctor"
+    },
+    {
+      "dest": "/landing/doctor.html",
+      "src": "/doctor/(.*)"
+    },
+    {
       "handle": "filesystem"
     },
     {

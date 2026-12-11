@@ -40,6 +40,15 @@
 //                (set in the Admin Panel when the doctor is added/edited).
 //                Empty means booking stays on the WhatsApp serial flow.
 //                Only http(s) links are kept; anything else is dropped.
+//   degrees      — optional degrees/qualifications, e.g. 'MBBS, DCH'
+//   chamberName  — optional chamber name, e.g. 'Shafipur General Hospital'
+//   chamberAddress — optional chamber address (free text)
+//   bio          — optional short bio / about text
+//   phone        — optional contact phone (shown on the profile page;
+//                the landing-page booking number stays 01780-960370)
+//                These five profile fields are edited in the Admin Panel
+//                and shown on the public profile page (/doctor/<id>).
+//                Old records without them keep working (empty strings).
 //
 // Category shape: { id, label, labelBn } — label is English, labelBn Bangla.
 
@@ -353,6 +362,11 @@ export function normalizeLandingDoctor(doc, categories) {
     fee: Number(d.fee) || 0,
     photoUrl: String(d.photoUrl || '').trim(),
     appointmentLink: normalizeAppointmentLink(d),
+    degrees: String(d.degrees || '').trim().slice(0, 200),
+    chamberName: String(d.chamberName || d.chamber || '').trim().slice(0, 200),
+    chamberAddress: String(d.chamberAddress || d.address || '').trim().slice(0, 500),
+    bio: String(d.bio || d.about || '').trim().slice(0, 1000),
+    phone: String(d.phone || '').trim().slice(0, 30),
   };
 }
 

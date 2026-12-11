@@ -12,9 +12,19 @@
  * page and this script only patched the time/link on rows whose name
  * matched, so admin-added doctors never appeared there and admin-removed
  * doctors stayed. renderHeroDoctors below fixes that by re-rendering the
- * hero rows from the managed list and rebuilding the page's own BOOK
- * data + bookDocs list, so the page's search / chips / selection /
- * summary / Book Serial logic keeps working on the managed rows.)
+ * hero rows from the managed list. NOTE: the page's own booking script
+ * is wrapped in an IIFE, so its BOOK / bookDocs / bookSel /
+ * renderBooking are NOT window properties — assigning window.BOOK does
+ * nothing the page reads. This script therefore runs its OWN hero
+ * booking controller (applyHeroBooking) for managed rows: selection,
+ * specialty chips, search, next-Friday summary and the Book Serial
+ * button. The page's own handlers were bound to the baked-in rows/chips
+ * only, so they die with those rows; the only surviving competitor is
+ * the page's search-input handler and its language-switch render, both
+ * of which this script neutralises/re-asserts after (see
+ * bindHeroSearch and the MutationObserver below). When no cloud row
+ * exists the hero is never re-rendered and the page's own booking logic
+ * runs untouched.)
  *
  * Fallbacks: if the fetch fails or the row is missing, the doctors baked
  * into the page (the original three) stay untouched. A row that exists
@@ -32,10 +42,16 @@
  *
  * Appointment links: a doctor may have an `appointmentLink` (set in the
  * Admin Panel when the doctor is added/edited) pointing at the doctor's
- * main appointment tab. When it is set, clicking the doctor's NAME (in the
- * hero booking card and in the Our Doctors cards) opens that link in a new
- * tab, and the hero's Book Serial button opens it too. When it is empty,
- * the name is plain text and Book Serial keeps the WhatsApp flow.
+ * main appointment tab. When it is set, the hero's Book Serial button
+ * opens it; when it is empty, Book Serial keeps the WhatsApp flow.
+ *
+ * Doctor profile pages: clicking a doctor's NAME (in the hero booking
+ * card and in the Our Doctors cards) opens that doctor's public profile
+ * page (/doctor/<id>, new tab) — photo, degrees, specialty, chamber
+ * name/address, bio, chamber days + sessions, fee, and a Book
+ * Appointment button. The profile page reads the same cloud row.
+ * The name is a profile link even for the baked-in doctors (before any
+ * admin save), via the SEED_DOCTORS ids below.
  *
  * Language: the page switches EN / বাংলা by setting <html lang>. This
  * script watches that attribute and re-applies the right language to the
@@ -62,6 +78,11 @@
   var currentFilter = 'all';
   var heroPhotosByName = null; // baked-in hero photos, captured by name before the first hero re-render
   var heroRendered = false; // true once the hero card has been re-rendered from a managed list
+  // Hero booking controller state (managed rows only — see header note).
+  var heroSel = null; // _bookId of the selected hero row
+  var heroCat = 'all'; // selected specialty chip in the hero
+  var heroQuery = ''; // hero search box text, lower-cased
+  var heroSearchBound = false; // search input re-bound once (clone drops the page's handler)
 
   function isBn() {
     return document.documentElement.getAttribute('lang') === 'bn' ||
@@ -80,6 +101,79 @@
   function appointmentLinkOf(doc) {
     if (!doc) return '';
     return sanitizeAppointmentLink(doc.appointmentLink || doc.appointmentUrl);
+  }
+
+  // ---- Doctor profile pages (/doctor/<id>) ----
+  // The three seed doctors' ids, so a name click opens their profile
+  // even before the admin has saved anything (no cloud row yet).
+  var SEED_DOCTORS = [
+    { id: 'doc-sohag', name: 'Dr. Md. Shahjalal Sohag' },
+    { id: 'doc-fatima', name: 'Dr. Fatima Wahida' },
+    { id: 'doc-kallol', name: 'Dr. Kallol De' }
+  ];
+  function slugifyName(name) {
+    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  // Stable profile URL for a doctor: /doctor/<id>. The id is stable
+  // across edits (the admin modal keeps it), so the link never breaks
+  // when a name is edited. Falls back to a name slug when there is no id.
+  function profileUrlFor(doc) {
+    if (!doc) return '/';
+    var id = String(doc.id || '').trim();
+    if (!id) id = slugifyName(doc.name) || 'doctor';
+    return '/doctor/' + encodeURIComponent(id);
+  }
+  function doctorByIdOrName(key) {
+    var k = String(key || '').trim().toLowerCase();
+    if (!k) return null;
+    var list = Array.isArray(currentDoctors) && currentDoctors.length ? currentDoctors : SEED_DOCTORS;
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      if (String(d.id || '').trim().toLowerCase() === k ||
+          String(d.name || '').trim().toLowerCase() === k ||
+          slugifyName(d.name) === k) return d;
+    }
+    return null;
+  }
+  // Bind name clicks to the profile page, in BOTH the hero booking card
+  // and the Our Doctors cards. Idempotent (guarded by _profileBound).
+  // Managed Our Doctors cards already carry a real <a> (built by
+  // buildCard); baked-in cards have a plain <h3>, whose click handler
+  // lives on the <h3> itself — that survives the page's own language
+  // switch, which replaces the <h3>'s innerHTML but not the element.
+  // Hero names are <b> inside a <button> row: stopPropagation so a name
+  // click opens the profile without also selecting the row.
+  function bindProfileLinks() {
+    Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
+      var nameEl = row.querySelector('.book-info b');
+      if (!nameEl || nameEl._profileBound) return;
+      var doc = doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
+      if (!doc) return;
+      nameEl._profileBound = true;
+      nameEl.classList.add('book-name-link');
+      nameEl.title = 'View doctor profile — opens in a new tab';
+      row.setAttribute('data-profile-url', profileUrlFor(doc));
+      nameEl.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        var live = doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
+        window.open(profileUrlFor(live || doc), '_blank', 'noopener');
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.doctor-card'), function (card) {
+      var h3 = card.querySelector('h3');
+      if (!h3 || h3._profileBound) return;
+      if (h3.querySelector('a')) return; // managed card: <a> already points at the profile
+      var doc = doctorByName(h3.textContent) || doctorByIdOrName(h3.textContent);
+      if (!doc) return;
+      h3._profileBound = true;
+      h3.classList.add('doctor-name-link');
+      h3.title = 'View doctor profile — opens in a new tab';
+      h3.addEventListener('click', function () {
+        var live = doctorByName(h3.textContent) || doctorByIdOrName(h3.textContent);
+        window.open(profileUrlFor(live || doc), '_blank', 'noopener');
+      });
+    });
   }
 
   // ---- Chamber sessions (a doctor may chamber twice in one day) ----
@@ -216,19 +310,16 @@
     info.className = 'doctor-info';
 
     var h3 = document.createElement('h3');
-    var link = appointmentLinkOf(doc);
-    if (link) {
-      // Doctor's name is a link to their main appointment tab (new tab).
-      var nameA = document.createElement('a');
-      nameA.className = 'doctor-name-link';
-      nameA.href = link;
-      nameA.target = '_blank';
-      nameA.rel = 'noopener';
-      nameA.textContent = doc.name;
-      h3.appendChild(nameA);
-    } else {
-      h3.textContent = doc.name;
-    }
+    // Doctor's name is always a link to their public profile page
+    // (/doctor/<id>, new tab). Booking (appointment link / WhatsApp)
+    // lives on the Book Serial button and on the profile page itself.
+    var nameA = document.createElement('a');
+    nameA.className = 'doctor-name-link';
+    nameA.href = profileUrlFor(doc);
+    nameA.target = '_blank';
+    nameA.rel = 'noopener';
+    nameA.textContent = doc.name;
+    h3.appendChild(nameA);
     info.appendChild(h3);
 
     var spec = document.createElement('p');
@@ -375,11 +466,11 @@
     return null;
   }
 
-  // Wire appointment links into the hero booking card (whose rows are
-  // baked into the page, not re-rendered by this script) and keep the
+  // Wire appointment links into the hero booking card and keep the
   // Book Serial button in step. Runs after the managed list arrives.
-  // Name click -> doctor's appointment tab (new tab). Any other click on
-  // the row keeps the page's own behaviour (select the doctor, WhatsApp
+  // Name clicks are NOT handled here — bindProfileLinks() sends them to
+  // the doctor's profile page (/doctor/<id>). Any other click on the
+  // row keeps the page's own behaviour (select the doctor, WhatsApp
   // serial) unless the selected doctor has a link — then Book Serial
   // opens that link instead of WhatsApp.
   function syncBookSerialButton() {
@@ -409,24 +500,8 @@
       var link = appointmentLinkOf(doc);
       if (link) {
         row.setAttribute('data-appointment-link', link);
-        if (nameEl) {
-          nameEl.classList.add('book-name-link');
-          nameEl.title = 'Book an appointment — opens in a new tab';
-          if (!nameEl._apptBound) {
-            nameEl._apptBound = true;
-            nameEl.addEventListener('click', function (ev) {
-              ev.stopPropagation();
-              ev.preventDefault();
-              // Read the link live from the row, so a later admin edit
-              // (re-fetch) never opens a stale link.
-              var live = sanitizeAppointmentLink(row.getAttribute('data-appointment-link') || '');
-              if (live) window.open(live, '_blank', 'noopener');
-            });
-          }
-        }
       } else {
         row.removeAttribute('data-appointment-link');
-        if (nameEl) nameEl.classList.remove('book-name-link');
       }
       // Re-sync after the page's own row-click handler (registered first)
       // has re-rendered the booking summary and reset the WhatsApp href.
@@ -435,17 +510,19 @@
         row.addEventListener('click', function () { syncBookSerialButton(); });
       }
     });
+    // Name clicks go to the profile page (bindProfileLinks), not to the
+    // appointment link — the appointment link is for Book Serial only.
+    bindProfileLinks();
     syncBookSerialButton();
     syncHeroDoctorTimes(doctors);
   }
 
-  // Sync managed hours into the hero booking card, whose rows are baked
-  // into the page (not re-rendered by this script). Updates the time
-  // pill on each row and patches the page's BOOK data (time only, day
-  // stripped) so the booking summary and WhatsApp message also show
-  // every session. Called after the managed list arrives and whenever
-  // the language switches (the page's own i18n re-applies the baked-in
-  // time text on switch, so this re-asserts the managed text after it).
+  // Sync managed hours into the hero booking card. Updates the time pill
+  // on each row, then re-runs this script's own hero booking controller
+  // (applyHeroBooking) so the summary / Book Serial show every session.
+  // Called after the managed list arrives and whenever the language
+  // switches (the page's own i18n re-applies the baked-in time text on
+  // switch, so this re-asserts the managed text after it).
   function syncHeroDoctorTimes(doctors) {
     var list = Array.isArray(doctors) ? doctors : currentDoctors;
     if (!Array.isArray(list)) return;
@@ -457,32 +534,19 @@
       var pill = row.querySelector('.book-pill');
       var timeEl = pill ? pill.querySelector('span') : null;
       if (timeEl) timeEl.textContent = bn && doc.hoursBn ? doc.hoursBn : doc.hours;
-      var bookId = row.getAttribute('data-book');
-      if (bookId && window.BOOK && window.BOOK[bookId]) {
-        window.BOOK[bookId].time = window.BOOK[bookId].time || {};
-        window.BOOK[bookId].time.en = stripDayPrefix(doc.hours);
-        window.BOOK[bookId].time.bn = stripDayPrefix(doc.hoursBn || doc.hours);
-      }
     });
-    if (typeof window.renderBooking === 'function') {
-      try { window.renderBooking(); } catch (e) {}
-    }
-    // renderBooking() overwrites the summary with the (dummy) selected
-    // doctor, so re-assert the empty state after it when the hero is empty.
-    if (heroRendered && (!window.bookDocs || !window.bookDocs.length)) fixHeroEmptyState();
+    if (heroRendered) applyHeroBooking();
   }
 
   // ---- Hero booking card ("Find your doctor & book your serial") ----
-  // The page's own script (public/landing/index.html, classic <script>)
-  // keeps its booking state in top-level `var`s, which are properties of
-  // window: BOOK (per-doctor name/spec/time/fee, keyed by data-book id),
-  // bookDocs (the row elements), bookChips, bookCat, bookSel and
-  // renderBooking(). Re-rendering the hero therefore means: rebuild the
-  // rows, rebuild window.BOOK + window.bookDocs (+ window.bookChips for
-  // the specialty chips), keep window.bookSel on a doctor that still
-  // exists, and call window.renderBooking(). The page's own click/search
-  // handlers were bound to the old rows only, so new rows get their own
-  // click handler that sets window.bookSel and re-runs renderBooking().
+  // The page's own script (public/landing/index.html) is wrapped in an
+  // IIFE, so its BOOK / bookDocs / bookSel / renderBooking are NOT
+  // window properties and cannot be driven from here. Re-rendering the
+  // hero therefore means: rebuild the rows, then drive selection /
+  // chips / search / summary / Book Serial with this script's own
+  // applyHeroBooking controller (see below). New rows get their own
+  // click handler; the search input is clone-replaced once so the
+  // page's old handler (bound to the baked-in rows) stops firing.
   var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg>';
 
   function bookIdFor(doc, idx, used) {
@@ -590,15 +654,13 @@
     row._bookId = id;
 
     // The page's own row-click handler was bound to the baked-in rows
-    // only; bind the same behaviour (select + re-render summary) here.
-    // The appointment-link click on the name is bound separately by
-    // applyAppointmentLinks(), which stops propagation.
+    // only, and its renderBooking is closure-scoped (see header note),
+    // so managed rows select through this script's own controller.
+    // The profile-page click on the name is bound separately by
+    // bindProfileLinks(), which stops propagation.
     row.addEventListener('click', function () {
-      window.bookSel = id;
-      if (typeof window.renderBooking === 'function') {
-        try { window.renderBooking(); } catch (e) {}
-      }
-      syncBookSerialButton();
+      heroSel = id;
+      applyHeroBooking();
     });
     return row;
   }
@@ -620,6 +682,128 @@
     });
   }
 
+  // ---- Hero booking controller (managed rows only) ----
+  // The page's own renderBooking is closure-scoped inside its IIFE, so
+  // it cannot see re-rendered rows. This controller is the booking logic
+  // for managed hero rows: it filters by chip + search, keeps the
+  // selection, and updates the next-Friday summary and the Book Serial
+  // button (appointment link when set, else the WhatsApp serial message
+  // in the page's own format). It runs after every hero re-render, row
+  // / chip / search change, and language switch (the page's own
+  // language switch re-runs its closure renderBooking on the detached
+  // baked-in rows, so the MutationObserver re-asserts this state after).
+  function nextFridayInfo() {
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    var add = (5 - d.getDay() + 7) % 7; // 5 = Friday; 0 means today is Friday
+    d.setDate(d.getDate() + add);
+    return { date: d, isToday: add === 0 };
+  }
+
+  function applyHeroBooking() {
+    if (!heroRendered) return;
+    var bn = isBn();
+    var rows = Array.prototype.slice.call(document.querySelectorAll('.book-doc'));
+    var visible = [];
+    rows.forEach(function (row) {
+      var doc = row._landingDoctor;
+      var hay = doc
+        ? (doc.name + ' ' + doc.specialty + ' ' + (doc.specialtyBn || '')).toLowerCase()
+        : row.textContent.toLowerCase();
+      var match = (heroCat === 'all' || row.getAttribute('data-category') === heroCat) &&
+                  (!heroQuery || hay.indexOf(heroQuery) !== -1);
+      row.hidden = !match;
+      if (match) visible.push(row);
+    });
+    var emptyEl = document.getElementById('bookEmpty');
+    if (emptyEl) emptyEl.hidden = visible.length !== 0;
+    if (!rows.length) { fixHeroEmptyState(); return; }
+    if (!visible.length) {
+      // Nothing matches the filter/search: keep the current selection's
+      // summary, but clear the selected mark (no row is visible).
+      rows.forEach(function (row) {
+        row.classList.remove('selected');
+        row.setAttribute('aria-pressed', 'false');
+      });
+      return;
+    }
+    if (!visible.some(function (r) { return r._bookId === heroSel; })) {
+      heroSel = visible[0]._bookId;
+    }
+    rows.forEach(function (row) {
+      var on = row._bookId === heroSel;
+      row.classList.toggle('selected', on);
+      row.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var selRow = null;
+    rows.forEach(function (row) { if (row._bookId === heroSel) selRow = row; });
+    var doc = selRow ? selRow._landingDoctor : null;
+    if (!doc) return;
+    var fri = nextFridayInfo();
+    var dateText = fri.date.toLocaleDateString(bn ? 'bn-BD' : 'en-GB',
+      { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    var whenLabel = document.getElementById('bookWhenLabel');
+    var dateEl = document.getElementById('bookDate');
+    var summary = document.getElementById('bookSummary');
+    var serial = document.getElementById('bookSerial');
+    if (whenLabel) whenLabel.textContent = fri.isToday
+      ? (bn ? 'এই শুক্রবার' : 'This Friday')
+      : (bn ? 'আগামী শুক্রবার' : 'Next Friday');
+    if (dateEl) dateEl.textContent = dateText;
+    // Summary shows the time without the day prefix, like the page did.
+    var timeEn = stripDayPrefix(doc.hours);
+    var timeBn = stripDayPrefix(doc.hoursBn || doc.hours);
+    if (summary) {
+      summary.textContent = doc.name + ' · ' + (bn ? timeBn : timeEn) + ' · ৳' +
+        (bn ? toBnDigits(doc.fee) : doc.fee);
+    }
+    if (serial) {
+      var link = sanitizeAppointmentLink(selRow.getAttribute('data-appointment-link') || '');
+      if (link) {
+        serial.href = link;
+        serial.setAttribute('data-appointment-link', '1');
+      } else {
+        serial.removeAttribute('data-appointment-link');
+        var lines = bn ? [
+          'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।',
+          'ডাক্তার: ' + doc.name + ' (' + (doc.specialtyBn || doc.specialty) + ')',
+          'তারিখ: ' + dateText,
+          'সময়: শুক্রবার ' + timeBn,
+          'ফি: ৳' + toBnDigits(doc.fee),
+          'অনুগ্রহ করে আমার সিরিয়ালটি নিশ্চিত করুন।'
+        ] : [
+          'Hello, I want to book a serial.',
+          'Doctor: ' + doc.name + ' (' + doc.specialty + ')',
+          'Date: ' + dateText,
+          'Time: Friday ' + timeEn,
+          'Fee: ৳' + doc.fee,
+          'Please confirm my serial.'
+        ];
+        serial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(lines.join('\n'));
+      }
+    }
+    syncBookSerialButton();
+  }
+
+  // The page's search input still calls its closure renderBooking (which
+  // only knows the detached baked-in rows). Replace the input with a
+  // clone — cloning drops the page's listener — and bind search to this
+  // script's controller instead. Runs once, the first time the hero is
+  // re-rendered; the clone keeps the id/attributes, so the page's own
+  // language switch still updates its placeholder.
+  function bindHeroSearch() {
+    if (heroSearchBound) return;
+    var input = document.getElementById('bookSearch');
+    if (!input) return;
+    heroSearchBound = true;
+    var clone = input.cloneNode(true);
+    clone.value = input.value;
+    input.parentNode.replaceChild(clone, input);
+    clone.addEventListener('input', function () {
+      heroQuery = clone.value.trim().toLowerCase();
+      applyHeroBooking();
+    });
+  }
+
   // Rebuild the hero specialty chips from the managed category list, so a
   // custom category added in the Admin Panel is filterable in the hero
   // too. Keeps the current selection when it still exists. If no managed
@@ -630,38 +814,29 @@
     if (!Array.isArray(categories) || categories.length === 0) return;
     var bn = isBn();
     var allText = bn ? 'সব ডাক্তার' : 'All Doctors';
-    var current = (typeof window.bookCat === 'string' && window.bookCat) || 'all';
-    if (current !== 'all' && !categories.some(function (c) { return c.id === current; })) {
-      current = 'all';
+    if (heroCat !== 'all' && !categories.some(function (c) { return c.id === heroCat; })) {
+      heroCat = 'all';
     }
-    window.bookCat = current;
     while (group.firstChild) group.removeChild(group.firstChild);
-    var chips = [];
     var makeChip = function (value, text) {
       var chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'book-chip' + (value === current ? ' active' : '');
+      chip.className = 'book-chip' + (value === heroCat ? ' active' : '');
       chip.setAttribute('data-book-filter', value);
-      chip.setAttribute('aria-pressed', value === current ? 'true' : 'false');
+      chip.setAttribute('aria-pressed', value === heroCat ? 'true' : 'false');
       chip.textContent = text;
       chip.addEventListener('click', function () {
-        window.bookCat = value;
-        if (typeof window.renderBooking === 'function') {
-          try { window.renderBooking(); } catch (e) {}
-        }
+        heroCat = value;
+        applyHeroBooking();
       });
       group.appendChild(chip);
-      chips.push(chip);
     };
     makeChip('all', allText);
     categories.forEach(function (cat) { makeChip(cat.id, categoryLabel(cat)); });
-    window.bookChips = chips;
   }
 
-  // Empty hero state: the page's renderBooking() needs a BOOK entry for
-  // the selected doctor, so an empty managed list keeps a dummy entry and
-  // this overrides the summary/CTA afterwards (also re-applied after a
-  // language switch, which re-runs renderBooking()).
+  // Empty hero state: no managed doctors — summary says so and Book
+  // Serial falls back to a plain WhatsApp message.
   function fixHeroEmptyState() {
     var summary = document.getElementById('bookSummary');
     var serial = document.getElementById('bookSerial');
@@ -683,42 +858,23 @@
     });
 
     var used = {};
-    var newBook = {};
     var rows = [];
     managed.forEach(function (doc, idx) {
       var id = bookIdFor(doc, idx, used);
-      // The page's summary/WhatsApp message shows the time without the
-      // day prefix (stripDayPrefix), exactly like the old sync did.
-      newBook[id] = {
-        fee: doc.fee,
-        name: { en: doc.name, bn: doc.name },
-        spec: { en: doc.specialty, bn: doc.specialtyBn || doc.specialty },
-        time: { en: stripDayPrefix(doc.hours), bn: stripDayPrefix(doc.hoursBn || doc.hours) }
-      };
       var row = buildHeroRow(doc, id, heroPhotosByName[doc.name], idx);
       list.appendChild(row);
       rows.push(row);
     });
 
-    // Hand the page's own booking logic the new data. window.BOOK /
-    // window.bookDocs / window.bookSel are the page script's top-level
-    // `var`s, so assigning them here updates what renderBooking() reads.
-    window.BOOK = newBook;
-    window.bookDocs = rows;
-    if (!newBook[window.bookSel]) {
-      window.bookSel = rows.length ? rows[0].getAttribute('data-book') : '__none__';
-    }
-    if (!rows.length) {
-      window.BOOK = { __none__: { fee: 0, name: { en: '', bn: '' }, spec: { en: '', bn: '' }, time: { en: '', bn: '' } } };
-      window.bookSel = '__none__';
+    // Keep the selection on a doctor that still exists, else the first row.
+    if (!rows.some(function (r) { return r._bookId === heroSel; })) {
+      heroSel = rows.length ? rows[0]._bookId : null;
     }
     renderHeroChips(currentCategories);
     heroRendered = true;
+    bindHeroSearch();
     applyHeroLang();
-    if (typeof window.renderBooking === 'function') {
-      try { window.renderBooking(); } catch (e) {}
-    }
-    if (!rows.length) fixHeroEmptyState();
+    applyHeroBooking();
     return true;
   }
 
@@ -832,7 +988,13 @@
               chamberSessions: sessions,
               fee: Number(d.fee) || 0,
               photoUrl: String(d.photoUrl || '').trim(),
-              appointmentLink: sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl)
+              appointmentLink: sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl),
+              // Profile page fields (edited in the Admin Panel).
+              degrees: String(d.degrees || '').trim(),
+              chamberName: String(d.chamberName || d.chamber || '').trim(),
+              chamberAddress: String(d.chamberAddress || d.address || '').trim(),
+              bio: String(d.bio || d.about || '').trim(),
+              phone: String(d.phone || '').trim()
             };
           });
         var rendered = renderManagedDoctors(clean);
@@ -854,6 +1016,7 @@
     style.textContent =
       '.doctor-initials{display:flex;align-items:center;justify-content:center;width:76px;height:92px;border-radius:14px;background:linear-gradient(135deg,#0e4e5f,#2fa866);color:#fff;font-weight:800;font-size:1.5rem;letter-spacing:.5px}' +
       '.doctor-name-link{color:#0e4e5f;text-decoration:underline;text-underline-offset:2px;cursor:pointer}' +
+      'h3.doctor-name-link{cursor:pointer}' +
       '.doctor-name-link:hover{color:#2fa866}' +
       '.book-name-link{cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
       '.book-initials{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:linear-gradient(135deg,#0e4e5f,#2fa866);color:#fff;font-weight:800;font-size:1.05rem;letter-spacing:.5px}';
@@ -876,6 +1039,9 @@
     }
 
     bindDoctorFilter();
+    // Name clicks open the profile page even for the baked-in doctors
+    // (before any admin save / cloud row exists).
+    bindProfileLinks();
     // Capture the baked-in hero photos now, while the baked-in rows are
     // still on the page — a later re-render needs them for doctors whose
     // admin record has no photo URL.
@@ -887,11 +1053,15 @@
     if (window.MutationObserver) {
       var observer = new MutationObserver(function () {
         applyDoctorLang();
+        bindProfileLinks();
         if (currentDoctors) syncHeroDoctorTimes(currentDoctors);
         if (heroRendered) {
           applyHeroLang();
           renderHeroChips(currentCategories);
-          if (!window.bookDocs || !window.bookDocs.length) fixHeroEmptyState();
+          // The page's own language switch re-runs its closure
+          // renderBooking on the detached baked-in rows, overwriting the
+          // summary/Book Serial — re-assert this controller's state after.
+          applyHeroBooking();
         }
         if (currentCategories) renderCategoryFilter(currentCategories);
         else renderDoctorFilter();

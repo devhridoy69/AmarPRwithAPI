@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#0e4e5f" />
+<link rel="manifest" href="/manifest.json" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Amar Prescription" />
+<title>Doctor Profile — Amar Prescription</title>
+<meta name="description" content="Doctor profile on Amar Prescription — chamber days, fee and appointment booking." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#edf5f2; --surface:#ffffff; --surface-2:#dcefe6;
+    --ink:#0a2e38; --muted:#47656b; --line:#c9dfd8;
+    --logo-teal:#0e4e5f; --logo-green:#2fa866;
+    --teal:#0e5a6b; --mint:#46c97e; --shadow:0 22px 50px rgba(7,52,64,.16);
+    --radius:20px;
+    --font-head:"Plus Jakarta Sans","Hind Siliguri",system-ui,sans-serif;
+    --font-body:"Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#06181e; --surface:#0b242c; --surface-2:#10323a; --ink:#e8f4f1; --muted:#a7c4bc; --line:#1c4149; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font-body);background:var(--bg);color:var(--ink);line-height:1.55}
+  a{color:var(--logo-teal)}
+  .topbar{position:sticky;top:0;z-index:10;background:color-mix(in srgb, var(--surface) 88%, transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:960px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-family:var(--font-head);font-weight:800;font-size:1.05rem;margin-right:auto}
+  .brand img{height:38px;width:auto;display:block}
+  .lang-toggle{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .lang-toggle button{border:0;background:transparent;color:var(--muted);font:700 .85rem var(--font-body);padding:7px 13px;cursor:pointer}
+  .lang-toggle button.active{background:var(--logo-teal);color:#fff}
+  .back{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem}
+  .back:hover{color:var(--logo-teal)}
+  .wrap{max-width:960px;margin:0 auto;padding:26px 18px 60px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .profile-head{background:linear-gradient(135deg,#0e4e5f,#146b7d 55%,#2fa866);color:#fff;padding:28px 26px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+  .photo{width:120px;height:142px;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.16);flex:none;display:flex;align-items:center;justify-content:center}
+  .photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .photo .initials{font-family:var(--font-head);font-weight:800;font-size:2.6rem;letter-spacing:1px}
+  .head-text h1{margin:0 0 4px;font-family:var(--font-head);font-size:1.7rem;line-height:1.2}
+  .head-text .degrees{opacity:.92;font-weight:600}
+  .head-text .spec{margin:6px 0 0;font-size:1.02rem;opacity:.95}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:700}
+  .chip.fee{background:#fff;color:#0e4e5f}
+  .body{padding:26px}
+  .body h2{font-family:var(--font-head);font-size:1.08rem;margin:22px 0 10px;color:var(--logo-teal)}
+  .body h2:first-child{margin-top:0}
+  .bio{white-space:pre-line;margin:0}
+  .kv{display:grid;gap:8px}
+  .kv div{display:flex;gap:10px;align-items:baseline}
+  .kv b{min-width:110px;color:var(--muted);font-weight:600}
+  table.schedule{width:100%;border-collapse:collapse;font-size:.98rem}
+  table.schedule th,table.schedule td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  table.schedule th{color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
+  table.schedule tr:last-child td{border-bottom:0}
+  .session{display:inline-block;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px 11px;margin:2px 4px 2px 0;font-weight:600;font-size:.9rem}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+  .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-family:var(--font-head);padding:13px 20px;border-radius:14px;border:0;cursor:pointer;font-size:1rem}
+  .btn-book{background:var(--logo-green);color:#fff}
+  .btn-call{background:var(--logo-teal);color:#fff}
+  .btn-ghost{background:transparent;color:var(--logo-teal);border:1.5px solid var(--line)}
+  .note{color:var(--muted);font-size:.9rem;margin-top:14px}
+  .center{text-align:center;padding:70px 20px}
+  .center h1{font-family:var(--font-head)}
+  .muted{color:var(--muted)}
+  footer{max-width:960px;margin:0 auto;padding:0 18px 40px;color:var(--muted);font-size:.9rem;text-align:center}
+  @media (max-width:640px){
+    .profile-head{padding:22px 18px}
+    .photo{width:96px;height:114px}
+    .head-text h1{font-size:1.35rem}
+    .body{padding:20px 18px}
+    .kv b{min-width:90px}
+    .btn{width:100%;justify-content:center}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/">
+      <img src="/logo.png" alt="Amar Prescription logo" />
+      <span>Amar Prescription</span>
+    </a>
+    <a class="back" href="/" data-i18n="back">← Back to Home</a>
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button type="button" data-lang="en" class="active">EN</button>
+      <button type="button" data-lang="bn">বাংলা</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="loading" class="card center">
+    <p class="muted" data-i18n="loading">Loading doctor profile…</p>
+  </div>
+
+  <div id="notfound" class="card center" hidden>
+    <h1 data-i18n="nf_title">Doctor not found</h1>
+    <p class="muted" data-i18n="nf_text">This doctor's profile could not be found. They may have been removed from the landing page.</p>
+    <p><a class="btn btn-ghost" href="/" data-i18n="nf_back">← Back to Home</a></p>
+  </div>
+
+  <article id="profile" class="card" hidden>
+    <div class="profile-head">
+      <div class="photo" id="photo"></div>
+      <div class="head-text">
+        <h1 id="name"></h1>
+        <div class="degrees" id="degrees" hidden></div>
+        <p class="spec" id="specialty"></p>
+        <div class="chips">
+          <span class="chip" id="category"></span>
+          <span class="chip fee" id="fee"></span>
+        </div>
+      </div>
+    </div>
+    <div class="body">
+      <div id="bioWrap" hidden>
+        <h2 data-i18n="about">About</h2>
+        <p class="bio" id="bio"></p>
+      </div>
+      <div id="chamberWrap" hidden>
+        <h2 data-i18n="chamber">Chamber</h2>
+        <div class="kv" id="chamberInfo"></div>
+      </div>
+      <div>
+        <h2 data-i18n="schedule">Chamber Days &amp; Time</h2>
+        <div id="schedule"></div>
+      </div>
+      <div class="actions">
+        <a class="btn btn-book" id="bookBtn" href="#" target="_blank" rel="noopener"><span data-i18n="book">Book Appointment</span></a>
+        <a class="btn btn-call" id="callBtn" href="tel:+8801780960370"><span data-i18n="call">Call</span> 01780-960370</a>
+      </div>
+      <p class="note" id="bookNote" data-i18n="book_note">Tap Book Appointment to open the doctor's appointment page, or call for a serial.</p>
+    </div>
+  </article>
+</main>
+
+<footer>
+  <span data-i18n="support">Support:</span> <a href="tel:+8801780960370">01780-960370</a> · Amar Prescription
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var SUPPORT_PHONE = '8801780960370';
+  var SUPPORT_DISPLAY = '01780-960370';
+
+  // Static labels, EN / বাংলা.
+  var STRINGS = {
+    en: {
+      back: '← Back to Home', loading: 'Loading doctor profile…',
+      nf_title: 'Doctor not found',
+      nf_text: "This doctor's profile could not be found. They may have been removed from the landing page.",
+      nf_back: '← Back to Home',
+      about: 'About', chamber: 'Chamber', schedule: 'Chamber Days & Time',
+      book: 'Book Appointment', book_wa: 'Book Appointment on WhatsApp', call: 'Call',
+      book_note: "Tap Book Appointment to open the doctor's appointment page, or call for a serial.",
+      support: 'Support:', chamber_name: 'Chamber', chamber_address: 'Address', phone: 'Phone',
+      day: 'Day', time: 'Time', fee_label: 'Fee', hours_text: 'Chamber time'
+    },
+    bn: {
+      back: '← হোমে ফিরুন', loading: 'ডাক্তারের প্রোফাইল লোড হচ্ছে…',
+      nf_title: 'ডাক্তার পাওয়া যায়নি',
+      nf_text: 'এই ডাক্তারের প্রোফাইল পাওয়া যায়নি। হয়তো তাকে ল্যান্ডিং পেজ থেকে সরানো হয়েছে।',
+      nf_back: '← হোমে ফিরুন',
+      about: 'পরিচয়', chamber: 'চেম্বার', schedule: 'চেম্বারের দিন ও সময়',
+      book: 'অ্যাপয়েন্টমেন্ট বুক করুন', book_wa: 'WhatsApp-এ অ্যাপয়েন্টমেন্ট বুক করুন', call: 'কল করুন',
+      book_note: 'অ্যাপয়েন্টমেন্ট বুক করতে Book Appointment চাপুন, অথবা সিরিয়ালের জন্য কল করুন।',
+      support: 'সাপোর্ট:', chamber_name: 'চেম্বার', chamber_address: 'ঠিকানা', phone: 'ফোন',
+      day: 'দিন', time: 'সময়', fee_label: 'ফি', hours_text: 'চেম্বারের সময়'
+    }
+  };
+
+  var BN_DIGITS = { '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯' };
+  function toBnDigits(s) { return String(s).replace(/[0-9]/g, function (d) { return BN_DIGITS[d] || d; }); }
+  function esc(s) { return String(s == null ? '' : s); }
+
+  var WEEKDAYS = [
+    { en: 'Saturday', bn: 'শনিবার' }, { en: 'Sunday', bn: 'রবিবার' },
+    { en: 'Monday', bn: 'সোমবার' }, { en: 'Tuesday', bn: 'মঙ্গলবার' },
+    { en: 'Wednesday', bn: 'বুধবার' }, { en: 'Thursday', bn: 'বৃহস্পতিবার' },
+    { en: 'Friday', bn: 'শুক্রবার' }
+  ];
+  function bnPeriodForHour(h) {
+    if (h >= 4 && h < 6) return 'ভোর';
+    if (h >= 6 && h < 12) return 'সকাল';
+    if (h >= 12 && h < 16) return 'দুপুর';
+    if (h >= 16 && h < 18) return 'বিকাল';
+    if (h >= 18 && h < 21) return 'সন্ধ্যা';
+    return 'রাত';
+  }
+  function formatTimeEn(hhmm) {
+    var p = String(hhmm || '').split(':');
+    var h = Number(p[0]) || 0, m = String(p[1] || '00');
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM');
+  }
+  function formatTimeBn(hhmm) {
+    var p = String(hhmm || '').split(':');
+    var h = Number(p[0]) || 0, m = String(p[1] || '00');
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return bnPeriodForHour(h) + ' ' + toBnDigits(h12 + ':' + m);
+  }
+  function normalizeChamberSessions(list) {
+    if (!Array.isArray(list)) return [];
+    var seen = {}, out = [];
+    list.forEach(function (s) {
+      if (!s) return;
+      var day = null;
+      WEEKDAYS.forEach(function (w) { if (w.en.toLowerCase() === String(s.day || '').trim().toLowerCase()) day = w.en; });
+      var ok = function (t) { return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(t || '')); };
+      if (!day || !ok(s.start) || !ok(s.end)) return;
+      var key = day + '|' + s.start + '|' + s.end;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ day: day, start: s.start, end: s.end });
+    });
+    var order = {};
+    WEEKDAYS.forEach(function (w, i) { order[w.en] = i; });
+    out.sort(function (a, b) { return (order[a.day] - order[b.day]) || (a.start < b.start ? -1 : 1); });
+    return out;
+  }
+  function groupSessionsByDay(sessions) {
+    var list = normalizeChamberSessions(sessions);
+    var byDay = {};
+    list.forEach(function (s) { (byDay[s.day] = byDay[s.day] || []).push(s); });
+    return WEEKDAYS.filter(function (w) { return byDay[w.en]; }).map(function (w) {
+      return { day: w.en, sessions: byDay[w.en] };
+    });
+  }
+  function sanitizeHttpUrl(url) {
+    var value = String(url || '').trim();
+    if (!value) return '';
+    if (!/^https?:\/\//i.test(value)) return '';
+    return value;
+  }
+  function slugifyName(name) {
+    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  function initialsFor(name) {
+    var parts = String(name || '').replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean);
+    return (parts.slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase()) || 'DR';
+  }
+
+  // Fallback when the cloud row is missing / fetch fails: the three seed
+  // doctors, same as the landing page's baked-in list.
+  var SEED_DOCTORS = [
+    { id: 'doc-sohag', name: 'Dr. Md. Shahjalal Sohag', specialty: 'Child Disease Specialist', specialtyBn: 'শিশুরোগ বিশেষজ্ঞ', category: 'Child Specialist', hours: 'Friday · 8:00 PM – 12:00 AM', hoursBn: 'শুক্রবার · রাত ৮:০০ – ১২:০০', chamberSessions: [{ day: 'Friday', start: '20:00', end: '00:00' }], fee: 115, photoUrl: '', appointmentLink: '' },
+    { id: 'doc-fatima', name: 'Dr. Fatima Wahida', specialty: 'Skin, Sexual & Allergy Specialist', specialtyBn: 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ', category: 'Skin, Sexual & Allergy', hours: 'Friday · 9:00 PM – 10:00 PM', hoursBn: 'শুক্রবার · রাত ৯:০০ – ১০:০০', chamberSessions: [{ day: 'Friday', start: '21:00', end: '22:00' }], fee: 155, photoUrl: '', appointmentLink: '' },
+    { id: 'doc-kallol', name: 'Dr. Kallol De', specialty: 'General, Laparoscopic Surgeon & Surgical Oncologist (Cancer Surgeon)', specialtyBn: 'জেনারেল, ল্যাপারোস্কোপিক সার্জন ও সার্জিক্যাল অনকোলজিস্ট (ক্যান্সার সার্জন)', category: 'Surgery & Cancer', hours: 'Friday · 9:00 PM – 9:00 AM', hoursBn: 'শুক্রবার · রাত ৯:০০ – সকাল ৯:০০', chamberSessions: [{ day: 'Friday', start: '21:00', end: '09:00' }], fee: 144, photoUrl: '', appointmentLink: '' }
+  ];
+  var CATEGORY_BN = { 'child': 'শিশুরোগ বিশেষজ্ঞ', 'skin': 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ', 'surgery': 'সার্জারি ও ক্যান্সার' };
+
+  var lang = 'en';
+  var currentDoctor = null;
+  var currentCategories = null;
+
+  function t(key) { return (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.en[key] || key; }
+
+  function doctorKey() {
+    // /doctor/<id> (clean URL via vercel routes) or ?doctor=<id> / ?id=<id>
+    var path = window.location.pathname || '';
+    var m = path.match(/^\/doctor\/([^/?#]+)/);
+    if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+    var q = new URLSearchParams(window.location.search);
+    return q.get('doctor') || q.get('id') || '';
+  }
+
+  function cleanDoctor(d) {
+    var sessions = normalizeChamberSessions(d.chamberSessions);
+    return {
+      id: String(d.id || ''),
+      name: String(d.name || '').trim(),
+      specialty: String(d.specialty || '').trim(),
+      specialtyBn: String(d.specialtyBn || d.specialty || '').trim(),
+      category: String(d.category || ''),
+      categoryLabel: String(d.categoryLabel || ''),
+      hours: String(d.hours || '').trim(),
+      hoursBn: String(d.hoursBn || d.hours || '').trim(),
+      chamberSessions: sessions,
+      fee: Number(d.fee) || 0,
+      photoUrl: sanitizeHttpUrl(d.photoUrl),
+      appointmentLink: sanitizeHttpUrl(d.appointmentLink || d.appointmentUrl),
+      degrees: String(d.degrees || '').trim(),
+      chamberName: String(d.chamberName || d.chamber || '').trim(),
+      chamberAddress: String(d.chamberAddress || d.address || '').trim(),
+      bio: String(d.bio || d.about || '').trim(),
+      phone: String(d.phone || '').trim()
+    };
+  }
+
+  function findDoctor(doctors, key) {
+    var k = String(key || '').trim().toLowerCase();
+    if (!k) return null;
+    for (var i = 0; i < doctors.length; i++) {
+      var d = doctors[i];
+      if (String(d.id || '').trim().toLowerCase() === k ||
+          slugifyName(d.name) === k ||
+          String(d.name || '').trim().toLowerCase() === k) return d;
+    }
+    return null;
+  }
+
+  function categoryText(doc) {
+    if (doc.categoryLabel) return lang === 'bn' && CATEGORY_BN[doc.category] ? CATEGORY_BN[doc.category] : doc.categoryLabel;
+    var cat = null;
+    if (Array.isArray(currentCategories)) {
+      currentCategories.forEach(function (c) { if (c.id === doc.category) cat = c; });
+    }
+    if (cat) return lang === 'bn' && cat.labelBn ? cat.labelBn : cat.label;
+    if (lang === 'bn' && CATEGORY_BN[doc.category]) return CATEGORY_BN[doc.category];
+    return doc.category || '';
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function render() {
+    var doc = currentDoctor;
+    if (!doc) return;
+    document.title = doc.name + ' — Amar Prescription';
+    // Static labels
+    document.querySelectorAll('[data-i18n]').forEach(function (node) {
+      var key = node.getAttribute('data-i18n');
+      if (STRINGS[lang][key] != null) node.textContent = STRINGS[lang][key];
+    });
+    // Photo
+    var photo = el('photo');
+    photo.textContent = '';
+    if (doc.photoUrl) {
+      var img = document.createElement('img');
+      img.src = doc.photoUrl;
+      img.alt = doc.name;
+      photo.appendChild(img);
+    } else {
+      var tile = document.createElement('span');
+      tile.className = 'initials';
+      tile.textContent = initialsFor(doc.name);
+      photo.appendChild(tile);
+    }
+    el('name').textContent = doc.name;
+    var deg = el('degrees');
+    if (doc.degrees) { deg.textContent = doc.degrees; deg.hidden = false; } else { deg.hidden = true; }
+    el('specialty').textContent = lang === 'bn' && doc.specialtyBn ? doc.specialtyBn : doc.specialty;
+    el('category').textContent = categoryText(doc);
+    el('fee').textContent = lang === 'bn' ? ('ফি ৳' + toBnDigits(doc.fee)) : ('Fee ৳' + doc.fee);
+    // Bio
+    var bioWrap = el('bioWrap');
+    if (doc.bio) { el('bio').textContent = doc.bio; bioWrap.hidden = false; } else { bioWrap.hidden = true; }
+    // Chamber
+    var chamberWrap = el('chamberWrap');
+    var info = el('chamberInfo');
+    info.textContent = '';
+    var rows = [];
+    if (doc.chamberName) rows.push([t('chamber_name'), doc.chamberName]);
+    if (doc.chamberAddress) rows.push([t('chamber_address'), doc.chamberAddress]);
+    if (doc.phone) rows.push([t('phone'), doc.phone]);
+    if (!rows.length) { chamberWrap.hidden = true; } else {
+      chamberWrap.hidden = false;
+      rows.forEach(function (r) {
+        var div = document.createElement('div');
+        var b = document.createElement('b');
+        b.textContent = r[0];
+        div.appendChild(b);
+        if (r[0] === t('phone')) {
+          var a = document.createElement('a');
+          a.href = 'tel:' + r[1].replace(/[^0-9+]/g, '');
+          a.textContent = r[1];
+          div.appendChild(a);
+        } else {
+          var span = document.createElement('span');
+          span.textContent = r[1];
+          div.appendChild(span);
+        }
+        info.appendChild(div);
+      });
+    }
+    // Schedule: one row per day, all sessions as pills.
+    var sched = el('schedule');
+    sched.textContent = '';
+    var groups = groupSessionsByDay(doc.chamberSessions);
+    if (groups.length) {
+      var table = document.createElement('table');
+      table.className = 'schedule';
+      var thead = document.createElement('thead');
+      var tr = document.createElement('tr');
+      var th1 = document.createElement('th'); th1.textContent = t('day');
+      var th2 = document.createElement('th'); th2.textContent = t('time');
+      tr.appendChild(th1); tr.appendChild(th2);
+      thead.appendChild(tr); table.appendChild(thead);
+      var tbody = document.createElement('tbody');
+      groups.forEach(function (g) {
+        var row = document.createElement('tr');
+        var dayCell = document.createElement('td');
+        var w = null;
+        WEEKDAYS.forEach(function (x) { if (x.en === g.day) w = x; });
+        dayCell.textContent = lang === 'bn' && w ? w.bn : g.day;
+        var timeCell = document.createElement('td');
+        g.sessions.forEach(function (s) {
+          var pill = document.createElement('span');
+          pill.className = 'session';
+          pill.textContent = lang === 'bn'
+            ? formatTimeBn(s.start) + ' – ' + formatTimeBn(s.end)
+            : formatTimeEn(s.start) + ' – ' + formatTimeEn(s.end);
+          timeCell.appendChild(pill);
+        });
+        row.appendChild(dayCell); row.appendChild(timeCell);
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+      sched.appendChild(table);
+    } else {
+      var p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = (lang === 'bn' && doc.hoursBn ? doc.hoursBn : doc.hours) || '';
+      sched.appendChild(p);
+    }
+    // Book Appointment: appointment link when set, else WhatsApp.
+    var bookBtn = el('bookBtn');
+    var bookLabel = bookBtn.querySelector('span');
+    if (doc.appointmentLink) {
+      bookBtn.href = doc.appointmentLink;
+      bookBtn.target = '_blank';
+      if (bookLabel) bookLabel.textContent = t('book');
+    } else {
+      var msg = lang === 'bn'
+        ? 'আসসালামু আলাইকুম, আমি ' + doc.name + ' এর কাছে অ্যাপয়েন্টমেন্ট বুক করতে চাই।'
+        : 'Hello, I want to book an appointment with ' + doc.name + '.';
+      bookBtn.href = 'https://wa.me/' + SUPPORT_PHONE + '?text=' + encodeURIComponent(msg);
+      bookBtn.target = '_blank';
+      if (bookLabel) bookLabel.textContent = t('book_wa');
+    }
+    // Call button: doctor's phone when set, else the support number.
+    var callBtn = el('callBtn');
+    var callLabel = callBtn.querySelector('span');
+    var callNum = doc.phone ? doc.phone.replace(/[^0-9+]/g, '') : '+' + SUPPORT_PHONE;
+    var callDisplay = doc.phone || SUPPORT_DISPLAY;
+    callBtn.href = 'tel:' + callNum;
+    callBtn.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) callBtn.removeChild(n);
+    });
+    if (callLabel) callLabel.textContent = t('call');
+    callBtn.appendChild(document.createTextNode(' ' + callDisplay));
+  }
+
+  function setLang(next) {
+    lang = next === 'bn' ? 'bn' : 'en';
+    document.documentElement.lang = lang;
+    document.querySelectorAll('.lang-toggle button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+    });
+    try { localStorage.setItem('amar_rx_lang', lang); } catch (e) {}
+    render();
+  }
+
+  function showNotFound() {
+    el('loading').hidden = true;
+    el('profile').hidden = true;
+    el('notfound').hidden = false;
+    document.querySelectorAll('#notfound [data-i18n]').forEach(function (node) {
+      var key = node.getAttribute('data-i18n');
+      if (STRINGS[lang][key] != null) node.textContent = STRINGS[lang][key];
+    });
+  }
+
+  function showProfile(doc) {
+    currentDoctor = doc;
+    el('loading').hidden = true;
+    el('notfound').hidden = true;
+    el('profile').hidden = false;
+    render();
+  }
+
+  function init() {
+    var saved = null;
+    try { saved = localStorage.getItem('amar_rx_lang'); } catch (e) {}
+    if (saved === 'bn' || saved === 'en') lang = saved;
+    document.documentElement.lang = lang;
+    document.querySelectorAll('.lang-toggle button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+      b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
+    });
+    var key = doctorKey();
+    fetch('/api/db/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        table: 'prescriptions',
+        operations: [
+          { method: 'select', args: ['full_data'] },
+          { method: 'eq', args: ['id', 'sys_landing_doctors'] },
+          { method: 'maybeSingle', args: [] }
+        ]
+      })
+    })
+      .then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (json) {
+        var row = json && json.data;
+        var doctors = row && row.full_data && row.full_data.doctors;
+        var cats = row && row.full_data && row.full_data.categories;
+        if (Array.isArray(cats)) currentCategories = cats;
+        var list;
+        if (Array.isArray(doctors)) {
+          list = doctors.filter(function (d) { return d && d.name && d.specialty; }).map(cleanDoctor);
+        } else {
+          list = SEED_DOCTORS.map(cleanDoctor);
+        }
+        var doc = findDoctor(list, key);
+        if (doc) showProfile(doc);
+        else showNotFound();
+      })
+      .catch(function () {
+        var doc = findDoctor(SEED_DOCTORS.map(cleanDoctor), key);
+        if (doc) showProfile(doc);
+        else showNotFound();
+      });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

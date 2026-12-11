@@ -144,7 +144,13 @@ export const AdminPanelModal = ({
     hoursBn: '',
     fee: '',
     photoUrl: '',
-    appointmentLink: ''
+    appointmentLink: '',
+    // Doctor profile page fields (shown on /doctor/<id>):
+    degrees: '',
+    chamberName: '',
+    chamberAddress: '',
+    bio: '',
+    phone: ''
   });
 
   // Modal Sub-state: Create New Doctor by Admin
@@ -771,7 +777,12 @@ export const AdminPanelModal = ({
         hoursBn: doc.hoursBn || '',
         fee: doc.fee !== undefined && doc.fee !== null ? String(doc.fee) : '',
         photoUrl: doc.photoUrl || '',
-        appointmentLink: doc.appointmentLink || doc.appointmentUrl || ''
+        appointmentLink: doc.appointmentLink || doc.appointmentUrl || '',
+        degrees: doc.degrees || '',
+        chamberName: doc.chamberName || doc.chamber || '',
+        chamberAddress: doc.chamberAddress || doc.address || '',
+        bio: doc.bio || doc.about || '',
+        phone: doc.phone || ''
       });
       // No saved link yet? Auto-set one from the doctor's account phone
       // (saved link wins when there is one; see autoSetAppointmentLink).
@@ -789,7 +800,12 @@ export const AdminPanelModal = ({
         hoursBn: '',
         fee: '',
         photoUrl: '',
-        appointmentLink: ''
+        appointmentLink: '',
+        degrees: '',
+        chamberName: '',
+        chamberAddress: '',
+        bio: '',
+        phone: ''
       });
     }
     setIsLandingDoctorModalOpen(true);
@@ -809,7 +825,8 @@ export const AdminPanelModal = ({
       setEditingLandingDoctorId(null);
       setLandingDoctorForm({
         name: '', specialty: '', specialtyBn: '', category: 'child',
-        hours: '', hoursBn: '', fee: '', photoUrl: '', appointmentLink: ''
+        hours: '', hoursBn: '', fee: '', photoUrl: '', appointmentLink: '',
+        degrees: '', chamberName: '', chamberAddress: '', bio: '', phone: ''
       });
       setLandingHoursPicker(DEFAULT_LANDING_HOURS_PICKER);
       return;
@@ -832,6 +849,13 @@ export const AdminPanelModal = ({
       hoursBn: existing ? existing.hoursBn || '' : prev.hoursBn,
       photoUrl: existing ? existing.photoUrl || '' : prev.photoUrl,
       appointmentLink: existing ? existing.appointmentLink || existing.appointmentUrl || '' : '',
+      // Profile fields: from the existing landing record first, then the
+      // doctor account (degrees + phone live on the account).
+      degrees: existing ? existing.degrees || '' : (user.degrees || prev.degrees),
+      chamberName: existing ? existing.chamberName || existing.chamber || '' : prev.chamberName,
+      chamberAddress: existing ? existing.chamberAddress || existing.address || '' : prev.chamberAddress,
+      bio: existing ? existing.bio || existing.about || '' : prev.bio,
+      phone: existing && existing.phone ? existing.phone : (user.appointment_phone || user.phone || prev.phone),
     }));
     // Appointment link auto-set: the doctor's saved link first; if none,
     // a generated booking link from the doctor's phone (appointment
@@ -907,7 +931,14 @@ export const AdminPanelModal = ({
       chamberSessions: pickerToSessions(landingHoursPicker),
       fee,
       photoUrl: landingDoctorForm.photoUrl.trim(),
-      appointmentLink: finalAppointmentLink
+      appointmentLink: finalAppointmentLink,
+      // Doctor profile page fields (edited below in this modal, shown on
+      // the public profile page /doctor/<id>).
+      degrees: landingDoctorForm.degrees.trim(),
+      chamberName: landingDoctorForm.chamberName.trim(),
+      chamberAddress: landingDoctorForm.chamberAddress.trim(),
+      bio: landingDoctorForm.bio.trim(),
+      phone: landingDoctorForm.phone.trim()
     };
     const nextList = editingLandingDoctorId
       ? landingDoctors.map((d) => (d.id === editingLandingDoctorId ? record : d))
@@ -1481,6 +1512,12 @@ export const AdminPanelModal = ({
                           </span>
                         </div>
                         <div className="text-slate-400">{doc.specialty}</div>
+                        {doc.degrees ? (
+                          <div className="text-[11px] text-slate-500">{doc.degrees}</div>
+                        ) : null}
+                        {doc.chamberName ? (
+                          <div className="text-[11px] text-slate-500">🏥 {doc.chamberName}</div>
+                        ) : null}
                         <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                           <Clock className="w-3 h-3 text-slate-500" />
                           <span>{doc.hours || '—'}</span>
@@ -3650,6 +3687,65 @@ export const AdminPanelModal = ({
                 </div>
               </div>
 
+              {/* Doctor profile page fields — shown on the public profile
+                  page (/doctor/<id>) that opens when a patient clicks the
+                  doctor's name on the landing page. All optional. */}
+              <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-3">
+                <div className="font-bold text-teal-800 text-[11px]">ডাক্তারের প্রোফাইল (Profile page — নামে ক্লিক করলে এই তথ্যগুলো দেখাবে)</div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">ডিগ্রি (Degrees — ঐচ্ছিক)</label>
+                  <input
+                    type="text"
+                    value={landingDoctorForm.degrees}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, degrees: e.target.value })}
+                    placeholder="e.g. MBBS, DCH"
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">চেম্বারের নাম (Chamber name — ঐচ্ছিক)</label>
+                    <input
+                      type="text"
+                      value={landingDoctorForm.chamberName}
+                      onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, chamberName: e.target.value })}
+                      placeholder="e.g. Shafipur General Hospital"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">ফোন (Phone — ঐচ্ছিক)</label>
+                    <input
+                      type="tel"
+                      value={landingDoctorForm.phone}
+                      onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, phone: e.target.value })}
+                      placeholder="e.g. 01780-960370"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">চেম্বারের ঠিকানা (Chamber address — ঐচ্ছিক)</label>
+                  <input
+                    type="text"
+                    value={landingDoctorForm.chamberAddress}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, chamberAddress: e.target.value })}
+                    placeholder="e.g. Shafipur, Gazipur"
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">সংক্ষিপ্ত পরিচয় (Bio / About — ঐচ্ছিক)</label>
+                  <textarea
+                    rows={3}
+                    value={landingDoctorForm.bio}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, bio: e.target.value })}
+                    placeholder="e.g. 10 বছরের অভিজ্ঞতাসম্পন্ন শিশুরোগ বিশেষজ্ঞ…"
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 resize-y"
+                  />
+                </div>
+              </div>
+
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1.5">চেম্বারের দিন (Chamber days — এক বা একাধিক দিন বেছে নিন)</label>
@@ -3776,7 +3872,7 @@ export const AdminPanelModal = ({
                   placeholder="https://... (ডাক্তারের মূল অ্যাপয়েন্টমেন্ট ট্যাব / পেজের লিংক)"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
-                <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তার বেছে নিলে বা নাম লিখলে এই লিংকটি নিজে থেকেই বসে যায় (অ্যাপের বুকিং পেজের লিংক) — চাইলে নিজের লিংক লিখে বদলে নিতে পারেন। লিংক দিলে ল্যান্ডিং পেজে ডাক্তারের নামে ক্লিক করলে এই লিংকে যাবে, আর Book Serial বোতামও এখানেই যাবে। খালি রাখলে আগের মতো WhatsApp-এ সিরিয়াল বুক হবে।</span>
+                <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তার বেছে নিলে বা নাম লিখলে এই লিংকটি নিজে থেকেই বসে যায় (অ্যাপের বুকিং পেজের লিংক) — চাইলে নিজের লিংক লিখে বদলে নিতে পারেন। লিংক দিলে ল্যান্ডিং পেজের Book Serial বোতাম এখানেই যাবে; ডাক্তারের নামে ক্লিক করলে ডাক্তারের প্রোফাইল পেজ খুলবে। খালি রাখলে Book Serial আগের মতো WhatsApp-এ যাবে।</span>
               </div>
 
               <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
