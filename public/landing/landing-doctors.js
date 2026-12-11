@@ -30,6 +30,16 @@
  * into the page (the original three) stay untouched. A row that exists
  * with an empty list is a real admin choice (all doctors removed), so
  * both sections render empty.
+ *
+ * First paint: the page starts with <html class="ld-loading"> (inline
+ * head script, before first paint), which hides the baked-in demo
+ * doctors and shows neutral skeleton rows instead — so the demo
+ * doctors never flash on first load. The class is removed exactly
+ * once, when the first fetch settles (settleDoctorsLoading below):
+ * on success the managed list is rendered; on failure or a missing
+ * row the baked-in doctors are revealed as the seed fallback. (An 8s
+ * safety timeout in the head script removes the class if this script
+ * never runs, so the page can never get stuck empty.)
  * Photos: a managed doctor with a photoUrl uses it; otherwise the photo the
  * page already has for that doctor (matched by name) is kept, and a new
  * doctor without a photo gets an initials tile.
@@ -90,6 +100,31 @@
   var heroCat = 'all'; // selected specialty chip in the hero
   var heroQuery = ''; // hero search box text, lower-cased
   var heroSearchBound = false; // search input re-bound once (clone drops the page's handler)
+
+  // ---- First-paint loading state (no flash of demo doctors) ----
+  // index.html starts with <html class="ld-loading"> (inline head
+  // script, before first paint): baked-in demo doctors are hidden and
+  // neutral skeleton rows show instead. This is removed exactly once,
+  // when the FIRST managed-list fetch settles — success (render the
+  // managed list), no cloud row, or failure (reveal the baked-in
+  // doctors as the seed fallback). Later re-fetches (admin change
+  // events) never re-hide anything: the list is already on screen.
+  var doctorsSettled = false;
+  function removeSkeletons() {
+    Array.prototype.forEach.call(document.querySelectorAll('.ld-skeleton'), function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+  function settleDoctorsLoading() {
+    if (doctorsSettled) return;
+    doctorsSettled = true;
+    document.documentElement.classList.remove('ld-loading');
+    removeSkeletons();
+    var bookList = document.getElementById('bookList');
+    if (bookList) bookList.removeAttribute('aria-busy');
+    var doctorList = document.getElementById('doctorList');
+    if (doctorList) doctorList.removeAttribute('aria-busy');
+  }
 
   function isBn() {
     return document.documentElement.getAttribute('lang') === 'bn' ||
@@ -978,6 +1013,9 @@
     Array.prototype.forEach.call(list.querySelectorAll('.book-doc'), function (row) {
       row.remove();
     });
+    Array.prototype.forEach.call(list.querySelectorAll('.ld-skeleton'), function (el) {
+      el.remove();
+    });
 
     var used = {};
     var rows = [];
@@ -1035,6 +1073,9 @@
     Array.prototype.forEach.call(list.querySelectorAll('.doctor-card'), function (card) {
       card.remove();
     });
+    Array.prototype.forEach.call(list.querySelectorAll('.ld-skeleton'), function (el) {
+      el.remove();
+    });
     var emptyEl = document.getElementById('doctorEmpty');
     doctors.forEach(function (doc) {
       var card = buildCard(doc, existingPhotos[doc.name]);
@@ -1068,7 +1109,9 @@
         // No cloud row yet -> leave the baked-in doctors untouched.
         // A row that exists with an empty list is a real admin choice
         // (all doctors removed), so render the empty list.
-        if (!Array.isArray(doctors)) return false;
+        // Either way the first fetch has settled: reveal whatever the
+        // page now shows (baked-in fallback here).
+        if (!Array.isArray(doctors)) { settleDoctorsLoading(); return false; }
         // Categories (built-ins + custom) live in the same row. Only the
         // categories that actually have a doctor show as chips — an empty
         // category must not appear, so the list is filtered against the
@@ -1134,9 +1177,15 @@
           renderHeroDoctors(clean);
           applyAppointmentLinks(clean);
         }
+        // The managed list is on screen now — end the loading state.
+        settleDoctorsLoading();
         return rendered;
       })
-      .catch(function () { return false; });
+      .catch(function () {
+        // Fetch failed: reveal the baked-in doctors as the fallback.
+        settleDoctorsLoading();
+        return false;
+      });
   }
 
   function init() {
