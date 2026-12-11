@@ -610,9 +610,9 @@
 /* Text — darken light-on-dark text for light backgrounds */
 .admin-light .text-white { color: #0f172a !important; }
 .admin-light .text-slate-200 { color: #334155 !important; }
-.admin-light .text-slate-300 { color: #475569 !important; }
-.admin-light .text-slate-400 { color: #64748b !important; }
-.admin-light .text-slate-500 { color: #64748b !important; }
+.admin-light .text-slate-300 { color: #334155 !important; }
+.admin-light .text-slate-400 { color: #475569 !important; }
+.admin-light .text-slate-500 { color: #475569 !important; }
 .admin-light .text-slate-600 { color: #475569 !important; }
 .admin-light .text-slate-700 { color: #334155 !important; }
 .admin-light .text-slate-900 { color: #0f172a !important; }
@@ -653,3 +653,17 @@
 .admin-light input[class*="bg-[#124a5a]"] { background-color: #f1f5f9 !important; }
 .admin-light input::placeholder,
 .admin-light textarea::placeholder { color: #94a3b8 !important; }
+
+/* ================= Admin Panel: readable text sizes ================= */
+/* The panel uses very small text everywhere (80x text-xs, 68x text-[10px],
+   59x text-[11px], plus 7px/9px labels). Instead of rewriting 200+ classes
+   in the JSX, remap them here, scoped to the panel root (.admin-panel) so
+   nothing else in the app is affected. Specificity (0,2,0) beats the
+   Tailwind utilities (0,1,0), and these rules are unlayered while Tailwind
+   v4 utilities live in cascade layers, so they win in both themes. */
+.admin-panel { line-height: 1.55; }
+.admin-panel .text-\[7px\] { font-size: 10px !important; line-height: 1.5 !important; }
+.admin-panel .text-\[9px\] { font-size: 12px !important; line-height: 1.5 !important; }
+.admin-panel .text-\[10px\] { font-size: 13px !important; line-height: 1.5 !important; }
+.admin-panel .text-\[11px\] { font-size: 13.5px !important; line-height: 1.5 !important; }
+.admin-panel .text-xs { font-size: 13.5px !important; line-height: 1.5 !important; }
