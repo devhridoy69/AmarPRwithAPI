@@ -62,13 +62,16 @@
  * that. Only when the doctor has neither a link nor a phone does Book
  * fall back to the WhatsApp serial flow.
  *
- * Doctor profile pages: clicking a doctor's NAME (in the hero booking
- * card and in the Our Doctors cards) opens that doctor's public profile
- * page (/doctor/<id>, new tab) — photo, degrees, specialty, chamber
- * name/address, bio, chamber days + sessions, fee, and a Book
- * Appointment button. The profile page reads the same cloud row.
- * The name is a profile link even for the baked-in doctors (before any
- * admin save), via the SEED_DOCTORS ids below.
+ * Doctor profile pages: clicking a doctor's NAME in the hero booking
+ * card opens that doctor's public profile page (/doctor/<id>, new tab)
+ * — photo, degrees, specialty, chamber name/address, bio, chamber days
+ * + sessions, fee, and a Book Appointment button. The profile page reads
+ * the same cloud row. In the Our Doctors cards, the NAME and the
+ * calendar/plus icon instead open the doctor's appointment portal
+ * (saved appointment link, else /login?book=<phone>, else WhatsApp) —
+ * see cardBookingHref below. The hero name is a profile link even for
+ * the baked-in doctors (before any admin save), via the SEED_DOCTORS
+ * ids below.
  *
  * Language: the page switches EN / বাংলা by setting <html lang>. This
  * script watches that attribute and re-applies the right language to the
@@ -174,6 +177,20 @@
     return { url: '', kind: 'whatsapp' };
   }
 
+  // Our Doctors cards: both the doctor's NAME and the calendar/plus icon
+  // open the doctor's appointment portal — saved appointment link first,
+  // else the auto-built /login?book=<phone> portal, else (no link, no
+  // phone) a WhatsApp serial message, exactly like the hero Book button.
+  function cardBookingHref(doc) {
+    var target = bookingTargetFor(doc);
+    if (target.url) return target.url;
+    var name = doc && doc.name ? doc.name : '';
+    var spec = doc ? (doc.specialty || '') : '';
+    return 'https://wa.me/8801780960370?text=' + encodeURIComponent(
+      'Hello, I want to book an appointment with ' + name + (spec ? ' (' + spec + ')' : '') + '.'
+    );
+  }
+
   // The note under the hero Book button: portal text when Book opens the
   // appointment portal, the original WhatsApp note otherwise. The page's
   // own i18n restores the WhatsApp note on every language switch, so
@@ -224,14 +241,16 @@
     }
     return null;
   }
-  // Bind name clicks to the profile page, in BOTH the hero booking card
-  // and the Our Doctors cards. Idempotent (guarded by _profileBound).
-  // Managed Our Doctors cards already carry a real <a> (built by
-  // buildCard); baked-in cards have a plain <h3>, whose click handler
-  // lives on the <h3> itself — that survives the page's own language
-  // switch, which replaces the <h3>'s innerHTML but not the element.
-  // Hero names are <b> inside a <button> row: stopPropagation so a name
-  // click opens the profile without also selecting the row.
+  // Bind name clicks. Hero booking-card names open the doctor's profile
+  // page (/doctor/<id>); Our Doctors card names open the doctor's
+  // appointment portal instead (same target as the calendar/plus icon).
+  // Idempotent (guarded by _profileBound). Managed Our Doctors cards
+  // already carry a real <a> (built by buildCard); baked-in cards have
+  // a plain <h3>, whose click handler lives on the <h3> itself — that
+  // survives the page's own language switch, which replaces the <h3>'s
+  // innerHTML but not the element. Hero names are <b> inside a <button>
+  // row: stopPropagation so a name click opens the profile without also
+  // selecting the row.
   function bindProfileLinks() {
     Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
       var nameEl = row.querySelector('.book-info b');
@@ -252,15 +271,25 @@
     Array.prototype.forEach.call(document.querySelectorAll('.doctor-card'), function (card) {
       var h3 = card.querySelector('h3');
       if (!h3 || h3._profileBound) return;
-      if (h3.querySelector('a')) return; // managed card: <a> already points at the profile
+      if (h3.querySelector('a')) return; // managed card: buildCard already points name + icon at the portal
       var doc = doctorByName(h3.textContent) || doctorByIdOrName(h3.textContent);
       if (!doc) return;
       h3._profileBound = true;
       h3.classList.add('doctor-name-link');
-      h3.title = 'View doctor profile — opens in a new tab';
+      h3.title = 'Book an appointment — opens the doctor\u2019s appointment portal in a new tab';
+      // Baked-in fallback card (no cloud row / fetch failed): its
+      // calendar icon still points at tel: — point it at the same
+      // booking target as the name.
+      var book = card.querySelector('.doctor-book');
+      if (book) {
+        book.href = cardBookingHref(doc);
+        book.target = '_blank';
+        book.rel = 'noopener';
+        book.setAttribute('aria-label', 'Book an appointment with ' + doc.name);
+      }
       h3.addEventListener('click', function () {
         var live = doctorByName(h3.textContent) || doctorByIdOrName(h3.textContent);
-        window.open(profileUrlFor(live || doc), '_blank', 'noopener');
+        window.open(cardBookingHref(live || doc), '_blank', 'noopener');
       });
     });
   }
@@ -399,12 +428,14 @@
     info.className = 'doctor-info';
 
     var h3 = document.createElement('h3');
-    // Doctor's name is always a link to their public profile page
-    // (/doctor/<id>, new tab). Booking (appointment link / WhatsApp)
-    // lives on the Book Serial button and on the profile page itself.
+    // Doctor's name opens the doctor's appointment portal in a new tab
+    // (saved appointment link, else the auto-built /login?book=<phone>
+    // portal, else WhatsApp) — same target as the calendar/plus icon.
+    // The profile page (/doctor/<id>) is still reached from the hero
+    // booking card's name link.
     var nameA = document.createElement('a');
     nameA.className = 'doctor-name-link';
-    nameA.href = profileUrlFor(doc);
+    nameA.href = cardBookingHref(doc);
     nameA.target = '_blank';
     nameA.rel = 'noopener';
     nameA.textContent = doc.name;
@@ -441,8 +472,10 @@
 
     var book = document.createElement('a');
     book.className = 'doctor-book';
-    book.href = 'tel:+8801780960370';
-    book.setAttribute('aria-label', 'Call to book an appointment with ' + doc.name);
+    book.href = cardBookingHref(doc);
+    book.target = '_blank';
+    book.rel = 'noopener';
+    book.setAttribute('aria-label', 'Book an appointment with ' + doc.name);
     book.innerHTML = ICON_BOOK;
     card.appendChild(book);
 
@@ -641,8 +674,9 @@
         row.addEventListener('click', function () { syncBookSerialButton(); });
       }
     });
-    // Name clicks go to the profile page (bindProfileLinks), not to the
-    // appointment link — the appointment link is for Book Serial only.
+    // Hero name clicks go to the profile page (bindProfileLinks), not to
+    // the appointment link — the appointment link is for Book Serial
+    // only. (Our Doctors card names use the portal — see buildCard.)
     bindProfileLinks();
     syncBookSerialButton();
     syncHeroDoctorTimes(doctors);
@@ -1220,8 +1254,9 @@
     }
 
     bindDoctorFilter();
-    // Name clicks open the profile page even for the baked-in doctors
-    // (before any admin save / cloud row exists).
+    // Hero name clicks open the profile page even for the baked-in
+    // doctors (before any admin save / cloud row exists); Our Doctors
+    // card names + calendar icons open the appointment portal.
     bindProfileLinks();
     // Capture the baked-in hero photos now, while the baked-in rows are
     // still on the page — a later re-render needs them for doctors whose
