@@ -19,6 +19,8 @@ import {
   resetDoctorUsageCountInCloud,
   fetchAppUpdatesFromCloud,
   saveAppUpdatesToCloud,
+  fetchLandingDoctorsFromCloud,
+  saveLandingDoctorsToCloud,
   exportAllTablesAsCsv
 } from '../lib/supabase';
 import { parseUserBackupZip, importUserBackupToCloud } from '../lib/userBackupZip';
@@ -29,6 +31,7 @@ import {
   importFullDatabaseZip
 } from '../lib/fullDatabaseBackup';
 import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } from '../data/plansConfig';
+import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, normalizeLandingDoctors } from '../data/landingDoctors';
 
 export const AdminPanelModal = ({ 
   isOpen, 
@@ -88,6 +91,22 @@ export const AdminPanelModal = ({
   const [isImportingZip, setIsImportingZip] = useState(false);
   const [editPlanConfig, setEditPlanConfig] = useState(getPlansConfig);
 
+  // Landing-page "Our Doctors" State (managed here, shown on amarprescription.top)
+  const [landingDoctors, setLandingDoctors] = useState(DEFAULT_LANDING_DOCTORS);
+  const [landingDoctorsLoading, setLandingDoctorsLoading] = useState(false);
+  const [isLandingDoctorModalOpen, setIsLandingDoctorModalOpen] = useState(false);
+  const [editingLandingDoctorId, setEditingLandingDoctorId] = useState(null);
+  const [landingDoctorForm, setLandingDoctorForm] = useState({
+    name: '',
+    specialty: '',
+    specialtyBn: '',
+    category: 'child',
+    hours: '',
+    hoursBn: '',
+    fee: '',
+    photoUrl: ''
+  });
+
   // Modal Sub-state: Create New Doctor by Admin
   const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
   const [createUserForm, setCreateUserForm] = useState({
@@ -137,6 +156,24 @@ export const AdminPanelModal = ({
     }
   };
 
+  const loadLandingDoctors = async () => {
+    setLandingDoctorsLoading(true);
+    try {
+      const list = await fetchLandingDoctorsFromCloud();
+      if (Array.isArray(list)) {
+        // An empty array is a real saved state (admin removed all doctors);
+        // only a null return (no cloud row / cache yet) keeps the seed list.
+        setLandingDoctors(normalizeLandingDoctors(list));
+      }
+      // No cloud row yet: keep DEFAULT_LANDING_DOCTORS until the admin
+      // saves a list for the first time.
+    } catch (e) {
+      console.warn('Failed to load landing doctors:', e);
+    } finally {
+      setLandingDoctorsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       loadUsers();
@@ -144,6 +181,7 @@ export const AdminPanelModal = ({
       fetchAppUpdatesFromCloud().then(list => {
         if (Array.isArray(list)) setAppUpdates(list);
       });
+      loadLandingDoctors();
     }
   }, [isOpen]);
 
@@ -499,6 +537,87 @@ export const AdminPanelModal = ({
     }
   };
 
+  // Landing-page "Our Doctors": add / edit / remove a doctor shown on the
+  // landing page. Saved to the shared cloud row (sys_landing_doctors) and to
+  // the local cache, so the landing page picks it up without a code edit.
+  const handleOpenLandingDoctorModal = (doc = null) => {
+    if (doc) {
+      setEditingLandingDoctorId(doc.id);
+      setLandingDoctorForm({
+        name: doc.name || '',
+        specialty: doc.specialty || '',
+        specialtyBn: doc.specialtyBn || '',
+        category: doc.category || 'child',
+        hours: doc.hours || '',
+        hoursBn: doc.hoursBn || '',
+        fee: doc.fee !== undefined && doc.fee !== null ? String(doc.fee) : '',
+        photoUrl: doc.photoUrl || ''
+      });
+    } else {
+      setEditingLandingDoctorId(null);
+      setLandingDoctorForm({
+        name: '',
+        specialty: '',
+        specialtyBn: '',
+        category: 'child',
+        hours: '',
+        hoursBn: '',
+        fee: '',
+        photoUrl: ''
+      });
+    }
+    setIsLandingDoctorModalOpen(true);
+  };
+
+  const handleSaveLandingDoctor = async (e) => {
+    e.preventDefault();
+    const name = landingDoctorForm.name.trim();
+    const specialty = landingDoctorForm.specialty.trim();
+    if (!name || !specialty) {
+      showToast('ডাক্তারের নাম ও বিশেষজ্ঞতা (Specialty) আবশ্যক।', 'warning');
+      return;
+    }
+    const fee = Math.max(0, Number(landingDoctorForm.fee) || 0);
+    const record = {
+      id: editingLandingDoctorId || ('doc_' + Date.now()),
+      name,
+      specialty,
+      specialtyBn: landingDoctorForm.specialtyBn.trim() || specialty,
+      category: landingDoctorForm.category || 'child',
+      hours: landingDoctorForm.hours.trim(),
+      hoursBn: landingDoctorForm.hoursBn.trim() || landingDoctorForm.hours.trim(),
+      fee,
+      photoUrl: landingDoctorForm.photoUrl.trim()
+    };
+    const nextList = editingLandingDoctorId
+      ? landingDoctors.map((d) => (d.id === editingLandingDoctorId ? record : d))
+      : [...landingDoctors, record];
+    const normalized = normalizeLandingDoctors(nextList);
+    setLandingDoctors(normalized);
+    const ok = await saveLandingDoctorsToCloud(normalized);
+    setIsLandingDoctorModalOpen(false);
+    setEditingLandingDoctorId(null);
+    showToast(
+      ok
+        ? `"${name}" ল্যান্ডিং পেজের Our Doctors তালিকায় ${editingLandingDoctorId ? 'আপডেট' : 'যোগ'} করা হয়েছে।`
+        : `"${name}" স্থানীয়ভাবে সেভ হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট সংযোগ পরীক্ষা করুন।`,
+      ok ? 'success' : 'warning'
+    );
+  };
+
+  const handleRemoveLandingDoctor = async (doc) => {
+    if (!window.confirm(`আপনি কি "${doc.name}"-কে ল্যান্ডিং পেজের Our Doctors তালিকা থেকে সরাতে চান? (ডাক্তারের অ্যাকাউন্ট মুছবে না — শুধু ল্যান্ডিং পেজ থেকে সরবে।)`)) return;
+    const nextList = landingDoctors.filter((d) => d.id !== doc.id);
+    setLandingDoctors(nextList);
+    const ok = await saveLandingDoctorsToCloud(nextList);
+    showToast(
+      ok
+        ? `"${doc.name}" ল্যান্ডিং পেজ থেকে সরানো হয়েছে।`
+        : `"${doc.name}" স্থানীয়ভাবে সরানো হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট সংযোগ পরীক্ষা করুন।`,
+      ok ? 'success' : 'warning'
+    );
+  };
+
   const filteredUsers = useMemo(() => {
     return users.filter(u => {
       const q = searchTerm.toLowerCase();
@@ -634,6 +753,23 @@ export const AdminPanelModal = ({
                 </div>
                 <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300">
                   {appUpdates.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  document.getElementById('landing-doctors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20 mt-2"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Stethoscope className="w-4 h-4 text-teal-400" />
+                  <span>Landing Doctors</span>
+                </div>
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300">
+                  {landingDoctors.length}
                 </span>
               </button>
             </div>
@@ -913,6 +1049,84 @@ export const AdminPanelModal = ({
 
           {/* Doctor Accounts Ledger List */}
           <div className="md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
+            {/* ================= Our Doctors — Landing Page (amarprescription.top) ================= */}
+            <div id="landing-doctors-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Stethoscope className="w-4 h-4 text-teal-400" />
+                    <span>Our Doctors — Landing Page</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                      {landingDoctors.length} জন
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    ল্যান্ডিং পেজে (amarprescription.top) কোন ডাক্তাররা দেখাবে তা এখান থেকে যোগ / সরান। পরিবর্তন ক্লাউডে সেভ হয় — কোড এডিট ছাড়াই ল্যান্ডিং পেজ আপডেট হবে।
+                    {landingDoctorsLoading && ' (লোড হচ্ছে...)'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenLandingDoctorModal(null)}
+                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Doctor</span>
+                </button>
+              </div>
+
+              {landingDoctors.length === 0 ? (
+                <div className="py-8 text-center text-slate-500 text-xs border border-dashed border-white/10 rounded-xl">
+                  ল্যান্ডিং পেজে কোনো ডাক্তার নেই। Add Doctor দিয়ে প্রথম ডাক্তার যোগ করুন।
+                </div>
+              ) : (
+                landingDoctors.map((doc) => {
+                  const category = LANDING_DOCTOR_CATEGORIES.find((c) => c.id === doc.category);
+                  return (
+                    <div
+                      key={doc.id}
+                      className="p-3 rounded-xl bg-[#17181c] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-white">{doc.name}</span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-teal-500/10 text-teal-300 border border-teal-500/20">
+                            {category ? category.label : doc.category}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white/5 text-slate-300 border border-white/10">
+                            ৳{doc.fee}
+                          </span>
+                        </div>
+                        <div className="text-slate-400">{doc.specialty}</div>
+                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                          <Clock className="w-3 h-3 text-slate-500" />
+                          <span>{doc.hours || '—'}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenLandingDoctorModal(doc)}
+                          className="px-2.5 py-1.5 bg-[#22242a] hover:bg-[#2c2e36] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3 text-slate-400" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLandingDoctor(doc)}
+                          className="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
             {filteredUsers.length === 0 ? (
               <div className="py-16 text-center text-slate-500 text-xs border border-dashed border-white/5 rounded-2xl">
                 {searchTerm 
@@ -2901,6 +3115,152 @@ export const AdminPanelModal = ({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== SUB-MODAL: ADD / EDIT LANDING-PAGE DOCTOR ===================== */}
+      {isLandingDoctorModalOpen && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center border border-teal-500/30">
+                  <Stethoscope className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-white">
+                    {editingLandingDoctorId ? 'ল্যান্ডিং পেজের ডাক্তার এডিট করুন' : 'ল্যান্ডিং পেজে নতুন ডাক্তার যোগ করুন'}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">এই ডাক্তার amarprescription.top-এর Our Doctors সেকশনে দেখাবে</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLandingDoctorModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLandingDoctor} className="p-6 space-y-3.5 text-xs overflow-y-auto max-h-[75vh]">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">ডাক্তারের নাম (Name) *</label>
+                <input
+                  type="text"
+                  required
+                  value={landingDoctorForm.name}
+                  onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, name: e.target.value })}
+                  placeholder="e.g. Dr. Md. Shahjalal Sohag"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">বিশেষজ্ঞতা — English *</label>
+                  <input
+                    type="text"
+                    required
+                    value={landingDoctorForm.specialty}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, specialty: e.target.value })}
+                    placeholder="e.g. Child Disease Specialist"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">বিশেষজ্ঞতা — বাংলা</label>
+                  <input
+                    type="text"
+                    value={landingDoctorForm.specialtyBn}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, specialtyBn: e.target.value })}
+                    placeholder="e.g. শিশুরোগ বিশেষজ্ঞ"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">ক্যাটাগরি (Category) *</label>
+                  <select
+                    value={landingDoctorForm.category}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, category: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  >
+                    {LANDING_DOCTOR_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">ল্যান্ডিং পেজের ফিল্টার (Child / Skin / Surgery) অনুযায়ী।</span>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">ফি — টাকা (Fee ৳) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={landingDoctorForm.fee}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, fee: e.target.value })}
+                    placeholder="e.g. 115"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold font-mono focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">শুক্রবারের সময় — English</label>
+                  <input
+                    type="text"
+                    value={landingDoctorForm.hours}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, hours: e.target.value })}
+                    placeholder="e.g. Friday · 8:00 PM – 12:00 AM"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">শুক্রবারের সময় — বাংলা</label>
+                  <input
+                    type="text"
+                    value={landingDoctorForm.hoursBn}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, hoursBn: e.target.value })}
+                    placeholder="e.g. শুক্রবার · রাত ৮:০০ – ১২:০০"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">ছবির লিংক (Photo URL — ঐচ্ছিক)</label>
+                <input
+                  type="url"
+                  value={landingDoctorForm.photoUrl}
+                  onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, photoUrl: e.target.value })}
+                  placeholder="https://... (খালি রাখলে আগের ছবি / নামের প্রথম অক্ষর দেখাবে)"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
+                />
+                <span className="text-[10px] text-slate-400 mt-0.5 block">খালি রাখলে: আগে থেকে থাকা ডাক্তারের আগের ছবি থাকবে, নতুন ডাক্তারের ক্ষেত্রে নামের প্রথম অক্ষরের টাইল দেখাবে।</span>
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsLandingDoctorModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  বাতিল (Cancel)
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold shadow-md cursor-pointer flex items-center gap-1.5"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{editingLandingDoctorId ? 'আপডেট করুন' : 'ডাক্তার যোগ করুন'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

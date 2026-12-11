@@ -50,6 +50,28 @@ import {
 } from './lib/offlineSync';
 
 export function App() {
+  // ROUTING — landing page is the main page, this app is the doctor app only:
+  //   /            -> landing page (public/landing/index.html, served by the
+  //                 Vercel rewrite in vercel.json). This React app is NOT
+  //                 loaded at / at all in production.
+  //   /login       -> this app: AuthModal login when logged out, prescription
+  //                 workspace when logged in. Reached only from the landing
+  //                 page's Doctor Login / Start Writing Prescription buttons.
+  //   /login?rx=.. / /login?book=.. / /login?assistant=true
+  //              -> the same public views as before (QR prescription, online
+  //                 booking, assistant portal), now under /login.
+  //   /?rx=.. etc (old QR / booking links printed before this change)
+  //              -> the landing page redirects those to /login with the same
+  //                 query string (see public/landing/index.html), so old
+  //                 QR codes keep working. The public-view checks below also
+  //                 take precedence over the landing-page guard, so the app
+  //                 still renders if it is ever loaded at / with one of
+  //                 those query params (e.g. local dev server).
+  const appPath = typeof window !== 'undefined'
+    ? (window.location.pathname.replace(/\/+$/, '') || '/')
+    : '/';
+  const isLoginRoute = appPath === '/login' || appPath.startsWith('/login/');
+
   // Detect if user visited via QR code link (?rx=... or ?id=...)
   const [publicRxId, setPublicRxId] = useState(() => {
     if (typeof window === 'undefined') return null;
@@ -1436,6 +1458,41 @@ export function App() {
           }}
         />
       </Suspense>
+    );
+  }
+
+  // Landing-page guard: this app must appear ONLY via /login (Doctor Login
+  // click) or via one of the public views above. If the SPA is ever loaded
+  // at / without those (e.g. local dev, or a misconfigured rewrite), do not
+  // show the login gate or the workspace here — point back to the landing
+  // page, which is the main page at /.
+  if (!isLoginRoute) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-slate-950 p-4">
+        <div className="max-w-md w-full text-center text-slate-200">
+          <h1 className="text-2xl font-bold text-white">আমার প্রেসক্রিপশন</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Amar Prescription — Digital Prescription Software for Doctors
+          </p>
+          <p className="mt-4 text-sm text-slate-300">
+            The main page is the landing page. Doctors, please use Doctor Login to open the prescription workspace.
+          </p>
+          <p className="mt-1 text-sm text-slate-400">
+            মূল পাতাটি হলো ল্যান্ডিং পেজ। ডাক্তারগণ প্রেসক্রিপশন লিখতে Doctor Login-এ ক্লিক করুন।
+          </p>
+          <a
+            href="/login"
+            className="mt-6 inline-block px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-bold"
+          >
+            Doctor Login / ডাক্তার লগইন
+          </a>
+          <div className="mt-4">
+            <a href="/" className="text-xs text-teal-400 hover:underline">
+              ← Back to home / হোমে ফিরুন
+            </a>
+          </div>
+        </div>
+      </div>
     );
   }
 

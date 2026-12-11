@@ -5,8 +5,20 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(.*)",
+      "source": "/login",
       "destination": "/index.html"
+    },
+    {
+      "source": "/login/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/",
+      "destination": "/landing/index.html"
+    },
+    {
+      "source": "/landing/(.*)",
+      "destination": "/landing/$1"
     }
   ],
   "crons": [
