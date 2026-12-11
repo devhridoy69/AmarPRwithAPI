@@ -242,6 +242,40 @@
   .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--mint);flex:none;
     animation:dotPulse 1.8s ease-in-out infinite}
   @keyframes dotPulse{0%,100%{box-shadow:0 0 0 0 rgba(70,201,126,.55)}50%{box-shadow:0 0 0 7px rgba(70,201,126,0)}}
+  /* Animated hero headline: words stagger in, "Powered by
+     AmarPrescription" carries a soft gradient shimmer. */
+  .eyebrow.hero-tagline{
+    align-items:flex-start;max-width:35rem;margin-bottom:26px;
+    padding:15px 19px;border-radius:22px;
+    font-family:var(--font-head);font-weight:800;letter-spacing:-.01em;
+    font-size:clamp(1.04rem,1.7vw,1.24rem);line-height:1.38;color:#eafff8;
+    background:linear-gradient(120deg,rgba(70,201,126,.18),rgba(255,255,255,.05) 62%,rgba(70,201,126,.12));
+    box-shadow:0 18px 38px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .eyebrow.hero-tagline .dot{margin-top:.52em}
+  .hero-tagline .tw{
+    display:inline-block;
+    animation:tagWordIn .75s cubic-bezier(.22,1,.36,1) both;
+    animation-delay:calc(.12s + var(--i,0) * .07s);
+  }
+  @keyframes tagWordIn{
+    from{opacity:0;transform:translateY(16px);filter:blur(5px)}
+    to{opacity:1;transform:none;filter:none}
+  }
+  .hero-tagline .tw.dash{color:#8fe0b2}
+  .hero-tagline .tw.powered{
+    background:linear-gradient(100deg,#5fd68f 0%,#eafff8 38%,#8fe0b2 56%,#2fa866 100%);
+    background-size:220% 100%;background-position:110% 0;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:tagWordIn .75s cubic-bezier(.22,1,.36,1) both,
+              tagShimmer 3.6s ease-in-out infinite;
+    animation-delay:calc(.12s + var(--i,0) * .07s),
+                    calc(.95s + var(--i,0) * .07s);
+  }
+  @keyframes tagShimmer{
+    0%,100%{background-position:110% 0}
+    50%{background-position:-10% 0}
+  }
   h1{font-size:clamp(2.35rem,5.4vw,3.75rem);font-weight:800;letter-spacing:-.02em}
   h1 .accent{
     background:linear-gradient(92deg,#5fd68f,#b9f0cd);
@@ -259,17 +293,17 @@
   .hero .tick{color:var(--mint)}
 
   /* ---------- Hero booking card: find your doctor, book serial ---------- */
-  .book-float{position:relative;animation:floaty 6s ease-in-out infinite alternate}
-  @keyframes floaty{from{transform:translateY(0)}to{transform:translateY(-11px)}}
+  /* Booking card stands completely straight: no float, tilt,
+     rotation, parallax lean or skew — on scroll, hover or touch. */
+  .book-float{position:relative}
   .book-badge{
     position:absolute;z-index:3;display:inline-flex;align-items:center;gap:7px;
     background:#fff;color:#0b4353;font-weight:700;font-size:.86rem;
     padding:8px 15px;border-radius:999px;box-shadow:0 14px 30px rgba(0,0,0,.28);
   }
-  .book-badge.b1{top:-18px;right:22px;animation:bob 4.2s ease-in-out infinite alternate}
-  .book-badge.b2{bottom:-16px;left:14px;animation:bob 5s .6s ease-in-out infinite alternate}
+  .book-badge.b1{top:-18px;right:22px}
+  .book-badge.b2{bottom:-16px;left:14px}
   .book-badge .tick{color:#0e5a6b}
-  @keyframes bob{from{transform:translateY(0) rotate(-1.5deg)}to{transform:translateY(-8px) rotate(1.5deg)}}
   .book-card{
     position:relative;overflow:hidden;color:#eafff8;border-radius:26px;
     background:linear-gradient(165deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 55%,rgba(70,201,126,.10));
@@ -1059,13 +1093,7 @@
   h1{font-size:clamp(2.9rem,6.3vw,5.1rem);line-height:1.03;letter-spacing:-.035em}
   h1 .bn{font-size:.42em;margin-top:20px}
   .lede{font-size:1.18rem}
-  .book-card{
-    transform:translate(calc(var(--mx) * 12px),calc(var(--my) * 9px + var(--hero-p) * 96px))
-      rotate(calc(-.6deg - var(--hero-p) * 3deg + var(--mx) * 1.2deg))
-      scale(calc(1 - var(--hero-p) * .09));
-    transition:transform .35s ease-out;
-    will-change:transform;
-  }
+  .book-card{transform:none}
   .ecg{transform:translateY(calc(var(--hero-p) * 46px));opacity:calc(.5 - var(--hero-p) * .3)}
   .scroll-cue{
     position:absolute;left:50%;bottom:46px;z-index:6;transform:translateX(-50%);
@@ -1426,7 +1454,7 @@
     </div>
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <span class="eyebrow rise-in" style="--d:.05s"><span class="dot"></span><span data-i18n="hero_eyebrow">Digital prescription software for doctors in Bangladesh</span></span>
+        <span class="eyebrow hero-tagline"><span class="dot"></span><span data-i18n="hero_eyebrow"><span class="tw" style="--i:0">Your</span> <span class="tw" style="--i:1">Complete</span> <span class="tw" style="--i:2">Digital</span> <span class="tw" style="--i:3">Chamber</span> <span class="tw" style="--i:4">Management</span> <span class="tw" style="--i:5">Solution</span> <span class="tw dash" style="--i:6">—</span> <span class="tw powered" style="--i:7">Powered</span> <span class="tw powered" style="--i:8">by</span> <span class="tw powered" style="--i:9">AmarPrescription.</span></span></span>
         <h1 class="rise-in" style="--d:.16s" data-i18n="hero_h1">Write a clear prescription <span class="accent">in minutes</span>, not by hand.
           <span class="bn">আপনার চেম্বারের জন্য ডিজিটাল প্রেসক্রিপশন</span>
         </h1>
@@ -2105,7 +2133,7 @@
     dd_custom_d:"আপনার প্রয়োজন অনুযায়ী তৈরি",
     dd_erp_d:"সুপারশপসহ সব ধরনের দোকানের জন্য",
     dd_app_d:"আপনার ব্যবসার জন্য অ্যাপ ও ওয়েবসাইট",
-    hero_eyebrow:"বাংলাদেশের ডাক্তারদের জন্য ডিজিটাল প্রেসক্রিপশন সফটওয়্যার",
+    hero_eyebrow:"<span class=\"tw\" style=\"--i:0\">আপনার</span> <span class=\"tw\" style=\"--i:1\">সম্পূর্ণ</span> <span class=\"tw\" style=\"--i:2\">ডিজিটাল</span> <span class=\"tw\" style=\"--i:3\">চেম্বার</span> <span class=\"tw\" style=\"--i:4\">ম্যানেজমেন্ট</span> <span class=\"tw\" style=\"--i:5\">সলিউশন</span> <span class=\"tw dash\" style=\"--i:6\">—</span> <span class=\"tw powered\" style=\"--i:7\">পাওয়ার্ড</span> <span class=\"tw powered\" style=\"--i:8\">বাই</span> <span class=\"tw powered\" style=\"--i:9\">AmarPrescription।</span>",
     hero_h1:"হাতে না লিখে, <span class=\"accent\">কয়েক মিনিটেই</span> পরিষ্কার প্রেসক্রিপশন লিখুন।<span class=\"bn\">আপনার চেম্বারের জন্য ডিজিটাল প্রেসক্রিপশন</span>",
     hero_lede:"আমার প্রেসক্রিপশন আপনার প্রেসক্রিপশন প্যাডকে ডিজিটাল করে দেয়। ওষুধ বেছে নিন, ডোজ ঠিক করুন, আর রোগীর হাতে দিন পরিষ্কার ও সহজে পড়া যায় এমন প্রেসক্রিপশন — আর আপনার অ্যাসিস্ট্যান্ট নিজের পোর্টাল থেকে চেম্বারের সিরিয়াল সামলে রাখবেন।",
     hero_cta1:"প্রেসক্রিপশন লেখা শুরু করুন", hero_cta2:"হোয়াটসঅ্যাপে লাইভ ডেমো",
