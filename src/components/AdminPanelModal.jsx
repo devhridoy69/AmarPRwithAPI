@@ -19,8 +19,9 @@ import {
   resetDoctorUsageCountInCloud,
   fetchAppUpdatesFromCloud,
   saveAppUpdatesToCloud,
-  fetchLandingDoctorsFromCloud,
+  fetchLandingDoctorsDataFromCloud,
   saveLandingDoctorsToCloud,
+  saveLandingDoctorsDataToCloud,
   exportAllTablesAsCsv
 } from '../lib/supabase';
 import { parseUserBackupZip, importUserBackupToCloud } from '../lib/userBackupZip';
@@ -31,7 +32,7 @@ import {
   importFullDatabaseZip
 } from '../lib/fullDatabaseBackup';
 import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } from '../data/plansConfig';
-import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, normalizeLandingDoctors } from '../data/landingDoctors';
+import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId } from '../data/landingDoctors';
 
 export const AdminPanelModal = ({ 
   isOpen, 
@@ -91,11 +92,18 @@ export const AdminPanelModal = ({
   const [isImportingZip, setIsImportingZip] = useState(false);
   const [editPlanConfig, setEditPlanConfig] = useState(getPlansConfig);
 
-  // Landing-page "Our Doctors" State (managed here, shown on amarprescription.top)
+  // Landing-page "Our Doctors" State (managed here, shown on the site root)
   const [landingDoctors, setLandingDoctors] = useState(DEFAULT_LANDING_DOCTORS);
+  // Doctor categories: the built-in three plus any custom categories the
+  // admin adds. Saved in the same sys_landing_doctors cloud row as the
+  // doctors, so the landing-page filter can offer them too.
+  const [landingCategories, setLandingCategories] = useState(LANDING_DOCTOR_CATEGORIES);
   const [landingDoctorsLoading, setLandingDoctorsLoading] = useState(false);
   const [isLandingDoctorModalOpen, setIsLandingDoctorModalOpen] = useState(false);
   const [editingLandingDoctorId, setEditingLandingDoctorId] = useState(null);
+  // When the admin picks "+ Add new category…" in the Category dropdown,
+  // these two fields appear and a new category is created on save.
+  const [newCategory, setNewCategory] = useState({ label: '', labelBn: '' });
   const [landingDoctorForm, setLandingDoctorForm] = useState({
     name: '',
     specialty: '',
@@ -159,11 +167,13 @@ export const AdminPanelModal = ({
   const loadLandingDoctors = async () => {
     setLandingDoctorsLoading(true);
     try {
-      const list = await fetchLandingDoctorsFromCloud();
-      if (Array.isArray(list)) {
+      const data = await fetchLandingDoctorsDataFromCloud();
+      if (data && Array.isArray(data.doctors)) {
         // An empty array is a real saved state (admin removed all doctors);
         // only a null return (no cloud row / cache yet) keeps the seed list.
-        setLandingDoctors(normalizeLandingDoctors(list));
+        const categories = normalizeLandingCategories(data.categories);
+        setLandingCategories(categories);
+        setLandingDoctors(normalizeLandingDoctors(data.doctors, categories));
       }
       // No cloud row yet: keep DEFAULT_LANDING_DOCTORS until the admin
       // saves a list for the first time.
@@ -541,6 +551,7 @@ export const AdminPanelModal = ({
   // landing page. Saved to the shared cloud row (sys_landing_doctors) and to
   // the local cache, so the landing page picks it up without a code edit.
   const handleOpenLandingDoctorModal = (doc = null) => {
+    setNewCategory({ label: '', labelBn: '' });
     if (doc) {
       setEditingLandingDoctorId(doc.id);
       setLandingDoctorForm({
@@ -577,13 +588,38 @@ export const AdminPanelModal = ({
       showToast('ডাক্তারের নাম ও বিশেষজ্ঞতা (Specialty) আবশ্যক।', 'warning');
       return;
     }
+    // "Add new category…" was picked: create the category first (English
+    // name required, Bangla optional — it falls back to the English name).
+    // The new category id is slugified from the English name and made
+    // unique if a category with that id already exists.
+    let nextCategories = landingCategories;
+    let category = landingDoctorForm.category || 'child';
+    if (category === '__new__') {
+      const label = newCategory.label.trim();
+      if (!label) {
+        showToast('নতুন ক্যাটাগরির নাম (English) লিখুন।', 'warning');
+        return;
+      }
+      let id = slugifyCategoryId(label);
+      if (!id) {
+        showToast('নতুন ক্যাটাগরির নামে ইংরেজি অক্ষর থাকতে হবে।', 'warning');
+        return;
+      }
+      let suffix = 2;
+      const taken = new Set(nextCategories.map((c) => c.id));
+      while (taken.has(id)) id = slugifyCategoryId(label) + '-' + suffix++;
+      const created = { id, label, labelBn: newCategory.labelBn.trim() || label };
+      nextCategories = [...landingCategories, created];
+      category = id;
+      setLandingCategories(nextCategories);
+    }
     const fee = Math.max(0, Number(landingDoctorForm.fee) || 0);
     const record = {
       id: editingLandingDoctorId || ('doc_' + Date.now()),
       name,
       specialty,
       specialtyBn: landingDoctorForm.specialtyBn.trim() || specialty,
-      category: landingDoctorForm.category || 'child',
+      category,
       hours: landingDoctorForm.hours.trim(),
       hoursBn: landingDoctorForm.hoursBn.trim() || landingDoctorForm.hours.trim(),
       fee,
@@ -592,11 +628,12 @@ export const AdminPanelModal = ({
     const nextList = editingLandingDoctorId
       ? landingDoctors.map((d) => (d.id === editingLandingDoctorId ? record : d))
       : [...landingDoctors, record];
-    const normalized = normalizeLandingDoctors(nextList);
+    const normalized = normalizeLandingDoctors(nextList, nextCategories);
     setLandingDoctors(normalized);
-    const ok = await saveLandingDoctorsToCloud(normalized);
+    const ok = await saveLandingDoctorsDataToCloud(normalized, nextCategories);
     setIsLandingDoctorModalOpen(false);
     setEditingLandingDoctorId(null);
+    setNewCategory({ label: '', labelBn: '' });
     showToast(
       ok
         ? `"${name}" ল্যান্ডিং পেজের Our Doctors তালিকায় ${editingLandingDoctorId ? 'আপডেট' : 'যোগ'} করা হয়েছে।`
@@ -609,11 +646,35 @@ export const AdminPanelModal = ({
     if (!window.confirm(`আপনি কি "${doc.name}"-কে ল্যান্ডিং পেজের Our Doctors তালিকা থেকে সরাতে চান? (ডাক্তারের অ্যাকাউন্ট মুছবে না — শুধু ল্যান্ডিং পেজ থেকে সরবে।)`)) return;
     const nextList = landingDoctors.filter((d) => d.id !== doc.id);
     setLandingDoctors(nextList);
-    const ok = await saveLandingDoctorsToCloud(nextList);
+    const ok = await saveLandingDoctorsToCloud(nextList, landingCategories);
     showToast(
       ok
         ? `"${doc.name}" ল্যান্ডিং পেজ থেকে সরানো হয়েছে।`
         : `"${doc.name}" স্থানীয়ভাবে সরানো হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট সংযোগ পরীক্ষা করুন।`,
+      ok ? 'success' : 'warning'
+    );
+  };
+
+  // Delete a custom category. Built-in categories (Child / Skin / Surgery)
+  // can never be deleted. Doctors in the deleted category are moved back
+  // to Child Specialist so no doctor is left without a category.
+  const handleDeleteLandingCategory = async (cat) => {
+    if (BUILTIN_LANDING_CATEGORY_IDS.includes(cat.id)) return;
+    const usersInCategory = landingDoctors.filter((d) => d.category === cat.id);
+    if (!window.confirm(
+      usersInCategory.length > 0
+        ? `"${cat.label}" ক্যাটাগরিটি মুছবেন? এই ক্যাটাগরির ${usersInCategory.length} জন ডাক্তার Child Specialist-এ চলে যাবে।`
+        : `"${cat.label}" ক্যাটাগরিটি মুছবেন?`
+    )) return;
+    const nextCategories = landingCategories.filter((c) => c.id !== cat.id);
+    const nextList = landingDoctors.map((d) =>
+      d.category === cat.id ? { ...d, category: 'child' } : d
+    );
+    setLandingCategories(nextCategories);
+    setLandingDoctors(nextList);
+    const ok = await saveLandingDoctorsDataToCloud(nextList, nextCategories);
+    showToast(
+      ok ? `"${cat.label}" ক্যাটাগরি মোছা হয়েছে।` : 'ক্যাটাগরি স্থানীয়ভাবে মোছা হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি।',
       ok ? 'success' : 'warning'
     );
   };
@@ -642,9 +703,11 @@ export const AdminPanelModal = ({
   const rejectedUsers = users.filter(u => u.status === 'rejected' || u.status === 'suspended').length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0d0e10] h-[100dvh] overflow-y-auto md:overflow-hidden md:flex md:items-stretch md:justify-stretch">
-      {/* Ember-style Dark Sleek Full Screen Container */}
-      <div className="bg-[#111214] text-slate-200 w-full min-h-full md:h-full flex flex-col md:flex-row md:overflow-hidden font-sans relative">
+    <div className="fixed inset-0 z-50 bg-[#0a3542] h-[100dvh] overflow-y-auto overflow-x-hidden md:overflow-hidden md:flex md:items-stretch md:justify-stretch">
+      {/* Amar Prescription Admin — deep-teal shell in the logo's colours
+          (#0e4e5f teal-blue, #2fa866 green). On phone/tablet the sidebar is
+          a slide-over drawer opened from the top bar; on desktop it is fixed. */}
+      <div className="bg-[#0d3f4d] text-slate-200 w-full min-h-full md:h-full flex flex-col md:flex-row md:overflow-hidden font-sans relative">
         
         {/* Mobile Drawer Backdrop */}
         {isMobileSidebarOpen && (
@@ -655,15 +718,18 @@ export const AdminPanelModal = ({
         )}
 
         {/* ======================= LEFT SIDEBAR (Slide-over Drawer on Android/Mobile, Fixed Sidebar on Tablet/Desktop) ======================= */}
-        <div className={`fixed inset-y-0 left-0 z-50 w-72 shadow-2xl transform transition-transform duration-200 ease-out ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:translate-x-0 md:flex md:w-64 md:shadow-none bg-[#0d0e10] border-r border-white/5 p-4 flex flex-col justify-between shrink-0 overflow-y-auto`}>
+        <div className={`fixed inset-y-0 left-0 z-50 w-72 shadow-2xl transform transition-transform duration-200 ease-out ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:translate-x-0 md:flex md:w-64 md:shadow-none bg-[#0a3542] border-r border-white/5 p-4 flex flex-col justify-between shrink-0 overflow-y-auto`}>
           <div className="space-y-5">
             {/* Brand Logo & Switcher */}
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-white to-slate-400 flex items-center justify-center shadow-xs">
-                  <div className="w-2.5 h-2.5 rounded-full bg-black"></div>
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2fa866] to-[#0e4e5f] flex items-center justify-center shadow-md ring-1 ring-white/20">
+                  <Stethoscope className="w-4 h-4 text-white" />
                 </div>
-                <span className="font-bold text-sm tracking-tight text-white">Amar Admin</span>
+                <div className="leading-tight">
+                  <span className="font-bold text-sm tracking-tight text-white block">Amar Prescription</span>
+                  <span className="text-[10px] font-semibold text-teal-300 tracking-widest uppercase">Admin Panel</span>
+                </div>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/5 text-slate-400 font-mono border border-white/5">
@@ -687,7 +753,7 @@ export const AdminPanelModal = ({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search doctors..."
-                className="w-full pl-8 pr-12 py-1.5 bg-[#17181c] border border-white/5 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-white/20 transition-all font-medium"
+                className="w-full pl-8 pr-12 py-1.5 bg-[#124a5a] border border-white/5 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-white/20 transition-all font-medium"
               />
               <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" />
               <div className="absolute right-2 top-1.5 flex items-center gap-0.5 text-[9px] font-mono text-slate-500 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
@@ -705,7 +771,7 @@ export const AdminPanelModal = ({
               <button
                 type="button"
                 onClick={() => { setStatusFilter('all'); setIsMobileSidebarOpen(false); }}
-                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'all' ? 'bg-[#22242a] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'all' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
               >
                 <div className="flex items-center gap-2.5">
                   <Users className="w-4 h-4 text-slate-400" />
@@ -717,7 +783,7 @@ export const AdminPanelModal = ({
               <button
                 type="button"
                 onClick={() => { setStatusFilter('pending'); setIsMobileSidebarOpen(false); }}
-                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'pending' ? 'bg-[#22242a] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'pending' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
               >
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-4 h-4 text-amber-400" />
@@ -733,7 +799,7 @@ export const AdminPanelModal = ({
               <button
                 type="button"
                 onClick={() => { setStatusFilter('approved'); setIsMobileSidebarOpen(false); }}
-                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'approved' ? 'bg-[#22242a] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer " + (statusFilter === 'approved' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
               >
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -815,7 +881,7 @@ export const AdminPanelModal = ({
                       onClick={() => { setPlanFilter(isSelected ? 'all' : p.id); setIsMobileSidebarOpen(false); }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
                         isSelected 
-                          ? 'bg-[#22242a] text-white font-semibold shadow-xs ring-1 ring-white/10' 
+                          ? 'bg-[#1a5c6e] text-white font-semibold shadow-xs ring-1 ring-white/10' 
                           : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
                       }`}
                     >
@@ -854,15 +920,16 @@ export const AdminPanelModal = ({
         </div>
 
         {/* ======================= RIGHT MAIN CONTENT ======================= */}
-        <div className="flex-1 flex flex-col bg-[#111214] min-w-0 md:min-h-0 md:overflow-hidden">
+        <div className="flex-1 flex flex-col bg-[#0d3f4d] min-w-0 md:min-h-0 md:overflow-hidden">
           
-          {/* Top Bar Header */}
-          <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-[#111214]">
+          {/* Top Bar Header — sticky on phone/tablet so the menu and
+              actions stay reachable while scrolling the ledger. */}
+          <div className="sticky top-0 z-30 px-3 sm:px-6 py-3 sm:py-4 border-b border-teal-300/15 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-[#0d3f4d]/95 backdrop-blur">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-                className="md:hidden p-2 rounded-xl bg-[#1b1c21] hover:bg-[#24252c] text-slate-300 border border-white/5 cursor-pointer"
+                className="md:hidden p-2 rounded-xl bg-[#155263] hover:bg-[#1a5c6e] text-slate-300 border border-white/5 cursor-pointer"
                 title="Toggle Menu"
               >
                 <Menu className="w-4 h-4" />
@@ -888,7 +955,7 @@ export const AdminPanelModal = ({
                   setImportProgress('');
                   setIsImportModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs"
+                className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 bg-[#0e4e5f] hover:bg-[#12617a] text-white rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs ring-1 ring-teal-300/30"
                 title="Select a doctor and upload their .zip backup to auto-import into Supabase"
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -902,7 +969,7 @@ export const AdminPanelModal = ({
                   setFullDbStatusMsg('');
                   setIsFullDbModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs"
+                className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 bg-[#2fa866] hover:bg-[#279a5c] text-white rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs"
                 title="1-Click Full Supabase Database Backup & Plug-and-Play Restore (.zip)"
               >
                 <Database className="w-3.5 h-3.5" />
@@ -924,7 +991,7 @@ export const AdminPanelModal = ({
                   });
                   setIsCreateUserModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-black rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs"
+                className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-3 py-2.5 sm:py-1.5 bg-[#2fa866] hover:bg-[#279a5c] text-white rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-xs"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Add Doctor</span>
@@ -936,7 +1003,7 @@ export const AdminPanelModal = ({
                   setAdminPassForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
                   setIsAdminPassModalOpen(true);
                 }}
-                className="p-2 bg-[#1b1c21] hover:bg-[#24252c] text-slate-300 border border-white/5 rounded-xl transition-all cursor-pointer"
+                className="p-2 bg-[#155263] hover:bg-[#1a5c6e] text-slate-300 border border-white/5 rounded-xl transition-all cursor-pointer"
                 title="Admin Security Key"
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -947,7 +1014,7 @@ export const AdminPanelModal = ({
                   loadUsers();
                   loadPrescriptionsStats();
                 }}
-                className="p-2 bg-[#1b1c21] hover:bg-[#24252c] text-slate-300 border border-white/5 rounded-xl transition-all cursor-pointer"
+                className="p-2 bg-[#155263] hover:bg-[#1a5c6e] text-slate-300 border border-white/5 rounded-xl transition-all cursor-pointer"
                 title="Refresh users and prescription statistics"
               >
                 <RefreshCw className={"w-3.5 h-3.5 " + (loading || rxStatsLoading ? 'animate-spin' : '')} />
@@ -955,7 +1022,7 @@ export const AdminPanelModal = ({
 
               <button
                 onClick={onClose}
-                className="p-2 bg-[#1b1c21] hover:bg-[#24252c] text-slate-400 hover:text-white border border-white/5 rounded-xl transition-all cursor-pointer ml-1"
+                className="p-2 bg-[#155263] hover:bg-[#1a5c6e] text-slate-400 hover:text-white border border-white/5 rounded-xl transition-all cursor-pointer ml-1"
                 title="Close Modal"
               >
                 <X className="w-4 h-4" />
@@ -967,7 +1034,7 @@ export const AdminPanelModal = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-5 border-b border-white/5">
             
             {/* Card 1: Total Doctors with Card Graphics */}
-            <div className="bg-[#17181c] p-4 rounded-2xl border border-white/5 flex items-center justify-between relative overflow-hidden">
+            <div className="bg-[#124a5a] p-4 rounded-2xl border border-white/5 flex items-center justify-between relative overflow-hidden">
               <div className="space-y-1">
                 <span className="text-xs text-slate-400 font-medium">Registered Doctors</span>
                 <div className="text-2xl font-bold font-mono text-white tracking-tight">
@@ -987,7 +1054,7 @@ export const AdminPanelModal = ({
             </div>
 
             {/* Card 2: Total Prescriptions Saved */}
-            <div className="bg-[#17181c] p-4 rounded-2xl border border-white/5 flex items-center justify-between relative overflow-hidden">
+            <div className="bg-[#124a5a] p-4 rounded-2xl border border-white/5 flex items-center justify-between relative overflow-hidden">
               <div className="space-y-1">
                 <span className="text-xs text-slate-400 font-medium">Saved Prescriptions</span>
                 <div className="text-2xl font-bold font-mono text-teal-400 tracking-tight flex items-center gap-1.5">
@@ -1004,7 +1071,7 @@ export const AdminPanelModal = ({
             </div>
 
             {/* Card 3: Active & Approved */}
-            <div className="bg-[#17181c] p-4 rounded-2xl border border-white/5 flex items-center justify-between">
+            <div className="bg-[#124a5a] p-4 rounded-2xl border border-white/5 flex items-center justify-between">
               <div className="space-y-1">
                 <span className="text-xs text-slate-400 font-medium">Active Approved</span>
                 <div className="text-2xl font-bold font-mono text-emerald-400 tracking-tight">
@@ -1020,7 +1087,7 @@ export const AdminPanelModal = ({
             </div>
 
             {/* Card 4: Pending Approval */}
-            <div className="bg-[#17181c] p-4 rounded-2xl border border-white/5 flex items-center justify-between">
+            <div className="bg-[#124a5a] p-4 rounded-2xl border border-white/5 flex items-center justify-between">
               <div className="space-y-1">
                 <span className="text-xs text-slate-400 font-medium">Pending Review</span>
                 <div className="text-2xl font-bold font-mono text-amber-400 tracking-tight">
@@ -1049,7 +1116,7 @@ export const AdminPanelModal = ({
 
           {/* Doctor Accounts Ledger List */}
           <div className="md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
-            {/* ================= Our Doctors — Landing Page (amarprescription.top) ================= */}
+            {/* ================= Our Doctors — Landing Page ================= */}
             <div id="landing-doctors-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
@@ -1061,9 +1128,36 @@ export const AdminPanelModal = ({
                     </span>
                   </h2>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    ল্যান্ডিং পেজে (amarprescription.top) কোন ডাক্তাররা দেখাবে তা এখান থেকে যোগ / সরান। পরিবর্তন ক্লাউডে সেভ হয় — কোড এডিট ছাড়াই ল্যান্ডিং পেজ আপডেট হবে।
+                    ল্যান্ডিং পেজে কোন ডাক্তাররা দেখাবে তা এখান থেকে যোগ / সরান। পরিবর্তন ক্লাউডে সেভ হয় — কোড এডিট ছাড়াই ল্যান্ডিং পেজ আপডেট হবে।
                     {landingDoctorsLoading && ' (লোড হচ্ছে...)'}
                   </p>
+                  {/* Categories: built-in three + any custom ones. Custom
+                      categories can be removed here; their doctors move to
+                      Child Specialist. New categories are added from the
+                      doctor form — pick "+ Add new category…" there. */}
+                  <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mr-1">ক্যাটাগরি:</span>
+                    {landingCategories.map((c) => {
+                      const isBuiltin = BUILTIN_LANDING_CATEGORY_IDS.includes(c.id);
+                      const count = landingDoctors.filter((d) => d.category === c.id).length;
+                      return (
+                        <span key={c.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold bg-teal-500/10 text-teal-200 border border-teal-500/25">
+                          {c.label} ({count})
+                          {!isBuiltin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLandingCategory(c)}
+                              className="ml-0.5 w-4 h-4 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/40 flex items-center justify-center cursor-pointer"
+                              title={`"${c.label}" ক্যাটাগরি মুছুন`}
+                              aria-label={`Delete category ${c.label}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1081,11 +1175,11 @@ export const AdminPanelModal = ({
                 </div>
               ) : (
                 landingDoctors.map((doc) => {
-                  const category = LANDING_DOCTOR_CATEGORIES.find((c) => c.id === doc.category);
+                  const category = landingCategories.find((c) => c.id === doc.category);
                   return (
                     <div
                       key={doc.id}
-                      className="p-3 rounded-xl bg-[#17181c] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      className="p-3 rounded-xl bg-[#124a5a] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1107,7 +1201,7 @@ export const AdminPanelModal = ({
                         <button
                           type="button"
                           onClick={() => handleOpenLandingDoctorModal(doc)}
-                          className="px-2.5 py-1.5 bg-[#22242a] hover:bg-[#2c2e36] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#1a5c6e] hover:bg-[#1e6a80] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
                         >
                           <Edit3 className="w-3 h-3 text-slate-400" />
                           <span>Edit</span>
@@ -1151,7 +1245,7 @@ export const AdminPanelModal = ({
                 return (
                   <div
                     key={user.id || user.phone}
-                    className={"p-3.5 rounded-xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs " + (isPending ? 'bg-[#1a1714] border-amber-500/30' : isApproved ? 'bg-[#17181c] border-white/5 hover:border-white/10' : 'bg-[#141518] border-white/5 opacity-60')}
+                    className={"p-3.5 rounded-xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs " + (isPending ? 'bg-[#3d2f10] border-amber-500/30' : isApproved ? 'bg-[#124a5a] border-white/5 hover:border-white/10' : 'bg-[#0f4250] border-white/5 opacity-60')}
                   >
                     
                     {/* Left: Doctor Details */}
@@ -1251,16 +1345,16 @@ export const AdminPanelModal = ({
                         })()}
 
                         {/* Plan Selector Dropdown */}
-                        <div className="flex items-center gap-1 bg-[#1e2026] px-2 py-0.5 rounded-md border border-white/10">
+                        <div className="flex items-center gap-1 bg-[#155263] px-2 py-0.5 rounded-md border border-white/10">
                           <Crown className="w-2.5 h-2.5 text-amber-400" />
                           <select
                             value={normalizePlanId(user.plan)}
                             onChange={(e) => handleUpdateDoctorPlan(user, e.target.value)}
                             className="bg-transparent text-[10px] font-semibold text-slate-200 border-none outline-hidden cursor-pointer"
                           >
-                            <option value="free" className="bg-[#17181c] text-white">Free Plan</option>
+                            <option value="free" className="bg-[#124a5a] text-white">Free Plan</option>
                             {(plansConfig.plans || []).map((p) => (
-                              <option key={p.id} value={p.id} className="bg-[#17181c] text-white">
+                              <option key={p.id} value={p.id} className="bg-[#124a5a] text-white">
                                 {p.name}
                               </option>
                             ))}
@@ -1278,7 +1372,7 @@ export const AdminPanelModal = ({
                           return (
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {/* Limit Counter Pill */}
-                              <div className="flex items-center gap-1 bg-[#1e2026] px-2 py-0.5 rounded-md border border-white/10" title={isCustom ? `কাস্টম লিমিট সেট করা: ${docLimit} Rx` : `প্যাকেজ ডিফল্ট লিমিট: ${docLimit} Rx`}>
+                              <div className="flex items-center gap-1 bg-[#155263] px-2 py-0.5 rounded-md border border-white/10" title={isCustom ? `কাস্টম লিমিট সেট করা: ${docLimit} Rx` : `প্যাকেজ ডিফল্ট লিমিট: ${docLimit} Rx`}>
                                 <span className="text-[10px] text-slate-400">Limit:</span>
                                 <span className={`text-[10px] font-bold font-mono ${isCustom ? 'text-amber-300' : 'text-teal-300'}`}>
                                   {docLimit === Infinity ? '∞' : `${docLimit}`}
@@ -1371,7 +1465,7 @@ export const AdminPanelModal = ({
                     <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                       <button
                         onClick={() => handleOpenEditModal(user)}
-                        className="px-2.5 py-1.5 bg-[#22242a] hover:bg-[#2c2e36] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
+                        className="px-2.5 py-1.5 bg-[#1a5c6e] hover:bg-[#1e6a80] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
                         title="Edit Doctor Details"
                       >
                         <Edit3 className="w-3 h-3 text-slate-400" />
@@ -1390,7 +1484,7 @@ export const AdminPanelModal = ({
 
                           <button
                             onClick={() => handleApprove(user, 365, false)}
-                            className="px-2.5 py-1.5 bg-[#22242a] hover:bg-[#2c2e36] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                            className="px-2.5 py-1.5 bg-[#1a5c6e] hover:bg-[#1e6a80] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all cursor-pointer"
                           >
                             1 Year (Clean)
                           </button>
@@ -1440,7 +1534,7 @@ export const AdminPanelModal = ({
           </div>
 
           {/* Footer Bar */}
-          <div className="px-6 py-2.5 bg-[#0d0e10] border-t border-white/5 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-6 py-2.5 bg-[#0a3542] border-t border-white/5 flex items-center justify-between text-xs text-slate-500">
             <span>
               Doctor Verification Engine • Encrypted
             </span>
@@ -1461,7 +1555,7 @@ export const AdminPanelModal = ({
         <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-xs">
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
             
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-teal-400" />
                 <h3 className="text-base font-bold text-white">
@@ -1803,7 +1897,7 @@ export const AdminPanelModal = ({
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             
             {/* Modal Header */}
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center border border-teal-500/30">
                   <Key className="w-4 h-4" />
@@ -1941,7 +2035,7 @@ export const AdminPanelModal = ({
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200">
             
             {/* Modal Header */}
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center border border-teal-500/30">
                   <UserPlus className="w-4 h-4" />
@@ -2104,7 +2198,7 @@ export const AdminPanelModal = ({
         <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
             
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-xs">
                   <Crown className="w-4 h-4 fill-slate-950" />
@@ -2566,7 +2660,7 @@ export const AdminPanelModal = ({
       {/* ===================== SUB-MODAL: DOCTOR SAVED PRESCRIPTIONS LEDGER ===================== */}
       {selectedDoctorRxModal && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#17181c] border border-white/10 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden text-slate-200">
+          <div className="bg-[#124a5a] border border-white/10 rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden text-slate-200">
             
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-[#1f2026]">
@@ -2603,7 +2697,7 @@ export const AdminPanelModal = ({
 
               return (
                 <>
-                  <div className="px-6 py-3 bg-[#111214] border-b border-white/5 flex items-center justify-between text-xs">
+                  <div className="px-6 py-3 bg-[#0d3f4d] border-b border-white/5 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="text-slate-400">মোট প্রেসক্রিপশন:</span>
                       <span className="font-mono font-bold text-teal-400 text-sm">{totalSaved} টি</span>
@@ -2658,7 +2752,7 @@ export const AdminPanelModal = ({
             })()}
 
             {/* Footer */}
-            <div className="px-6 py-3 bg-[#0d0e10] border-t border-white/5 flex items-center justify-end">
+            <div className="px-6 py-3 bg-[#0a3542] border-t border-white/5 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedDoctorRxModal(null)}
@@ -2677,8 +2771,8 @@ export const AdminPanelModal = ({
           ======================================================== */}
       {isUpdateModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-[#111214] border border-white/10 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden text-slate-200 my-auto">
-            <div className="px-5 py-4 border-b border-white/10 bg-[#17181c] flex items-center justify-between">
+          <div className="bg-[#0d3f4d] border border-white/10 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden text-slate-200 my-auto">
+            <div className="px-5 py-4 border-b border-white/10 bg-[#124a5a] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
                   <Megaphone className="w-5 h-5" />
@@ -2698,7 +2792,7 @@ export const AdminPanelModal = ({
             </div>
 
             <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
-              <form onSubmit={handlePublishUpdate} className="space-y-3 bg-[#17181c] p-4 rounded-xl border border-white/5">
+              <form onSubmit={handlePublishUpdate} className="space-y-3 bg-[#124a5a] p-4 rounded-xl border border-white/5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-400 mb-1">Version / Tag</label>
@@ -2707,7 +2801,7 @@ export const AdminPanelModal = ({
                       value={updateForm.version}
                       onChange={e => setUpdateForm({ ...updateForm, version: e.target.value })}
                       placeholder="e.g. v2.7"
-                      className="w-full px-3 py-2 bg-[#111214] border border-white/10 rounded-xl text-xs text-white outline-none focus:border-amber-500/50"
+                      className="w-full px-3 py-2 bg-[#0d3f4d] border border-white/10 rounded-xl text-xs text-white outline-none focus:border-amber-500/50"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -2718,7 +2812,7 @@ export const AdminPanelModal = ({
                       onChange={e => setUpdateForm({ ...updateForm, title: e.target.value })}
                       placeholder="e.g. New Features & Bug Fixes"
                       required
-                      className="w-full px-3 py-2 bg-[#111214] border border-white/10 rounded-xl text-xs font-semibold text-white outline-none focus:border-amber-500/50"
+                      className="w-full px-3 py-2 bg-[#0d3f4d] border border-white/10 rounded-xl text-xs font-semibold text-white outline-none focus:border-amber-500/50"
                     />
                   </div>
                 </div>
@@ -2731,7 +2825,7 @@ export const AdminPanelModal = ({
                     onChange={e => setUpdateForm({ ...updateForm, message: e.target.value })}
                     placeholder={"* Doctor Assistant Portal & Serial Management Automation\n* Advance Appointment Option\n* Token Print System With Thermal Printer"}
                     required
-                    className="w-full px-3 py-2 bg-[#111214] border border-white/10 rounded-xl text-xs text-slate-200 outline-none focus:border-amber-500/50 resize-y"
+                    className="w-full px-3 py-2 bg-[#0d3f4d] border border-white/10 rounded-xl text-xs text-slate-200 outline-none focus:border-amber-500/50 resize-y"
                   />
                 </div>
 
@@ -2754,7 +2848,7 @@ export const AdminPanelModal = ({
                   <p className="text-xs text-slate-500 italic py-4 text-center">No updates published yet.</p>
                 ) : (
                   appUpdates.map(item => (
-                    <div key={item.id} className="p-3.5 bg-[#17181c] border border-white/5 rounded-xl flex items-start justify-between gap-3">
+                    <div key={item.id} className="p-3.5 bg-[#124a5a] border border-white/5 rounded-xl flex items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
@@ -2788,7 +2882,7 @@ export const AdminPanelModal = ({
       {isImportModalOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden text-slate-800">
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Upload className="w-5 h-5 text-indigo-400" />
                 <div>
@@ -3123,7 +3217,7 @@ export const AdminPanelModal = ({
       {isLandingDoctorModalOpen && (
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+            <div className="px-6 py-4 bg-[#0e4e5f] text-white flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center border border-teal-500/30">
                   <Stethoscope className="w-4 h-4" />
@@ -3132,7 +3226,7 @@ export const AdminPanelModal = ({
                   <h3 className="font-bold text-sm text-white">
                     {editingLandingDoctorId ? 'ল্যান্ডিং পেজের ডাক্তার এডিট করুন' : 'ল্যান্ডিং পেজে নতুন ডাক্তার যোগ করুন'}
                   </h3>
-                  <p className="text-[11px] text-slate-400">এই ডাক্তার amarprescription.top-এর Our Doctors সেকশনে দেখাবে</p>
+                  <p className="text-[11px] text-slate-400">এই ডাক্তার ল্যান্ডিং পেজের Our Doctors সেকশনে দেখাবে</p>
                 </div>
               </div>
               <button
@@ -3189,12 +3283,40 @@ export const AdminPanelModal = ({
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, category: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   >
-                    {LANDING_DOCTOR_CATEGORIES.map((c) => (
+                    {landingCategories.map((c) => (
                       <option key={c.id} value={c.id}>{c.label}</option>
                     ))}
+                    <option value="__new__">＋ Add new category… (নতুন ক্যাটাগরি যোগ করুন)</option>
                   </select>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">ল্যান্ডিং পেজের ফিল্টার (Child / Skin / Surgery) অনুযায়ী।</span>
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">নতুন ক্যাটাগরি দরকার হলে “Add new category…” বেছে নিন — সেটি ল্যান্ডিং পেজের ফিল্টারেও দেখাবে।</span>
                 </div>
+                {landingDoctorForm.category === '__new__' && (
+                  <div className="sm:col-span-2 p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-3">
+                    <p className="text-[11px] font-bold text-teal-800">নতুন ক্যাটাগরি যোগ করুন — সেভ করলে এই ডাক্তার এই ক্যাটাগরিতে যাবে, আর ক্যাটাগরিটি পরের ডাক্তারদের জন্যও থাকবে।</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">ক্যাটাগরির নাম — English *</label>
+                        <input
+                          type="text"
+                          value={newCategory.label}
+                          onChange={(e) => setNewCategory({ ...newCategory, label: e.target.value })}
+                          placeholder="e.g. Heart Specialist"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">ক্যাটাগরির নাম — বাংলা</label>
+                        <input
+                          type="text"
+                          value={newCategory.labelBn}
+                          onChange={(e) => setNewCategory({ ...newCategory, labelBn: e.target.value })}
+                          placeholder="e.g. হৃদরোগ বিশেষজ্ঞ"
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">ফি — টাকা (Fee ৳) *</label>
                   <input
@@ -3244,17 +3366,17 @@ export const AdminPanelModal = ({
                 <span className="text-[10px] text-slate-400 mt-0.5 block">খালি রাখলে: আগে থেকে থাকা ডাক্তারের আগের ছবি থাকবে, নতুন ডাক্তারের ক্ষেত্রে নামের প্রথম অক্ষরের টাইল দেখাবে।</span>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+              <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsLandingDoctorModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl font-semibold hover:bg-slate-50 cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 border border-slate-300 text-slate-700 rounded-xl font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   বাতিল (Cancel)
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold shadow-md cursor-pointer flex items-center gap-1.5"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-[#2fa866] hover:bg-[#279a5c] text-white rounded-xl font-bold shadow-md cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Save className="w-4 h-4" />
                   <span>{editingLandingDoctorId ? 'আপডেট করুন' : 'ডাক্তার যোগ করুন'}</span>

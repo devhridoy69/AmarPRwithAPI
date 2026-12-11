@@ -1,36 +1,92 @@
-// Landing-page "Our Doctors" — the list shown on amarprescription.top (/).
+// Landing-page "Our Doctors" — the list shown on the site root (/).
 //
 // This list is managed from the Admin Panel (AdminPanelModal) and stored in
 // Supabase the same way as the plans config and app updates: one shared row
 // in the `prescriptions` table, id `sys_landing_doctors`, with
-// full_data = { doctors: [...] }. See fetchLandingDoctorsFromCloud /
-// saveLandingDoctorsToCloud in src/lib/supabase.js. The landing page
-// (public/landing/index.html) fetches that same row through the existing
-// POST /api/db/query gateway and re-renders its Our Doctors section, so an
-// admin add/remove shows up on the landing page without a code edit. If the
-// cloud row is missing or the fetch fails, the landing page falls back to
-// the baked-in cards, and the admin panel falls back to DEFAULT_LANDING_DOCTORS.
+// full_data = { doctors: [...], categories: [...] }. See
+// fetchLandingDoctorsDataFromCloud / saveLandingDoctorsDataToCloud in
+// src/lib/supabase.js. The landing page (public/landing/index.html) fetches
+// that same row through the existing POST /api/db/query gateway and
+// re-renders its Our Doctors section (including the category filter), so an
+// admin add/remove — or a newly added category — shows up on the landing
+// page without a code edit. If the cloud row is missing or the fetch fails,
+// the landing page falls back to the baked-in cards, and the admin panel
+// falls back to DEFAULT_LANDING_DOCTORS / LANDING_DOCTOR_CATEGORIES.
 //
 // Doctor shape:
 //   id         — stable string, e.g. 'doc-sohag' (used as the React/DOM key)
 //   name       — display name, English (shown in both languages)
 //   specialty  — specialty text, English
 //   specialtyBn— specialty text, Bangla
-//   category   — one of 'child' | 'skin' | 'surgery' (the landing page
-//                filter categories: Child Specialist, Skin/Sexual & Allergy,
-//                Surgery & Cancer). Any other value only shows under "All".
+//   category   — a category id: one of the built-in ids ('child' | 'skin' |
+//                'surgery') or a custom id created in the admin panel
+//                (slugified from the English label, e.g. 'cardiology').
 //   hours      — Friday chamber time, English, e.g. 'Friday · 8:00 PM – 12:00 AM'
 //   hoursBn    — Friday chamber time, Bangla
 //   fee        — consultation fee in Taka (number)
 //   photoUrl   — optional photo URL. Empty means the landing page keeps the
 //                photo it already has for that doctor (matched by name), or
 //                shows initials when there is no existing photo.
+//
+// Category shape: { id, label, labelBn } — label is English, labelBn Bangla.
 
 export const LANDING_DOCTOR_CATEGORIES = [
   { id: 'child', label: 'Child Specialist', labelBn: 'শিশুরোগ বিশেষজ্ঞ' },
   { id: 'skin', label: 'Skin, Sexual & Allergy', labelBn: 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ' },
   { id: 'surgery', label: 'Surgery & Cancer', labelBn: 'সার্জারি ও ক্যান্সার' },
 ];
+
+// Built-in category ids — these can never be deleted from the admin panel.
+export const BUILTIN_LANDING_CATEGORY_IDS = LANDING_DOCTOR_CATEGORIES.map((c) => c.id);
+
+// Turn an admin-typed category name into a stable, URL/filter-safe id,
+// e.g. "Heart Specialist" -> "heart-specialist". Returns '' for empty input.
+export function slugifyCategoryId(label) {
+  return String(label || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+export function normalizeLandingCategory(c) {
+  const raw = c || {};
+  // Accept either { id, label, labelBn } or a plain string label.
+  const label = String(typeof raw === 'string' ? raw : raw.label || raw.id || '').trim();
+  const id = slugifyCategoryId(typeof raw === 'string' ? raw : raw.id || label);
+  if (!id || !label) return null;
+  return {
+    id,
+    label,
+    labelBn: String((typeof raw === 'object' && raw.labelBn) || label).trim() || label,
+  };
+}
+
+// Normalise a category list coming from the cloud. Falls back to the
+// built-in three when the saved list is missing, empty, or invalid — but
+// keeps any custom categories the admin added, after the built-ins.
+export function normalizeLandingCategories(list) {
+  const defaults = LANDING_DOCTOR_CATEGORIES.map((c) => ({ ...c }));
+  if (!Array.isArray(list) || list.length === 0) return defaults;
+  const seen = new Set();
+  const custom = [];
+  for (const item of list) {
+    const cat = normalizeLandingCategory(item);
+    if (!cat || seen.has(cat.id)) continue;
+    seen.add(cat.id);
+    if (!BUILTIN_LANDING_CATEGORY_IDS.includes(cat.id)) custom.push(cat);
+  }
+  // Built-ins always keep their canonical labels (in case an old saved
+  // list has a stale label for one of them).
+  return [...defaults, ...custom];
+}
+
+export function categoryLabel(categories, id, bn = false) {
+  const cat = (categories || []).find((c) => c.id === id);
+  if (!cat) return id;
+  return bn ? cat.labelBn || cat.label : cat.label;
+}
 
 export const DEFAULT_LANDING_DOCTORS = [
   {
@@ -71,16 +127,22 @@ export const DEFAULT_LANDING_DOCTORS = [
 export const LANDING_DOCTORS_STORAGE_KEY = 'amar_rx_landing_doctors';
 
 // Normalise one doctor record coming from the cloud / admin form so the
-// landing page never receives a half-empty card.
-export function normalizeLandingDoctor(doc) {
+// landing page never receives a half-empty card. `categories` is the
+// current category list (built-in + custom); any slug-safe category id is
+// kept, so doctors in a custom category keep working even if the category
+// list has not loaded yet. Unknown / empty categories fall back to 'child'.
+export function normalizeLandingDoctor(doc, categories) {
   const d = doc || {};
-  const categoryIds = LANDING_DOCTOR_CATEGORIES.map((c) => c.id);
+  const knownIds = Array.isArray(categories) && categories.length > 0
+    ? categories.map((c) => c.id)
+    : LANDING_DOCTOR_CATEGORIES.map((c) => c.id);
+  const rawCategory = slugifyCategoryId(d.category);
   return {
     id: String(d.id || ('doc_' + Date.now() + '_' + Math.floor(Math.random() * 1000))),
     name: String(d.name || '').trim(),
     specialty: String(d.specialty || '').trim(),
     specialtyBn: String(d.specialtyBn || d.specialty || '').trim(),
-    category: categoryIds.includes(d.category) ? d.category : 'child',
+    category: rawCategory && (knownIds.includes(rawCategory) || rawCategory) ? rawCategory : 'child',
     hours: String(d.hours || '').trim(),
     hoursBn: String(d.hoursBn || d.hours || '').trim(),
     fee: Number(d.fee) || 0,
@@ -88,31 +150,36 @@ export function normalizeLandingDoctor(doc) {
   };
 }
 
-export function normalizeLandingDoctors(list) {
+export function normalizeLandingDoctors(list, categories) {
   if (!Array.isArray(list)) return [];
   return list
-    .map(normalizeLandingDoctor)
+    .map((d) => normalizeLandingDoctor(d, categories))
     .filter((d) => d.name && d.specialty);
 }
 
 // Local cache (same pattern as the plans config / app updates cache).
+// Returns { doctors, categories } or null. Plain-array caches written by
+// older versions are read as doctors with the built-in categories.
 export function getLandingDoctorsLocal() {
   try {
     const raw = localStorage.getItem(LANDING_DOCTORS_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     const list = Array.isArray(parsed) ? parsed : parsed?.doctors;
-    return Array.isArray(list) ? normalizeLandingDoctors(list) : null;
+    if (!Array.isArray(list)) return null;
+    const categories = normalizeLandingCategories(Array.isArray(parsed) ? undefined : parsed?.categories);
+    return { doctors: normalizeLandingDoctors(list, categories), categories };
   } catch (e) {
     return null;
   }
 }
 
-export function saveLandingDoctorsLocal(list) {
+export function saveLandingDoctorsLocal(list, categories) {
   try {
+    const cats = normalizeLandingCategories(categories);
     localStorage.setItem(
       LANDING_DOCTORS_STORAGE_KEY,
-      JSON.stringify({ doctors: normalizeLandingDoctors(list), updated_at: new Date().toISOString() })
+      JSON.stringify({ doctors: normalizeLandingDoctors(list, cats), categories: cats, updated_at: new Date().toISOString() })
     );
   } catch (e) {}
 }

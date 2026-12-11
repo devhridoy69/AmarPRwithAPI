@@ -995,15 +995,45 @@ export async function saveAppUpdatesToCloud(updatesList) {
  * from the Admin Panel and the landing page updates without a code edit.
  * Same pattern as sys_plans_config / sys_app_updates: one shared row in the
  * `prescriptions` table, id 'sys_landing_doctors', with
- * full_data = { doctors: [...], updated_at: ... }, plus a localStorage
- * cache (amar_rx_landing_doctors) as fallback when offline / cloud is empty.
- * Returns the doctor array, or null when no cloud row (or cache) exists yet —
- * callers then fall back to DEFAULT_LANDING_DOCTORS.
+ * full_data = { doctors: [...], categories: [...], updated_at: ... },
+ * plus a localStorage cache (amar_rx_landing_doctors) as fallback when
+ * offline / cloud is empty. `categories` holds the built-in three plus any
+ * custom categories the admin added in the Admin Panel, so the landing
+ * page filter can offer them too. Older rows without `categories` are read
+ * as the built-in three.
+ * fetchLandingDoctorsDataFromCloud returns { doctors, categories } or null
+ * when no cloud row (or cache) exists yet — callers then fall back to
+ * DEFAULT_LANDING_DOCTORS / LANDING_DOCTOR_CATEGORIES.
+ * fetchLandingDoctorsFromCloud / saveLandingDoctorsToCloud are kept as
+ * thin wrappers (doctors only) so older callers keep working.
  */
 const LANDING_DOCTORS_ROW_ID = 'sys_landing_doctors';
 const LANDING_DOCTORS_CACHE_KEY = 'amar_rx_landing_doctors';
 
-export async function fetchLandingDoctorsFromCloud() {
+// Categories are normalised in the data module; keep this file free of a
+// circular import by normalising defensively here (built-ins + slug ids).
+function normalizeLandingCategoriesLoose(list) {
+  const builtin = [
+    { id: 'child', label: 'Child Specialist', labelBn: 'শিশুরোগ বিশেষজ্ঞ' },
+    { id: 'skin', label: 'Skin, Sexual & Allergy', labelBn: 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ' },
+    { id: 'surgery', label: 'Surgery & Cancer', labelBn: 'সার্জারি ও ক্যান্সার' },
+  ];
+  if (!Array.isArray(list) || list.length === 0) return builtin;
+  const seen = new Set();
+  const custom = [];
+  for (const item of list) {
+    const raw = item || {};
+    const label = String(typeof raw === 'string' ? raw : raw.label || raw.id || '').trim();
+    const id = String(typeof raw === 'string' ? raw : raw.id || label)
+      .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    if (!id || !label || seen.has(id) || builtin.some((b) => b.id === id)) continue;
+    seen.add(id);
+    custom.push({ id, label, labelBn: String((typeof raw === 'object' && raw.labelBn) || label).trim() || label });
+  }
+  return [...builtin, ...custom];
+}
+
+export async function fetchLandingDoctorsDataFromCloud() {
   try {
     const { data, error } = await supabase
       .from('prescriptions')
@@ -1015,7 +1045,10 @@ export async function fetchLandingDoctorsFromCloud() {
       try {
         localStorage.setItem(LANDING_DOCTORS_CACHE_KEY, JSON.stringify(data.full_data));
       } catch (e) {}
-      return data.full_data.doctors;
+      return {
+        doctors: data.full_data.doctors,
+        categories: normalizeLandingCategoriesLoose(data.full_data.categories),
+      };
     }
   } catch (e) {
     console.warn('Fetch sys_landing_doctors notice:', e);
@@ -1024,17 +1057,30 @@ export async function fetchLandingDoctorsFromCloud() {
     const cached = localStorage.getItem(LANDING_DOCTORS_CACHE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed?.doctors)) return parsed.doctors;
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed?.doctors)) {
+        return {
+          doctors: parsed.doctors,
+          categories: normalizeLandingCategoriesLoose(parsed?.categories),
+        };
+      }
+      if (Array.isArray(parsed)) {
+        return { doctors: parsed, categories: normalizeLandingCategoriesLoose(undefined) };
+      }
     }
   } catch (e) {}
   return null;
 }
 
-export async function saveLandingDoctorsToCloud(doctorsList) {
+export async function fetchLandingDoctorsFromCloud() {
+  const data = await fetchLandingDoctorsDataFromCloud();
+  return data ? data.doctors : null;
+}
+
+export async function saveLandingDoctorsDataToCloud(doctorsList, categoriesList) {
   if (!Array.isArray(doctorsList)) return false;
   const fullData = {
     doctors: doctorsList,
+    categories: normalizeLandingCategoriesLoose(categoriesList),
     updated_at: new Date().toISOString()
   };
   try {
@@ -1057,6 +1103,20 @@ export async function saveLandingDoctorsToCloud(doctorsList) {
     console.warn('Save sys_landing_doctors notice:', e);
     return false;
   }
+}
+
+// Doctors-only wrapper kept for older callers. When categories are not
+// passed, the categories already saved in the local cache are preserved
+// (so a doctors-only save never wipes a custom category).
+export async function saveLandingDoctorsToCloud(doctorsList, categoriesList) {
+  let categories = categoriesList;
+  if (!Array.isArray(categories)) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(LANDING_DOCTORS_CACHE_KEY) || 'null');
+      categories = cached?.categories;
+    } catch (e) {}
+  }
+  return saveLandingDoctorsDataToCloud(doctorsList, categories);
 }
 
 /**

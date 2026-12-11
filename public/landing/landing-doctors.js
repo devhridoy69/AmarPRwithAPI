@@ -14,10 +14,17 @@
  * page already has for that doctor (matched by name) is kept, and a new
  * doctor without a photo gets an initials tile.
  *
+ * Categories: the same cloud row also carries `categories` (the built-in
+ * three plus any custom categories added in the Admin Panel). This script
+ * rebuilds the category select and filter buttons from that list, so a
+ * newly added category appears as a filter on the landing page. If the row
+ * has no categories, the baked-in select/buttons stay untouched.
+ *
  * Language: the page switches EN / বাংলা by setting <html lang>. This
  * script watches that attribute and re-applies the right language to the
- * dynamically rendered cards. It also re-binds the category filter, because
- * the page's own filter code captured the original cards at load time.
+ * dynamically rendered cards and category labels. It also re-binds the
+ * category filter, because the page's own filter code captured the original
+ * cards at load time.
  */
 (function () {
   'use strict';
@@ -34,6 +41,7 @@
   var ICON_BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13.5v5M9.5 16h5"/></svg>';
 
   var currentDoctors = null; // last rendered managed list
+  var currentCategories = null; // last rendered managed category list
   var currentFilter = 'all';
 
   function isBn() {
@@ -141,6 +149,60 @@
     });
   }
 
+  function categoryLabel(cat) {
+    var bn = isBn();
+    return bn && cat.labelBn ? cat.labelBn : cat.label;
+  }
+
+  // Rebuild the category select + filter buttons from the managed category
+  // list (built-ins + custom categories from the Admin Panel). The baked-in
+  // options/buttons are left alone until a managed list arrives, so the
+  // page still works when the cloud row has no categories yet.
+  function renderCategoryFilter(categories) {
+    if (!Array.isArray(categories) || categories.length === 0) return;
+    currentCategories = categories;
+    if (currentFilter !== 'all' && !categories.some(function (c) { return c.id === currentFilter; })) {
+      currentFilter = 'all';
+    }
+    var bn = isBn();
+    var allText = bn ? 'সব ডাক্তার' : 'All Doctors';
+    var select = document.getElementById('doctorCategory');
+    if (select) {
+      while (select.firstChild) select.removeChild(select.firstChild);
+      var allOpt = document.createElement('option');
+      allOpt.value = 'all';
+      allOpt.textContent = allText;
+      select.appendChild(allOpt);
+      categories.forEach(function (cat) {
+        var opt = document.createElement('option');
+        opt.value = cat.id;
+        opt.textContent = categoryLabel(cat);
+        select.appendChild(opt);
+      });
+      select.value = currentFilter;
+    }
+    var group = document.querySelector('.doctor-filters');
+    if (group) {
+      while (group.firstChild) group.removeChild(group.firstChild);
+      var makeBtn = function (value, text) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'doctor-filter' + (value === currentFilter ? ' active' : '');
+        btn.setAttribute('data-filter', value);
+        btn.setAttribute('aria-pressed', value === currentFilter ? 'true' : 'false');
+        btn.textContent = text;
+        btn.addEventListener('click', function () {
+          currentFilter = value;
+          renderDoctorFilter();
+        });
+        group.appendChild(btn);
+      };
+      makeBtn('all', allText);
+      categories.forEach(function (cat) { makeBtn(cat.id, categoryLabel(cat)); });
+    }
+    renderDoctorFilter();
+  }
+
   function renderDoctorFilter() {
     var cards = Array.prototype.slice.call(document.querySelectorAll('.doctor-card'));
     var countEl = document.getElementById('doctorCount');
@@ -236,6 +298,22 @@
         // A row that exists with an empty list is a real admin choice
         // (all doctors removed), so render the empty list.
         if (!Array.isArray(doctors)) return false;
+        // Categories (built-ins + custom) live in the same row: rebuild
+        // the filter from them first, so a new category is filterable.
+        var cats = row.full_data.categories;
+        if (Array.isArray(cats)) {
+          var cleanCats = cats
+            .filter(function (c) { return c && (c.id || c.label); })
+            .map(function (c) {
+              return {
+                id: String(c.id || c.label || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+                label: String(c.label || c.id || '').trim(),
+                labelBn: String(c.labelBn || c.label || c.id || '').trim()
+              };
+            })
+            .filter(function (c) { return c.id && c.label; });
+          renderCategoryFilter(cleanCats);
+        }
         var clean = doctors
           .filter(function (d) { return d && d.name && d.specialty; })
           .map(function (d) {
@@ -266,9 +344,14 @@
     bindDoctorFilter();
     fetchManagedDoctors();
 
-    // Re-apply language to dynamic cards when the EN / বাংলা switch runs.
+    // Re-apply language to dynamic cards and category labels when the
+    // EN / বাংলা switch runs.
     if (window.MutationObserver) {
-      var observer = new MutationObserver(function () { applyDoctorLang(); renderDoctorFilter(); });
+      var observer = new MutationObserver(function () {
+        applyDoctorLang();
+        if (currentCategories) renderCategoryFilter(currentCategories);
+        else renderDoctorFilter();
+      });
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
       observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     }
