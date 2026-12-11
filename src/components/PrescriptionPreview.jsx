@@ -641,13 +641,13 @@ export const PrescriptionPreview = ({
 
           {/* ADVICE & FOLLOW-UP SECTION (Format 1 & 2) OR Bottom QR Only (Format 4) */}
           {isLastPage && (
-            ((settings.format !== 'format3' && settings.format !== 'format4') && (adviceList.length > 0 || nextVisit || specialNote || (settings.format === 'format2' && canShowQr))) ||
+            ((settings.format !== 'format3' && settings.format !== 'format4' && settings.format !== 'format5') && (adviceList.length > 0 || nextVisit || specialNote || (settings.format === 'format2' && canShowQr))) ||
             (settings.format === 'format4')
           ) && (
             <div className={`${isUltraTight ? 'pt-1.5' : isTight ? 'pt-2' : isCompact ? 'pt-2.5' : 'pt-4'} border-t-2 border-slate-200 grid grid-cols-12 gap-3 text-xs items-end shrink-0`}>
               
-              {/* Advice (Only in Format 1 & 2; Format 3 & 4 show Advice under Medicine list) */}
-              {settings.format !== 'format3' && settings.format !== 'format4' && (
+              {/* Advice (Only in Format 1 & 2; Format 3, 4 & 5 show Advice under Medicine list) */}
+              {settings.format !== 'format3' && settings.format !== 'format4' && settings.format !== 'format5' && (
                 <div className={`${settings.format === 'format2' ? (nextVisit ? 'col-span-6' : 'col-span-8') : (nextVisit ? 'col-span-8' : 'col-span-12')} ${isUltraTight ? 'space-y-0.5' : 'space-y-1'}`}>
                   <h4 className={`font-bold text-teal-950 uppercase tracking-wider ${isUltraTight ? 'text-[9.5px]' : 'text-[11px]'}`}>
                     উপদেশ (Advice) :
