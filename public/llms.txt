@@ -1,6 +1,6 @@
 # Amar Prescription (আমার প্রেসক্রিপশন)
 
-> Digital prescription software for doctors, clinics, and hospitals in Bangladesh with BMDC standard format, Smart QR Code verification, offline medicine search, and cloud sync.
+> Digital prescription software for doctors, clinics, and hospitals in Bangladesh with BMDC standard format, Smart QR Code verification, offline medicine search, and cloud sync. Developed and supported by Ayan Tech.
 
 ## Key Features
 
@@ -9,9 +9,24 @@
 - 21,000+ offline-cached medicine search (IndexedDB) and clinical templates
 - Assistant Serial & Appointments Queue with real-time doctor sync
 - Multi-Chamber Management and Doctor Dashboard
+- One-click online serial/appointment booking for patients
+- Follow-up reminder one day before the patient's next consultation date
+
+## Pricing
+
+- Starter: ৳499 per month, 30 prescriptions per day
+- Premium: ৳999 per month, 50 prescriptions per day, with QR Code PDF, QR Code Online Appointment, Doctor Profile Online, Chamber Assistant Automation System, SMS System, all premium features unlocked, 30 days data backup, and fast customer priority support
+- Clinical Package: please contact us for more information
+
+## Contact
+
+- Phone / WhatsApp: 01780-960370
+- Developer: Ayan Tech
 
 ## Links
 
 - [Amar Prescription Home](https://www.amarprescription.top/)
+- [Doctor Login](https://www.amarprescription.top/login)
 - [Assistant Serial Portal](https://www.amarprescription.top/?portal=assistant)
 - [Support via WhatsApp](https://wa.me/8801780960370)
+- [Facebook Page](https://www.facebook.com/61596532604689)
