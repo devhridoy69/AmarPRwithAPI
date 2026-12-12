@@ -134,6 +134,41 @@
       document.body.classList.contains('lang-bn');
   }
 
+  // Dynamic "serial open" badge above the hero booking card: shows the
+  // next day a managed doctor actually sits (today when someone sits
+  // today), instead of a frozen "Friday". Falls back to today's day
+  // name until the managed list loads / when no session data exists.
+  // The span keeps its data-i18n attribute, so the page language switch
+  // overwrites it — the MutationObserver below re-asserts this text
+  // after every switch.
+  function updateSerialBadge() {
+    var el = document.querySelector('.book-badge.b1 span[data-i18n="book_badge1"]') ||
+      document.querySelector('.book-badge.b1 span:not(.tick)');
+    if (!el) return;
+    var JS_DAY = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+    var sitting = {};
+    if (Array.isArray(currentDoctors)) {
+      currentDoctors.forEach(function (d) {
+        (d.chamberSessions || []).forEach(function (s) {
+          if (JS_DAY[s.day] != null) sitting[JS_DAY[s.day]] = true;
+        });
+      });
+    }
+    var today = new Date().getDay();
+    var target = today;
+    if (Object.keys(sitting).length) {
+      for (var i = 0; i < 7; i++) {
+        if (sitting[(today + i) % 7]) { target = (today + i) % 7; break; }
+      }
+    }
+    var day = null;
+    WEEKDAYS.forEach(function (w) { if (JS_DAY[w.en] === target) day = w; });
+    if (!day) return;
+    el.textContent = isBn()
+      ? day.bn + 'ের সিরিয়াল খোলা আছে'
+      : day.en + ' serial open';
+  }
+
   // Only http(s) links are ever opened. Anything else (javascript:, data:,
   // relative paths, typos) is treated as "no link" and falls back to WhatsApp.
   function sanitizeAppointmentLink(url) {
@@ -1213,11 +1248,13 @@
         }
         // The managed list is on screen now — end the loading state.
         settleDoctorsLoading();
+        updateSerialBadge();
         return rendered;
       })
       .catch(function () {
         // Fetch failed: reveal the baked-in doctors as the fallback.
         settleDoctorsLoading();
+        updateSerialBadge();
         return false;
       });
   }
@@ -1262,6 +1299,7 @@
     // still on the page — a later re-render needs them for doctors whose
     // admin record has no photo URL.
     captureHeroPhotos();
+    updateSerialBadge();
     fetchManagedDoctors();
 
     // Re-apply language to dynamic cards and category labels when the
@@ -1269,6 +1307,7 @@
     if (window.MutationObserver) {
       var observer = new MutationObserver(function () {
         applyDoctorLang();
+        updateSerialBadge();
         bindProfileLinks();
         if (currentDoctors) syncHeroDoctorTimes(currentDoctors);
         if (heroRendered) {
