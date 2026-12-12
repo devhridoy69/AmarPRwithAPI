@@ -340,9 +340,21 @@ export const DashboardModal = ({
     return { isFree: false, amount: 0 };
   };
 
-  // Compute combined collection stats for a given list of records (+ unmatched todayQueue items if today applies)
-  const computeCollectionStats = (recordList, includeTodayQueue = true) => {
-    const countedKeys = new Set();
+  // Compute combined collection stats for a given list of records, plus
+  // today's unmatched serial/queue fees when includeTodayQueue is set.
+  // Today's Collection and Total Collection both go through this one
+  // helper over the same records, so the two cards can never drift:
+  // deleting a record from any date minuses Total, deleting today's
+  // record minuses both. queueMatchList is the record list a serial is
+  // matched against to decide it is "unmatched" — always today's
+  // records, even for Total: a patient seen 3 days ago who takes a
+  // serial today has paid today, so that fee belongs in BOTH cards
+  // until today's prescription is written, after which the record
+  // carries it and the serial is matched out (counted once).
+  // Previous days' serials never join Total: a serial's fee is entered
+  // at booking time with paymentStatus defaulting to 'paid', so a stale
+  // serial may be a no-show that never actually paid.
+  const computeCollectionStats = (recordList, includeTodayQueue = true, queueMatchList = null) => {
     let total = 0;
     let paidCount = 0;
     let freeCount = 0;
@@ -363,13 +375,16 @@ export const DashboardModal = ({
       } else if (pay.amount > 0) {
         paidCount += 1;
         total += pay.amount;
-      } else {
-        return;
       }
-      identityKeys(rec.patient?.phone, rec.patient?.name).forEach(k => countedKeys.add(k));
     });
 
     if (includeTodayQueue) {
+      const countedKeys = new Set();
+      (queueMatchList || recordList).forEach(rec => {
+        const pay = getPatientPaymentInfo(rec);
+        if (!pay.isFree && !(pay.amount > 0)) return;
+        identityKeys(rec.patient?.phone, rec.patient?.name).forEach(k => countedKeys.add(k));
+      });
       todayQueue.forEach(item => {
         // Only today's serials can be part of today's collection.
         const qDate = item.appointmentDate || item.date || todayStr;
@@ -389,10 +404,12 @@ export const DashboardModal = ({
     return { total, paidCount, freeCount };
   };
 
-  const todayCollection = computeCollectionStats(
-    records.filter(r => recordDateOf(r) === todayStr),
-    true
-  );
+  const todayRecords = records.filter(r => recordDateOf(r) === todayStr);
+  const todayCollection = computeCollectionStats(todayRecords, true);
+  // Total = every record ever (same records, appt_* serial rows already
+  // excluded at fetch) + today's unmatched serial fees, matched against
+  // today's records only — see computeCollectionStats.
+  const totalCollection = computeCollectionStats(records, true, todayRecords);
   const filteredCollection = computeCollectionStats(
     filteredRecords,
     !filterByDate || selectedDate === todayStr
@@ -674,7 +691,7 @@ export const DashboardModal = ({
               )}
 
               {/* Ember-style Stat Cards Row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 
                 {/* Today's Collection (Visit Fee) */}
                 <div className="bg-slate-50 p-4 rounded-2xl border border-emerald-500/20 flex items-center justify-between">
@@ -685,6 +702,22 @@ export const DashboardModal = ({
                     </div>
                     <div className="text-[11px] text-emerald-700 font-semibold">
                       {todayCollection.paidCount} paid • {todayCollection.freeCount} free
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 flex items-center justify-center font-black text-base">
+                    ৳
+                  </div>
+                </div>
+
+                {/* Total Collection (all dates, synced with Today's) */}
+                <div className="bg-slate-50 p-4 rounded-2xl border border-emerald-500/20 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-xs text-slate-500 font-medium">Total Collection</span>
+                    <div className="text-2xl font-bold font-mono text-emerald-600 tracking-tight">
+                      ৳ {totalCollection.total.toLocaleString()}
+                    </div>
+                    <div className="text-[11px] text-emerald-700 font-semibold">
+                      {totalCollection.paidCount} paid • {totalCollection.freeCount} free
                     </div>
                   </div>
                   <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 flex items-center justify-center font-black text-base">
