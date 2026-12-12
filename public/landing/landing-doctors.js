@@ -886,17 +886,34 @@
   // The page's own renderBooking is closure-scoped inside its IIFE, so
   // it cannot see re-rendered rows. This controller is the booking logic
   // for managed hero rows: it filters by chip + search, keeps the
-  // selection, and updates the next-Friday summary and the Book Serial
+  // selection, and updates the next-chamber-day summary and the Book Serial
   // button (appointment link when set, else the WhatsApp serial message
   // in the page's own format). It runs after every hero re-render, row
   // / chip / search change, and language switch (the page's own
   // language switch re-runs its closure renderBooking on the detached
   // baked-in rows, so the MutationObserver re-asserts this state after).
-  function nextFridayInfo() {
+  // Next day the selected doctor actually sits, from their chamber
+  // sessions (today when they sit today). Doctors with no session data
+  // keep the old Friday fallback (the baked-in demo doctors sit Friday).
+  function nextSittingInfo(doc) {
+    var JS_DAY = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+    var sessions = normalizeChamberSessions(doc && doc.chamberSessions);
+    var sitting = {};
+    // Sitting days come from the raw day names, so a session with an
+    // unparseable time still counts for the date (time falls back below).
+    ((doc && doc.chamberSessions) || []).forEach(function (s) {
+      WEEKDAYS.forEach(function (w) {
+        if (w.en.toLowerCase() === String((s && s.day) || '').trim().toLowerCase()) sitting[JS_DAY[w.en]] = true;
+      });
+    });
+    if (!Object.keys(sitting).length) sitting[5] = true; // Friday fallback
     var d = new Date(); d.setHours(0, 0, 0, 0);
-    var add = (5 - d.getDay() + 7) % 7; // 5 = Friday; 0 means today is Friday
+    var add = 0;
+    while (!sitting[(d.getDay() + add) % 7]) add++;
     d.setDate(d.getDate() + add);
-    return { date: d, isToday: add === 0 };
+    var day = null;
+    WEEKDAYS.forEach(function (w) { if (JS_DAY[w.en] === d.getDay()) day = w; });
+    return { date: d, add: add, day: day, sessions: sessions };
   }
 
   function applyHeroBooking() {
@@ -938,20 +955,25 @@
     rows.forEach(function (row) { if (row._bookId === heroSel) selRow = row; });
     var doc = selRow ? selRow._landingDoctor : null;
     if (!doc) return;
-    var fri = nextFridayInfo();
-    var dateText = fri.date.toLocaleDateString(bn ? 'bn-BD' : 'en-GB',
+    var sitting = nextSittingInfo(doc);
+    var dateText = sitting.date.toLocaleDateString(bn ? 'bn-BD' : 'en-GB',
       { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     var whenLabel = document.getElementById('bookWhenLabel');
     var dateEl = document.getElementById('bookDate');
     var summary = document.getElementById('bookSummary');
     var serial = document.getElementById('bookSerial');
-    if (whenLabel) whenLabel.textContent = fri.isToday
-      ? (bn ? 'এই শুক্রবার' : 'This Friday')
-      : (bn ? 'আগামী শুক্রবার' : 'Next Friday');
+    if (whenLabel) whenLabel.textContent = sitting.add === 0
+      ? (bn ? 'আজ' : 'Today')
+      : sitting.add === 1
+        ? (bn ? 'আগামীকাল' : 'Tomorrow')
+        : (bn ? 'আগামী ' + sitting.day.bn : 'Next ' + sitting.day.en);
     if (dateEl) dateEl.textContent = dateText;
-    // Summary shows the time without the day prefix, like the page did.
-    var timeEn = stripDayPrefix(doc.hours);
-    var timeBn = stripDayPrefix(doc.hoursBn || doc.hours);
+    // Summary shows that day's session time(s) without the day prefix.
+    // With no session data, fall back to the saved hours text.
+    var daySessions = sitting.sessions.filter(function (s) { return s.day === sitting.day.en; });
+    var dayHours = daySessions.length ? formatSessionsToHoursText(daySessions) : null;
+    var timeEn = dayHours ? stripDayPrefix(dayHours.en) : stripDayPrefix(doc.hours);
+    var timeBn = dayHours ? stripDayPrefix(dayHours.bn) : stripDayPrefix(doc.hoursBn || doc.hours);
     if (summary) {
       summary.textContent = doc.name + ' · ' + (bn ? timeBn : timeEn) + ' · ৳' +
         (bn ? toBnDigits(doc.fee) : doc.fee);
@@ -975,14 +997,14 @@
           'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।',
           'ডাক্তার: ' + doc.name + ' (' + (doc.specialtyBn || doc.specialty) + ')',
           'তারিখ: ' + dateText,
-          'সময়: শুক্রবার ' + timeBn,
+          'সময়: ' + sitting.day.bn + ' ' + timeBn,
           'ফি: ৳' + toBnDigits(doc.fee),
           'অনুগ্রহ করে আমার সিরিয়ালটি নিশ্চিত করুন।'
         ] : [
           'Hello, I want to book a serial.',
           'Doctor: ' + doc.name + ' (' + doc.specialty + ')',
           'Date: ' + dateText,
-          'Time: Friday ' + timeEn,
+          'Time: ' + sitting.day.en + ' ' + timeEn,
           'Fee: ৳' + doc.fee,
           'Please confirm my serial.'
         ];
