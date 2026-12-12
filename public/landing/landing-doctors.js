@@ -446,7 +446,7 @@
   function buildCard(doc, existingPhotoSrc) {
     var card = document.createElement('article');
     card.className = 'doctor-card reveal';
-    card.setAttribute('data-category', doc.category || 'child');
+    card.setAttribute('data-category', normalizeCategoryId(doc.category) || 'child');
     card.setAttribute('data-doctor-id', doc.id || '');
 
     var photo = document.createElement('div');
@@ -562,6 +562,17 @@
     return bn && cat.labelBn ? cat.labelBn : cat.label;
   }
 
+  // One canonical form for category ids everywhere (doctor records,
+  // category list, chips, cards): lower-case slug. Admin records may
+  // carry "Child", "child" or a custom label like "Heart Care" while
+  // the category list carries "child" / "heart-care" — comparing those
+  // raw strings made a specialty chip select nothing (every doctor
+  // filtered out) even though the chip itself was clickable.
+  function normalizeCategoryId(value) {
+    return String(value == null ? '' : value).trim().toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
   // Only categories that actually have a doctor show as a filter chip /
   // select option. The cloud row carries every category ever created
   // (the built-ins plus any custom category added in the Admin Panel),
@@ -574,20 +585,22 @@
   function usedCategories(categories, doctors) {
     var used = {};
     (Array.isArray(doctors) ? doctors : []).forEach(function (d) {
-      var id = String((d && d.category) || '').trim().toLowerCase();
+      var id = normalizeCategoryId(d && d.category);
       if (id) used[id] = true;
     });
     var out = [];
     (Array.isArray(categories) ? categories : []).forEach(function (cat) {
       if (!cat || !cat.id) return;
-      var id = String(cat.id).trim().toLowerCase();
-      if (used[id]) out.push(cat);
+      var id = normalizeCategoryId(cat.id);
+      if (id && used[id] && !out.some(function (c) { return c.id === id; })) {
+        out.push({ id: id, label: cat.label, labelBn: cat.labelBn });
+      }
     });
     Object.keys(used).forEach(function (id) {
       var known = false;
-      out.forEach(function (c) { if (String(c.id).trim().toLowerCase() === id) known = true; });
+      out.forEach(function (c) { if (c.id === id) known = true; });
       if (!known) {
-        var label = id.charAt(0).toUpperCase() + id.slice(1);
+        var label = id.split('-').map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
         out.push({ id: id, label: label, labelBn: label });
       }
     });
@@ -803,7 +816,7 @@
     row.type = 'button';
     row.className = 'book-doc';
     row.setAttribute('data-book', id);
-    row.setAttribute('data-category', doc.category || 'child');
+    row.setAttribute('data-category', normalizeCategoryId(doc.category) || 'child');
     row.setAttribute('aria-pressed', 'false');
     row.style.setProperty('--d', (idx * 0.1) + 's');
 
@@ -942,6 +955,15 @@
   function applyHeroBooking() {
     if (!heroRendered) return;
     var bn = isBn();
+    // Move the selected styling to the picked specialty chip. The chip
+    // click handler only set heroCat and called this controller, which
+    // filtered the rows but never updated the chips — so "All Doctors"
+    // stayed highlighted no matter which specialty was picked.
+    Array.prototype.forEach.call(document.querySelectorAll('.book-chip'), function (chip) {
+      var on = chip.getAttribute('data-book-filter') === heroCat;
+      chip.classList.toggle('active', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     var rows = Array.prototype.slice.call(document.querySelectorAll('.book-doc'));
     var visible = [];
     rows.forEach(function (row) {
@@ -1263,7 +1285,7 @@
               name: String(d.name || '').trim(),
               specialty: String(d.specialty || '').trim(),
               specialtyBn: String(d.specialtyBn || d.specialty || '').trim(),
-              category: String(d.category || 'child'),
+              category: normalizeCategoryId(d.category) || 'child',
               hours: hours,
               hoursBn: hoursBn,
               chamberSessions: sessions,
