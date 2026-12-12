@@ -410,9 +410,16 @@ export const DashboardModal = ({
   // excluded at fetch) + today's unmatched serial fees, matched against
   // today's records only — see computeCollectionStats.
   const totalCollection = computeCollectionStats(records, true, todayRecords);
+  // The history list's collection pill must agree with the cards above:
+  // in the default view it is exactly Total Collection, and on today's
+  // date filter exactly Today's Collection — so today's serials are
+  // matched against today's records only (matching against all records
+  // dropped a returning patient's serial fee here while the Total card
+  // counted it). While searching, the pill is just the shown records.
   const filteredCollection = computeCollectionStats(
     filteredRecords,
-    !filterByDate || selectedDate === todayStr
+    (!filterByDate || selectedDate === todayStr) && !searchTerm.trim(),
+    todayRecords
   );
 
   return (
