@@ -537,6 +537,13 @@ export function slimPrescriptionPayload(record, doctorPhone = null) {
     gender: patient.gender || '',
     phone: patient.phone || '',
     address: patient.address || '',
+    weight: patient.weight || '',
+    weightUnit: patient.weightUnit || 'kg',
+    bp: patient.bp || '',
+    // Visit fee / payment status must survive cloud sync, otherwise the
+    // dashboard collection falls back to guessing from the appointment queue.
+    visitFee: patient.visitFee ?? record.visitFee ?? '',
+    paymentStatus: patient.paymentStatus || record.paymentStatus || '',
     rxId: patient.rxId || record.rxId || ''
   };
 
@@ -600,14 +607,26 @@ export async function fetchPrescriptionsFromCloud(doctorPhone = null) {
       return null;
     }
 
-    const allRecords = (data || []).map(row => ({
-      ...row.full_data,
-      id: row.id,
-      date: row.date,
-      diagnosis: row.diagnosis,
-      nextVisit: row.next_visit,
-      syncedWithCloud: true
-    }));
+    const allRecords = (data || [])
+      // Appointment/serial fallback rows are dual-written into this table
+      // (id "appt_<phone>_<date>_<id>", full_data has patientName but no
+      // patient object). They are NOT prescriptions: including them made
+      // history rows show "Unnamed Patient" and double-counted today's
+      // patients and collection (serial + prescription for same patient).
+      .filter(row => !String(row.id || '').startsWith('appt_') && row.full_data?.patient)
+      .map(row => ({
+        ...row.full_data,
+        id: row.id,
+        date: row.date || row.full_data?.date,
+        diagnosis: row.diagnosis ?? row.full_data?.diagnosis,
+        nextVisit: row.next_visit ?? row.full_data?.nextVisit,
+        patient: {
+          ...(row.full_data?.patient || {}),
+          name: row.full_data?.patient?.name || row.patient_name || ''
+        },
+        timestamp: row.full_data?.timestamp || (row.created_at ? new Date(row.created_at).getTime() : undefined),
+        syncedWithCloud: true
+      }));
 
     return allRecords;
   } catch (err) {

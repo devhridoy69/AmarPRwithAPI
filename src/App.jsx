@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import Navbar from './components/Navbar';
 import PatientInfoBar from './components/PatientInfoBar';
 import MedicineSection from './components/MedicineSection';
@@ -212,7 +212,7 @@ export function App() {
     age: '',
     ageUnit: 'Y',
     gender: 'Male',
-    date: new Date().toISOString().split('T')[0],
+    date: getTodayDateString(),
     rxId: 'RX-' + Math.floor(1000 + Math.random() * 9000),
     weight: '',
     weightUnit: 'kg',
@@ -688,7 +688,7 @@ export function App() {
 
     const newRecord = {
       id: currentRecordId,
-      date: patient.date || new Date().toISOString().split('T')[0],
+      date: patient.date || getTodayDateString(),
       timestamp: Date.now(),
       patient: { ...patient },
       doctor: { ...doctor }, // Save current doctor details so public QR view displays full doctor header
@@ -705,7 +705,7 @@ export function App() {
       printSettings: { ...printSettings },
       isFollowUpDone: false,
       followUpDate: nextVisit
-        ? computeFollowUpDueDate(patient.date || new Date().toISOString().split('T')[0], nextVisit)
+        ? computeFollowUpDueDate(patient.date || getTodayDateString(), nextVisit)
         : null
     };
 
@@ -871,11 +871,17 @@ export function App() {
 
   // Delete a patient record from history and Supabase cloud
   const handleDeleteRecord = (recordId) => {
-    const updated = patientRecords.filter(r => r.id !== recordId);
-    setPatientRecords(updated);
-    try {
-      localStorage.setItem('amar_rx_records', JSON.stringify(updated));
-    } catch (e) {}
+    // Functional update so a stale closure can never resurrect/drop other
+    // records, and persist under THIS doctor's storage key (the generic
+    // 'amar_rx_records' key left the doctor's cached list untouched, so a
+    // later reload/cloud merge could bring back a mismatched list).
+    setPatientRecords(prev => {
+      const updated = prev.filter(r => r.id !== recordId);
+      try {
+        localStorage.setItem(getDoctorStorageKey(currentUser?.phone), JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
     deletePrescriptionFromCloud(recordId);
 
     // If currently editing this record, reset editing state
@@ -1206,7 +1212,7 @@ export function App() {
       age: '',
       ageUnit: 'Y',
       gender: 'Male',
-      date: new Date().toISOString().split('T')[0],
+      date: getTodayDateString(),
       rxId: 'RX-' + Math.floor(1000 + Math.random() * 9000),
       weight: '',
       weightUnit: 'kg',
@@ -1225,7 +1231,17 @@ export function App() {
     setSpecialNote('');
   };
 
-  const handlePrint = () => {
+  const saveInProgressRef = useRef(false);
+
+  // One shared save path for "Print and Save" and save-only (follow-up
+  // patients where the doctor writes on the old prescription): identical
+  // persistence, cloud sync, history, follow-up date, usage counting, SMS
+  // and queue completion — save-only just skips window.print(), then the
+  // form clears exactly like after printing.
+  const handleSavePrescription = ({ print = true } = {}) => {
+    if (saveInProgressRef.current) return; // double-click cannot save twice
+    saveInProgressRef.current = true;
+    const releaseSaveLock = () => { saveInProgressRef.current = false; };
     const perms = getPlanPermissions(currentUser?.plan);
     const maxLimit = perms.prescriptionLimit;
 
@@ -1252,7 +1268,7 @@ export function App() {
       }
     } catch {}
 
-    // Mark active assistant queue patient as 'completed' when doctor clicks Print and Save
+    // Mark active assistant queue patient as 'completed' when doctor saves
     const docPhone = currentUser?.phone || doctor?.phone;
     if (activeQueuePatientId && docPhone) {
       const completedId = activeQueuePatientId;
@@ -1261,6 +1277,12 @@ export function App() {
       setActiveQueuePatientId(null);
     }
     
+    if (!print) {
+      handleNewPrescription(true);
+      setTimeout(releaseSaveLock, 600);
+      return;
+    }
+
     const meta = document.querySelector('meta[name="viewport"]');
     if (meta) {
       meta.setAttribute('content', 'width=1024');
@@ -1268,6 +1290,7 @@ export function App() {
     setTimeout(() => {
       window.print();
       handleNewPrescription(true);
+      releaseSaveLock();
       setTimeout(() => {
         if (meta) {
           meta.setAttribute('content', 'width=device-width, initial-scale=1.0');
@@ -1275,6 +1298,9 @@ export function App() {
       }, 1000);
     }, 120);
   };
+
+  const handlePrint = () => handleSavePrescription({ print: true });
+  const handleSaveOnly = () => handleSavePrescription({ print: false });
 
   const handleLoginSuccess = (userData, remember = true) => {
     // 1 Month = 30 days validity if remember me checked, else 1 day session
@@ -1706,6 +1732,7 @@ export function App() {
                 onSelectFontId={handleSelectFontId}
                 fontPresets={FONT_PAIR_PRESETS}
                 onPrint={handlePrint}
+                onSaveOnly={handleSaveOnly}
                 currentUser={currentUser}
                 onOpenPricing={() => setIsPricingModalOpen(true)}
               />

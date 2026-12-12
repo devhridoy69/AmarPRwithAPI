@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Printer, Layers, Eye, EyeOff, Sliders, ChevronDown, 
+  Printer, Save, Layers, Eye, EyeOff, Sliders, ChevronDown, 
   FileText, ArrowDown, ArrowUp, CheckCircle, Info, QrCode, Lock,
   RotateCcw, LayoutTemplate
 } from 'lucide-react';
@@ -31,6 +31,7 @@ export const PrescriptionPreview = ({
   onSelectFontId = () => {},
   fontPresets = [],
   onPrint = null,
+  onSaveOnly = null,
   hideToolbar = false,
   currentUser = null,
   onOpenPricing = () => {}
@@ -1068,6 +1069,17 @@ export const PrescriptionPreview = ({
               <span>Pad Settings</span>
               <ChevronDown className={`w-3 h-3 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
             </button>
+
+            {onSaveOnly && (
+              <button
+                type="button"
+                onClick={onSaveOnly}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white hover:bg-teal-50 text-teal-700 border border-teal-600 rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
+                title="Save only, no print — for follow-up patients (প্রিন্ট ছাড়া সেভ করুন)"
+              >
+                <Save className="w-4 h-4" /> Save
+              </button>
+            )}
 
             <button
               type="button"

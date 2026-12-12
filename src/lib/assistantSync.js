@@ -7,7 +7,12 @@ const APPT_TABLE = 'chamber_appointments';
  * Format date to YYYY-MM-DD
  */
 export const getTodayDateString = () => {
-  return new Date().toISOString().split('T')[0];
+  // Local calendar date (e.g. Asia/Dhaka), NOT UTC: a serial/prescription
+  // created at 1 AM Dhaka time belongs to that Dhaka day, not the UTC day
+  // before it.
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 /**

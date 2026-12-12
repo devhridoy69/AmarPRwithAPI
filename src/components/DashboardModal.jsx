@@ -18,6 +18,7 @@ import {
   sendBulkFollowupSms
 } from '../lib/smsClient';
 import SmsSettingsPanel from './SmsSettingsPanel';
+import { getTodayDateString } from '../lib/assistantSync';
 
 export const DashboardModal = ({ 
   isOpen, 
@@ -138,7 +139,7 @@ export const DashboardModal = ({
     img.src = url;
   };
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => getTodayDateString(), []);
   const tomorrowStr = useMemo(() => addDaysIso(todayStr, 1), [todayStr]);
   const next7EndStr = useMemo(() => addDaysIso(todayStr, 7), [todayStr]);
 
@@ -299,9 +300,10 @@ export const DashboardModal = ({
   if (!isOpen) return null;
 
   // Calculated Stats
+  const recordDateOf = (r) => r.date || r.patient?.date || '';
   const totalPatients = records.length;
-  const todayPatients = records.filter(r => (r.date === todayStr || r.patient?.date === todayStr)).length;
-  const selectedDatePatients = records.filter(r => (r.date === selectedDate || r.patient?.date === selectedDate)).length;
+  const todayPatients = records.filter(r => recordDateOf(r) === todayStr).length;
+  const selectedDatePatients = records.filter(r => recordDateOf(r) === selectedDate).length;
   const pendingFollowUps = followUpRecords.filter(f => !f.isCompleted).length;
   const todayFollowUps = followUpRecords.filter(f => f.isToday && !f.isCompleted).length;
 
@@ -345,23 +347,36 @@ export const DashboardModal = ({
     let paidCount = 0;
     let freeCount = 0;
 
+    // Remember BOTH phone and name for every counted patient: a record may
+    // have no phone (key = name) while its queue entry has one (key =
+    // phone), and keying on only one of them counted the same patient
+    // twice (record fee + queue fee), inflating Today's Collection.
+    const identityKeys = (phone, name) => [
+      String(phone || '').trim().toLowerCase(),
+      String(name || '').trim().toLowerCase()
+    ].filter(Boolean);
+
     recordList.forEach(rec => {
-      const key = (rec.patient?.phone || rec.patient?.name || rec.id || '').toString().trim().toLowerCase();
       const pay = getPatientPaymentInfo(rec);
       if (pay.isFree) {
         freeCount += 1;
-        if (key) countedKeys.add(key);
       } else if (pay.amount > 0) {
         paidCount += 1;
         total += pay.amount;
-        if (key) countedKeys.add(key);
+      } else {
+        return;
       }
+      identityKeys(rec.patient?.phone, rec.patient?.name).forEach(k => countedKeys.add(k));
     });
 
     if (includeTodayQueue) {
       todayQueue.forEach(item => {
-        const key = (item.phone || item.patientName || item.id || '').toString().trim().toLowerCase();
-        if (key && countedKeys.has(key)) return;
+        // Only today's serials can be part of today's collection.
+        const qDate = item.appointmentDate || item.date || todayStr;
+        if (qDate !== todayStr) return;
+        if (item.status === 'cancelled' || item.status === 'canceled') return;
+        const keys = identityKeys(item.phone, item.patientName);
+        if (keys.some(k => countedKeys.has(k))) return;
         if (item.paymentStatus === 'free') {
           freeCount += 1;
         } else if (Number(item.visitFee) > 0) {
@@ -375,7 +390,7 @@ export const DashboardModal = ({
   };
 
   const todayCollection = computeCollectionStats(
-    records.filter(r => (r.date || r.patient?.date) === todayStr),
+    records.filter(r => recordDateOf(r) === todayStr),
     true
   );
   const filteredCollection = computeCollectionStats(
