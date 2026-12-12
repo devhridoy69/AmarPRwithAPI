@@ -421,6 +421,22 @@
     return (i >= 0 ? t.slice(i + 1) : t).trim();
   }
 
+  // Diseases/conditions treated: stored as an array; tolerate a plain
+  // comma/newline string from older/manual records.
+  function normalizeTreatments(value) {
+    var parts = Array.isArray(value) ? value : String(value == null ? '' : value).split(/[,\n;]+/);
+    var seen = {}, out = [];
+    parts.forEach(function (part) {
+      String(part == null ? '' : part).split(/[,\n;]+/).forEach(function (piece) {
+        var item = piece.trim().replace(/\s+/g, ' ').slice(0, 80);
+        if (!item || seen[item.toLowerCase()]) return;
+        seen[item.toLowerCase()] = true;
+        if (out.length < 30) out.push(item);
+      });
+    });
+    return out;
+  }
+
   function initialsFor(name) {
     var parts = String(name || '').replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean);
     var init = parts.slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase();
@@ -476,6 +492,13 @@
     nameA.textContent = doc.name;
     h3.appendChild(nameA);
     info.appendChild(h3);
+
+    if (doc.degrees) {
+      var deg = document.createElement('p');
+      deg.className = 'doctor-degrees';
+      deg.textContent = doc.degrees;
+      info.appendChild(deg);
+    }
 
     var spec = document.createElement('p');
     spec.className = 'doctor-spec';
@@ -1249,6 +1272,7 @@
               appointmentLink: sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl),
               // Profile page fields (edited in the Admin Panel).
               degrees: String(d.degrees || '').trim(),
+              treatments: normalizeTreatments(d.treatments),
               chamberName: String(d.chamberName || d.chamber || '').trim(),
               chamberAddress: String(d.chamberAddress || d.address || '').trim(),
               bio: String(d.bio || d.about || '').trim(),

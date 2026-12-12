@@ -34,7 +34,7 @@ import {
   importFullDatabaseZip
 } from '../lib/fullDatabaseBackup';
 import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } from '../data/plansConfig';
-import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions } from '../data/landingDoctors';
+import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions, normalizeTreatments } from '../data/landingDoctors';
 import { DEFAULT_LANDING_PRICING, normalizeLandingPricing, newLandingPlan } from '../data/landingPricing';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 
@@ -168,6 +168,7 @@ export const AdminPanelModal = ({
     appointmentLink: '',
     // Doctor profile page fields (shown on /doctor/<id>):
     degrees: '',
+    treatments: '',
     chamberName: '',
     chamberAddress: '',
     bio: '',
@@ -845,6 +846,7 @@ export const AdminPanelModal = ({
         photoUrl: doc.photoUrl || '',
         appointmentLink: doc.appointmentLink || doc.appointmentUrl || '',
         degrees: doc.degrees || '',
+        treatments: normalizeTreatments(doc.treatments).join(', '),
         chamberName: doc.chamberName || doc.chamber || '',
         chamberAddress: doc.chamberAddress || doc.address || '',
         bio: doc.bio || doc.about || '',
@@ -877,6 +879,7 @@ export const AdminPanelModal = ({
         photoUrl: '',
         appointmentLink: '',
         degrees: '',
+        treatments: '',
         chamberName: '',
         chamberAddress: '',
         bio: '',
@@ -901,7 +904,7 @@ export const AdminPanelModal = ({
       setLandingDoctorForm({
         name: '', specialty: '', specialtyBn: '', category: 'child',
         hours: '', hoursBn: '', fee: '', photoUrl: '', appointmentLink: '',
-        degrees: '', chamberName: '', chamberAddress: '', bio: '', phone: ''
+        degrees: '', treatments: '', chamberName: '', chamberAddress: '', bio: '', phone: ''
       });
       setLandingHoursPicker(DEFAULT_LANDING_HOURS_PICKER);
       return;
@@ -927,6 +930,7 @@ export const AdminPanelModal = ({
       // Profile fields: from the existing landing record first, then the
       // doctor account (degrees + phone live on the account).
       degrees: existing ? existing.degrees || '' : (user.degrees || prev.degrees),
+      treatments: existing ? normalizeTreatments(existing.treatments).join(', ') : prev.treatments,
       chamberName: existing ? existing.chamberName || existing.chamber || '' : prev.chamberName,
       chamberAddress: existing ? existing.chamberAddress || existing.address || '' : prev.chamberAddress,
       bio: existing ? existing.bio || existing.about || '' : prev.bio,
@@ -1015,6 +1019,7 @@ export const AdminPanelModal = ({
       // Doctor profile page fields (edited below in this modal, shown on
       // the public profile page /doctor/<id>).
       degrees: landingDoctorForm.degrees.trim(),
+      treatments: normalizeTreatments(landingDoctorForm.treatments),
       chamberName: landingDoctorForm.chamberName.trim(),
       chamberAddress: landingDoctorForm.chamberAddress.trim(),
       bio: landingDoctorForm.bio.trim(),
@@ -1718,6 +1723,9 @@ export const AdminPanelModal = ({
                         <div className="text-slate-400">{doc.specialty}</div>
                         {doc.degrees ? (
                           <div className="text-[11px] text-slate-500">{doc.degrees}</div>
+                        ) : null}
+                        {normalizeTreatments(doc.treatments).length > 0 ? (
+                          <div className="text-[11px] text-slate-500">🩺 {normalizeTreatments(doc.treatments).join(', ')}</div>
                         ) : null}
                         {doc.chamberName ? (
                           <div className="text-[11px] text-slate-500">🏥 {doc.chamberName}</div>
@@ -4000,6 +4008,17 @@ export const AdminPanelModal = ({
                     placeholder="e.g. MBBS, DCH"
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                   />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">যেসব রোগের চিকিৎসা দেন (Diseases / Conditions Treated — ঐচ্ছিক)</label>
+                  <textarea
+                    rows={2}
+                    value={landingDoctorForm.treatments}
+                    onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, treatments: e.target.value })}
+                    placeholder="e.g. Fever, Asthma, Diarrhoea, জ্বর, হাঁপানি"
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 resize-y"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">প্রতিটি রোগ কমা (,) দিয়ে আলাদা করে লিখুন — ডাক্তারের প্রোফাইল পেজে আলাদা আলাদা ট্যাগ হিসেবে দেখাবে। খালি রাখলে প্রোফাইলে এই অংশটি দেখাবে না।</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>

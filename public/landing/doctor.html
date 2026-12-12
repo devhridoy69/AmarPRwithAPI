@@ -11,9 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Amar Prescription" />
 <title>Doctor Profile — Amar Prescription | আমার প্রেসক্রিপশন</title>
 <meta name="description" content="Doctor profile on Amar Prescription — digital prescription software for doctors in Bangladesh. Chamber days, fee and appointment booking." />
-<link rel="canonical" href="https://www.amarprescription.top/doctor/" />
 <meta property="og:type" content="website" />
-<meta property="og:url" content="https://www.amarprescription.top/doctor/" />
 <meta property="og:site_name" content="Amar Prescription" />
 <meta property="og:locale" content="bn_BD" />
 <meta property="og:title" content="Doctor Profile — Amar Prescription | আমার প্রেসক্রিপশন" />
@@ -23,6 +21,23 @@
 <meta name="twitter:title" content="Doctor Profile — Amar Prescription | আমার প্রেসক্রিপশন" />
 <meta name="twitter:description" content="Doctor profile on Amar Prescription — digital prescription software for doctors in Bangladesh. Chamber days, fee and appointment booking." />
 <meta name="twitter:image" content="https://www.amarprescription.top/amar-rx-hd-clean.png" />
+<script>
+/* Self-referencing canonical + og:url for THIS profile URL, set before
+   render. The old static canonical pointed every profile at /doctor/,
+   which can stop Google indexing the profile itself. Title/meta/OG/
+   JSON-LD are refined by the main script once doctor data loads. */
+(function () {
+  try {
+    var url = window.location.origin + window.location.pathname;
+    var c = document.createElement('link');
+    c.rel = 'canonical'; c.href = url;
+    document.head.appendChild(c);
+    var o = document.createElement('meta');
+    o.setAttribute('property', 'og:url'); o.content = url;
+    document.head.appendChild(o);
+  } catch (e) {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -67,6 +82,8 @@
   .body h2{font-family:var(--font-head);font-size:1.08rem;margin:22px 0 10px;color:var(--logo-teal)}
   .body h2:first-child{margin-top:0}
   .bio{white-space:pre-line;margin:0}
+  .treat-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+  .treat-chip{background:var(--surface-2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:5px 13px;font-weight:600;font-size:.92rem}
   .kv{display:grid;gap:8px}
   .kv div{display:flex;gap:10px;align-items:baseline}
   .kv b{min-width:110px;color:var(--muted);font-weight:600}
@@ -139,6 +156,10 @@
         <h2 data-i18n="about">About</h2>
         <p class="bio" id="bio"></p>
       </div>
+      <div id="treatWrap" hidden>
+        <h2 data-i18n="treatments">Diseases &amp; Conditions Treated</h2>
+        <ul class="treat-chips" id="treatments"></ul>
+      </div>
       <div id="chamberWrap" hidden>
         <h2 data-i18n="chamber">Chamber</h2>
         <div class="kv" id="chamberInfo"></div>
@@ -174,7 +195,7 @@
       nf_title: 'Doctor not found',
       nf_text: "This doctor's profile could not be found. They may have been removed from the landing page.",
       nf_back: '← Back to Home',
-      about: 'About', chamber: 'Chamber', schedule: 'Chamber Days & Time',
+      about: 'About', treatments: 'Diseases & Conditions Treated', chamber: 'Chamber', schedule: 'Chamber Days & Time',
       book: 'Book Appointment', book_wa: 'Book Appointment on WhatsApp', call: 'Call',
       book_note: "Tap Book Appointment to open the doctor's appointment page, or call for a serial.",
       book_note_wa: "Tap Book Appointment to open WhatsApp with your appointment request ready, or call for a serial.",
@@ -186,7 +207,7 @@
       nf_title: 'ডাক্তার পাওয়া যায়নি',
       nf_text: 'এই ডাক্তারের প্রোফাইল পাওয়া যায়নি। হয়তো তাকে ল্যান্ডিং পেজ থেকে সরানো হয়েছে।',
       nf_back: '← হোমে ফিরুন',
-      about: 'পরিচয়', chamber: 'চেম্বার', schedule: 'চেম্বারের দিন ও সময়',
+      about: 'পরিচয়', treatments: 'যেসব রোগের চিকিৎসা দেন', chamber: 'চেম্বার', schedule: 'চেম্বারের দিন ও সময়',
       book: 'অ্যাপয়েন্টমেন্ট বুক করুন', book_wa: 'WhatsApp-এ অ্যাপয়েন্টমেন্ট বুক করুন', call: 'কল করুন',
       book_note: 'অ্যাপয়েন্টমেন্ট বুক করতে Book Appointment চাপুন, অথবা সিরিয়ালের জন্য কল করুন।',
       book_note_wa: 'Book Appointment চাপলে WhatsApp-এ আপনার অনুরোধ তৈরি থাকবে, অথবা সিরিয়ালের জন্য কল করুন।',
@@ -301,6 +322,20 @@
     return q.get('doctor') || q.get('id') || '';
   }
 
+  function normalizeTreatments(value) {
+    var parts = Array.isArray(value) ? value : String(value == null ? '' : value).split(/[,\n;]+/);
+    var seen = {}, out = [];
+    parts.forEach(function (part) {
+      String(part == null ? '' : part).split(/[,\n;]+/).forEach(function (piece) {
+        var item = piece.trim().replace(/\s+/g, ' ').slice(0, 80);
+        if (!item || seen[item.toLowerCase()]) return;
+        seen[item.toLowerCase()] = true;
+        if (out.length < 30) out.push(item);
+      });
+    });
+    return out;
+  }
+
   function cleanDoctor(d) {
     var sessions = normalizeChamberSessions(d.chamberSessions);
     return {
@@ -317,6 +352,7 @@
       photoUrl: sanitizeHttpUrl(d.photoUrl),
       appointmentLink: sanitizeHttpUrl(d.appointmentLink || d.appointmentUrl),
       degrees: String(d.degrees || '').trim(),
+      treatments: normalizeTreatments(d.treatments),
       chamberName: String(d.chamberName || d.chamber || '').trim(),
       chamberAddress: String(d.chamberAddress || d.address || '').trim(),
       bio: String(d.bio || d.about || '').trim(),
@@ -350,10 +386,79 @@
 
   function el(id) { return document.getElementById(id); }
 
+  function setMeta(selector, attr, value) {
+    if (!value) return;
+    var node = document.head.querySelector(selector);
+    if (!node) {
+      node = document.createElement('meta');
+      var m = selector.match(/\[(\w+(?::\w+)?)="([^"]+)"\]/);
+      if (m) node.setAttribute(m[1], m[2]);
+      document.head.appendChild(node);
+    }
+    node.setAttribute(attr, value);
+  }
+
+  // Per-doctor SEO once data loads: title, description, OG/Twitter,
+  // self canonical and Physician JSON-LD. (JS-injected tags are seen
+  // by Google's rendered indexing; server-rendered per-doctor HTML
+  // would need an API/edge function — future improvement.)
+  function updateSeo(doc) {
+    var url = window.location.origin + window.location.pathname;
+    var degPart = doc.degrees && doc.degrees.length <= 40 ? ' (' + doc.degrees + ')' : '';
+    var title = doc.name + degPart + (doc.specialty ? ' — ' + doc.specialty : '') + ' | Amar Prescription';
+    document.title = title;
+    var desc = doc.name + degPart + (doc.specialty ? ' — ' + doc.specialty : '') +
+      (doc.chamberName ? ' at ' + doc.chamberName : '') + '.' +
+      (doc.treatments.length ? ' Treats ' + doc.treatments.slice(0, 6).join(', ') + '.' : '') +
+      (doc.fee ? ' Fee \u09F3' + doc.fee + '.' : '') +
+      ' Book an appointment online.';
+    if (desc.length > 200) desc = desc.slice(0, 197).trim() + '…';
+    setMeta('meta[name="description"]', 'content', desc);
+    setMeta('meta[property="og:title"]', 'content', title);
+    setMeta('meta[property="og:description"]', 'content', desc);
+    setMeta('meta[property="og:url"]', 'content', url);
+    setMeta('meta[property="og:type"]', 'content', 'profile');
+    if (doc.photoUrl) {
+      setMeta('meta[property="og:image"]', 'content', doc.photoUrl);
+      setMeta('meta[name="twitter:image"]', 'content', doc.photoUrl);
+    }
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', desc);
+    var canon = document.head.querySelector('link[rel="canonical"]');
+    if (!canon) {
+      canon = document.createElement('link');
+      canon.rel = 'canonical';
+      document.head.appendChild(canon);
+    }
+    canon.href = url;
+    var ld = {
+      '@context': 'https://schema.org',
+      '@type': 'Physician',
+      name: doc.name,
+      url: url,
+      description: desc
+    };
+    if (doc.specialty) ld.medicalSpecialty = doc.specialty;
+    if (doc.photoUrl) ld.image = doc.photoUrl;
+    if (doc.phone) ld.telephone = doc.phone;
+    if (doc.degrees) ld.hasCredential = { '@type': 'EducationalOccupationalCredential', name: doc.degrees };
+    if (doc.treatments.length) ld.knowsAbout = doc.treatments;
+    if (doc.chamberName) ld.worksFor = { '@type': 'MedicalOrganization', name: doc.chamberName };
+    if (doc.chamberAddress) ld.address = { '@type': 'PostalAddress', streetAddress: doc.chamberAddress, addressCountry: 'BD' };
+    if (doc.fee) ld.priceRange = '\u09F3' + doc.fee;
+    var old = document.getElementById('doctor-jsonld');
+    if (old) old.remove();
+    var script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.id = 'doctor-jsonld';
+    script.textContent = JSON.stringify(ld);
+    document.head.appendChild(script);
+  }
+
   function render() {
     var doc = currentDoctor;
     if (!doc) return;
-    document.title = doc.name + ' — Amar Prescription';
+    updateSeo(doc);
     // Static labels
     document.querySelectorAll('[data-i18n]').forEach(function (node) {
       var key = node.getAttribute('data-i18n');
@@ -382,6 +487,21 @@
     // Bio
     var bioWrap = el('bioWrap');
     if (doc.bio) { el('bio').textContent = doc.bio; bioWrap.hidden = false; } else { bioWrap.hidden = true; }
+    // Diseases & conditions treated (chips; section hidden when empty)
+    var treatWrap = el('treatWrap');
+    var treatList = el('treatments');
+    treatList.textContent = '';
+    if (doc.treatments.length) {
+      doc.treatments.forEach(function (item) {
+        var li = document.createElement('li');
+        li.className = 'treat-chip';
+        li.textContent = item;
+        treatList.appendChild(li);
+      });
+      treatWrap.hidden = false;
+    } else {
+      treatWrap.hidden = true;
+    }
     // Chamber
     var chamberWrap = el('chamberWrap');
     var info = el('chamberInfo');

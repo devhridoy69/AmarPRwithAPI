@@ -41,6 +41,11 @@
 //                Empty means booking stays on the WhatsApp serial flow.
 //                Only http(s) links are kept; anything else is dropped.
 //   degrees      — optional degrees/qualifications, e.g. 'MBBS, DCH'
+//   treatments   — optional list of diseases/conditions the doctor
+//                treats, e.g. ['Fever', 'Asthma', 'Diarrhoea']. Stored
+//                as an array of strings; the admin form accepts comma-
+//                or newline-separated text (see normalizeTreatments).
+//                Old records without it keep working (empty list).
 //   chamberName  — optional chamber name, e.g. 'Shafipur General Hospital'
 //   chamberAddress — optional chamber address (free text)
 //   bio          — optional short bio / about text
@@ -74,6 +79,29 @@ export function sanitizeAppointmentLink(url) {
 export function normalizeAppointmentLink(doc) {
   const d = doc || {};
   return sanitizeAppointmentLink(d.appointmentLink || d.appointmentUrl);
+}
+
+// Diseases/conditions a doctor treats. Accepts the stored array form
+// or the admin form's free text (comma- or newline-separated, Bangla
+// comma '،' and semicolons also split). Returns a clean array: trimmed,
+// blanks dropped, duplicates removed (case-insensitive), each item
+// capped at 80 chars, at most 30 items. Missing/garbage input -> [].
+export function normalizeTreatments(value) {
+  const parts = Array.isArray(value)
+    ? value.flatMap((v) => String(v == null ? '' : v).split(/[,\n;،]+/))
+    : String(value == null ? '' : value).split(/[,\n;،]+/);
+  const seen = new Set();
+  const out = [];
+  for (const part of parts) {
+    const item = part.trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!item) continue;
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= 30) break;
+  }
+  return out;
 }
 
 // ---- Chamber sessions: one doctor, several sessions a day ----
@@ -363,6 +391,7 @@ export function normalizeLandingDoctor(doc, categories) {
     photoUrl: String(d.photoUrl || '').trim(),
     appointmentLink: normalizeAppointmentLink(d),
     degrees: String(d.degrees || '').trim().slice(0, 200),
+    treatments: normalizeTreatments(d.treatments),
     chamberName: String(d.chamberName || d.chamber || '').trim().slice(0, 200),
     chamberAddress: String(d.chamberAddress || d.address || '').trim().slice(0, 500),
     bio: String(d.bio || d.about || '').trim().slice(0, 1000),
