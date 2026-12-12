@@ -7,7 +7,7 @@
 ## 🌟 Key Highlights & Features
 
 ### 1. ⚡ Zero Manual Typing (১ ক্লিকে প্রেসক্রিপশন তৈরি)
-- **120+ Top Bangladeshi Brand & Generic Medicines Database**: Instant autocomplete suggestions as you type 1-2 letters (e.g., Napa, Seclo, Maxpro, Pantonix, Cef-3, Fexo, Beklo, Bizoran, etc.).
+- **21,000+ Medicine Database with Offline Common Medicines**: Instant autocomplete suggestions as you type 1-2 letters (e.g., Napa, Seclo, Maxpro, Pantonix, Cef-3, Fexo, Beklo, Bizoran, etc.).
 - **Click-to-Add Chief Complaints (C/C)**: Over 20 common symptoms (জ্বর, সর্দি, কাশি, গলা ব্যথা, পেট ব্যথা, বুক জ্বালাপোড়া, ইত্যাদি) with duration presets.
 - **Physical Examination (O/E)**: 1-click "Normal Vitals" button (BP 120/80, Pulse 76, Temp 98.4°F, SpO2 99%) plus custom fields.
 - **Click-to-Add Investigations (Inv)**: Over 35 lab tests (CBC, Urine R/M/E, RBS, Serum Creatinine, SGPT, ECG, USG, Chest X-Ray, etc.).

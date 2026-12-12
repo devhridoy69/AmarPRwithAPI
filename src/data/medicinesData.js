@@ -1,4 +1,4 @@
-// Top 120+ Commonly Prescribed Medicines in Bangladesh & South Asia
+// Commonly prescribed medicines in Bangladesh & South Asia (offline fallback list; the live database is much larger)
 export const COMMON_MEDICINES = [
   // Antipyretics / Pain Relief
   {
