@@ -1715,10 +1715,13 @@ export function App() {
           />
           <div className="h-14 sm:h-15 shrink-0 no-print" />
 
-      {/* Main Content Area */}
+      {/* Main Content Area. Split-mode overflow-hidden is lg-only: on mobile
+          it would make <main> the scroll container for the sticky tab bar,
+          whose top-14 offset then double-counts the fixed header height and
+          leaves a large empty gap under the header. */}
       <main className={`w-full mx-auto p-2 sm:p-4 md:p-5 lg:p-6 ${
         viewMode === 'split' 
-          ? 'max-w-[1600px] flex-1 flex flex-col min-h-0 overflow-hidden' 
+          ? 'max-w-[1600px] flex-1 flex flex-col min-h-0 lg:overflow-hidden' 
           : 'flex-1 max-w-7xl'
       }`}>
         
