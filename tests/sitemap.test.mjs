@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildSitemapXml, doctorProfileSlug, FALLBACK_DOCTORS } from '../server/sitemap.js';
+
+test('sitemap: homepage + doctor slug URLs', () => {
+  const xml = buildSitemapXml(
+    [
+      { id: 'doc_1796989106505', name: 'Dr. Ahmedur Rahman Shuvo' },
+      { id: 'doc_2', name: 'Dr. Ahmedur Rahman Shuvo' }
+    ],
+    '2026-12-12'
+  );
+  assert.match(xml, /<loc>https:\/\/www\.amarprescription\.top\/<\/loc>/);
+  assert.match(xml, /\/doctor\/ahmedur-rahman-shuvo-8hntjw<\/loc>/);
+  // Same name, different id -> different slug (no conflict).
+  const slugs = [...xml.matchAll(/\/doctor\/([a-z0-9-]+)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(new Set(slugs).size, 2);
+});
+
+test('sitemap: fallback + empty/invalid doctors', () => {
+  assert.match(buildSitemapXml(FALLBACK_DOCTORS), /ahmedur-rahman-shuvo-8hntjw/);
+  const xml = buildSitemapXml([null, {}, { name: 'No Id' }]);
+  assert.equal((xml.match(/<url>/g) || []).length, 1);
+});
+
+test('slug: Bangla-only name fallback', () => {
+  assert.match(doctorProfileSlug({ id: 'x1', name: 'ডা. শুভ' }), /^doctor-[a-z0-9]{6}$/);
+});

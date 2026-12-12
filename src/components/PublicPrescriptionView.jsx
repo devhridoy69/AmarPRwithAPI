@@ -4,8 +4,9 @@ import {
   ArrowLeft, ShieldCheck, Share2, Loader2, Check, CalendarPlus,
   User, Phone, Calendar, Clock, Building2, Stethoscope
 } from 'lucide-react';
-import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
+// html2canvas + jsPDF are dynamically imported in the download handler
+// below so patients opening a QR/booking link don't download ~500KB of
+// PDF libraries unless they actually tap Download PDF.
 import { fetchSinglePrescriptionForPublic, fetchChamberProfilesFromCloud } from '../lib/supabase';
 import { 
   fetchDoctorInfoForAssistant, 
@@ -202,6 +203,10 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
     setDownloadSuccess(false);
 
     try {
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf')
+      ]);
       const canvas = await html2canvas(paperElement, {
         scale: 2.5,
         useCORS: true,

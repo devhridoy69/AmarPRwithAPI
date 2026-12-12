@@ -5,53 +5,35 @@
  * `prescriptions` table (full_data = { doctors: [...] }), exactly like the
  * plans config / app updates. This script fetches that row through the
  * existing POST /api/db/query gateway (no Supabase keys in the browser) and
- * re-renders BOTH the Our Doctors section and the hero booking card
- * ("Find your doctor & book your serial in one click") with it, so an
- * admin add/remove shows up on the landing page without a code edit.
- * (The hero used to be frozen demo data: its rows were baked into the
- * page and this script only patched the time/link on rows whose name
- * matched, so admin-added doctors never appeared there and admin-removed
- * doctors stayed. renderHeroDoctors below fixes that by re-rendering the
- * hero rows from the managed list. NOTE: the page's own booking script
- * is wrapped in an IIFE, so its BOOK / bookDocs / bookSel /
- * renderBooking are NOT window properties — assigning window.BOOK does
- * nothing the page reads. This script therefore runs its OWN hero
- * booking controller (applyHeroBooking) for managed rows: selection,
- * specialty chips, search, next-Friday summary and the Book Serial
- * button. The page's own handlers were bound to the baked-in rows/chips
- * only, so they die with those rows; the only surviving competitor is
- * the page's search-input handler and its language-switch render, both
- * of which this script neutralises/re-asserts after (see
- * bindHeroSearch and the MutationObserver below). When no cloud row
- * exists the hero is never re-rendered and the page's own booking logic
- * runs untouched.)
+ * renders BOTH the Our Doctors section and the hero booking card ("Find
+ * your doctor & book your serial in one click") from it, so an admin
+ * add/remove shows up on the landing page without a code edit.
  *
- * Fallbacks: if the fetch fails or the row is missing, the doctors baked
- * into the page (the original three) stay untouched. A row that exists
- * with an empty list is a real admin choice (all doctors removed), so
- * both sections render empty.
+ * There are NO doctors in the static HTML and no seed/demo fallback
+ * anywhere: before the fetch settles the page shows neutral skeletons +
+ * a "Doctors loading… / Call 01780-960370" line, and an empty list, a
+ * missing cloud row, or a fetch failure all render the same neutral
+ * empty state. Crawlers and no-JS visitors never see a doctor who is
+ * not in the admin-managed list. (If a later re-fetch fails after a
+ * managed list is already on screen, that list is kept rather than
+ * blanked.) The hero booking controller below (applyHeroBooking) owns
+ * selection / specialty chips / search / summary / Book Serial for
+ * managed rows, because the page's own script only maintains the
+ * neutral static state and its renderBooking is closure-scoped.
  *
  * First paint: the page starts with <html class="ld-loading"> (inline
- * head script, before first paint), which hides the baked-in demo
- * doctors and shows neutral skeleton rows instead — so the demo
- * doctors never flash on first load. The class is removed exactly
- * once, when the first fetch settles (settleDoctorsLoading below):
- * on success the managed list is rendered; on failure or a missing
- * row the baked-in doctors are revealed as the seed fallback. (An 8s
- * safety timeout in the head script removes the class if this script
- * never runs, so the page can never get stuck empty.)
- * Photos: a managed doctor with a photoUrl uses it; otherwise the photo the
- * page already has for that doctor (matched by name) is kept, and a new
- * doctor without a photo gets an initials tile.
+ * head script, before first paint) showing the skeletons; the class is
+ * removed exactly once, when the first fetch settles
+ * (settleDoctorsLoading). An 8s safety timeout in the head script
+ * removes it if this script never runs, revealing the neutral empty
+ * state instead of stuck skeletons.
  *
  * Categories: the same cloud row also carries `categories` (the built-in
- * three plus any custom categories added in the Admin Panel). This script
- * rebuilds the category select and filter buttons from that list — but
- * ONLY for categories that actually have at least one managed doctor.
- * A category with no doctor (e.g. Skin or Surgery when the only added
- * doctor is a Child Specialist) must not show as a chip at all; "All
- * Doctors" always shows. If the row has no categories, the baked-in
- * select/buttons stay untouched.
+ * ones plus any custom categories added in the Admin Panel). This script
+ * rebuilds the category select, filter buttons and hero chips from that
+ * list — but ONLY for categories that actually have at least one managed
+ * doctor. A category with no doctor must not show as a chip at all;
+ * "All Doctors" always shows (it is also the only static chip).
  *
  * Appointment links: a doctor may have an `appointmentLink` (set in the
  * Admin Panel when the doctor is added/edited) pointing at the doctor's
@@ -64,21 +46,16 @@
  *
  * Doctor profile pages: clicking a doctor's NAME in the hero booking
  * card opens that doctor's public profile page
- * (/doctor/<name>-<shortid>, new tab)
- * — photo, degrees, specialty, chamber name/address, bio, chamber days
- * + sessions, fee, and a Book Appointment button. The profile page reads
- * the same cloud row. In the Our Doctors cards, the NAME and the
- * calendar/plus icon instead open the doctor's appointment portal
- * (saved appointment link, else /login?book=<phone>, else WhatsApp) —
- * see cardBookingHref below. The hero name is a profile link even for
- * the baked-in doctors (before any admin save), via the SEED_DOCTORS
- * ids below.
+ * (/doctor/<name>-<shortid>, new tab) — photo, degrees, specialty,
+ * chamber name/address, bio, chamber days + sessions, fee, and a Book
+ * Appointment button. The profile page reads the same cloud row. In
+ * the Our Doctors cards, the NAME and the calendar/plus icon instead
+ * open the doctor's appointment portal (saved appointment link, else
+ * /login?book=<phone>, else WhatsApp) — see cardBookingHref below.
  *
  * Language: the page switches EN / বাংলা by setting <html lang>. This
  * script watches that attribute and re-applies the right language to the
- * dynamically rendered cards and category labels. It also re-binds the
- * category filter, because the page's own filter code captured the original
- * cards at load time.
+ * dynamically rendered cards and category labels.
  */
 (function () {
   'use strict';
@@ -97,7 +74,6 @@
   var currentDoctors = null; // last rendered managed list
   var currentCategories = null; // last rendered managed category list
   var currentFilter = 'all';
-  var heroPhotosByName = null; // baked-in hero photos, captured by name before the first hero re-render
   var heroRendered = false; // true once the hero card has been re-rendered from a managed list
   // Hero booking controller state (managed rows only — see header note).
   var heroSel = null; // _bookId of the selected hero row
@@ -105,14 +81,14 @@
   var heroQuery = ''; // hero search box text, lower-cased
   var heroSearchBound = false; // search input re-bound once (clone drops the page's handler)
 
-  // ---- First-paint loading state (no flash of demo doctors) ----
+  // ---- First-paint loading state (neutral skeletons, no demo doctors) ----
   // index.html starts with <html class="ld-loading"> (inline head
-  // script, before first paint): baked-in demo doctors are hidden and
-  // neutral skeleton rows show instead. This is removed exactly once,
-  // when the FIRST managed-list fetch settles — success (render the
-  // managed list), no cloud row, or failure (reveal the baked-in
-  // doctors as the seed fallback). Later re-fetches (admin change
-  // events) never re-hide anything: the list is already on screen.
+  // script, before first paint): neutral skeleton rows + a loading
+  // line show, because the static HTML contains no doctors at all.
+  // This is removed exactly once, when the FIRST managed-list fetch
+  // settles — success (render the managed list), or empty list / no
+  // cloud row / failure (render the neutral empty state). Later
+  // re-fetches (admin change events) never re-hide anything.
   var doctorsSettled = false;
   function removeSkeletons() {
     Array.prototype.forEach.call(document.querySelectorAll('.ld-skeleton'), function (el) {
@@ -246,13 +222,6 @@
   }
 
   // ---- Doctor profile pages (/doctor/<name>-<shortid>) ----
-  // The three seed doctors' ids, so a name click opens their profile
-  // even before the admin has saved anything (no cloud row yet).
-  var SEED_DOCTORS = [
-    { id: 'doc-sohag', name: 'Dr. Md. Shahjalal Sohag' },
-    { id: 'doc-fatima', name: 'Dr. Fatima Wahida' },
-    { id: 'doc-kallol', name: 'Dr. Kallol De' }
-  ];
   // SEO-friendly profile slug: doctor name + small unique code, e.g.
   // /doctor/ahmedur-rahman-shuvo-8hntjw. The code is a deterministic
   // hash of the doctor's stable id — same doctor, same URL; same-name
@@ -291,7 +260,7 @@
   function doctorByIdOrName(key) {
     var k = String(key || '').trim().toLowerCase();
     if (!k) return null;
-    var list = Array.isArray(currentDoctors) && currentDoctors.length ? currentDoctors : SEED_DOCTORS;
+    var list = Array.isArray(currentDoctors) ? currentDoctors : [];
     for (var i = 0; i < list.length; i++) {
       var d = list[i];
       if (String(d.id || '').trim().toLowerCase() === k ||
@@ -301,16 +270,12 @@
     }
     return null;
   }
-  // Bind name clicks. Hero booking-card names open the doctor's profile
-  // page (/doctor/<name>-<shortid>); Our Doctors card names open the doctor's
-  // appointment portal instead (same target as the calendar/plus icon).
-  // Idempotent (guarded by _profileBound). Managed Our Doctors cards
-  // already carry a real <a> (built by buildCard); baked-in cards have
-  // a plain <h3>, whose click handler lives on the <h3> itself — that
-  // survives the page's own language switch, which replaces the <h3>'s
-  // innerHTML but not the element. Hero names are <b> inside a <button>
-  // row: stopPropagation so a name click opens the profile without also
-  // selecting the row.
+  // Bind name clicks on managed hero rows: the NAME opens the doctor's
+  // profile page (/doctor/<name>-<shortid>) in a new tab. Hero names are
+  // <b> inside a <button> row: stopPropagation so a name click opens the
+  // profile without also selecting the row. Idempotent (guarded by
+  // _profileBound). Our Doctors cards need no binding here — buildCard
+  // already points their name + calendar icon at the appointment portal.
   function bindProfileLinks() {
     Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
       var nameEl = row.querySelector('.book-info b');
@@ -329,30 +294,6 @@
         ev.preventDefault();
         var live = row._landingDoctor || doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
         window.open(profileUrlFor(live || doc), '_blank', 'noopener');
-      });
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('.doctor-card'), function (card) {
-      var h3 = card.querySelector('h3');
-      if (!h3 || h3._profileBound) return;
-      if (h3.querySelector('a')) return; // managed card: buildCard already points name + icon at the portal
-      var doc = doctorByName(h3.textContent) || doctorByIdOrName(h3.textContent);
-      if (!doc) return;
-      h3._profileBound = true;
-      h3.classList.add('doctor-name-link');
-      h3.title = 'Book an appointment — opens the doctor\u2019s appointment portal in a new tab';
-      // Baked-in fallback card (no cloud row / fetch failed): its
-      // calendar icon still points at tel: — point it at the same
-      // booking target as the name.
-      var book = card.querySelector('.doctor-book');
-      if (book) {
-        book.href = cardBookingHref(doc);
-        book.target = '_blank';
-        book.rel = 'noopener';
-        book.setAttribute('aria-label', 'Book an appointment with ' + doc.name);
-      }
-      h3.addEventListener('click', function () {
-        var live = doctorByName(h3.textContent) || doctorByIdOrName(h3.textContent);
-        window.open(cardBookingHref(live || doc), '_blank', 'noopener');
       });
     });
   }
@@ -471,7 +412,7 @@
     return init || 'DR';
   }
 
-  function buildCard(doc, existingPhotoSrc) {
+  function buildCard(doc) {
     var card = document.createElement('article');
     card.className = 'doctor-card reveal';
     card.setAttribute('data-category', normalizeCategoryId(doc.category) || 'child');
@@ -487,14 +428,6 @@
       img.height = 92;
       img.loading = 'lazy';
       photo.appendChild(img);
-    } else if (existingPhotoSrc) {
-      var img2 = document.createElement('img');
-      img2.src = existingPhotoSrc;
-      img2.alt = doc.name;
-      img2.width = 76;
-      img2.height = 92;
-      img2.loading = 'lazy';
-      photo.appendChild(img2);
     } else {
       var tile = document.createElement('span');
       tile.className = 'doctor-initials';
@@ -575,7 +508,7 @@
     var bn = isBn();
     Array.prototype.forEach.call(document.querySelectorAll('.doctor-card'), function (card) {
       var doc = card._landingDoctor;
-      if (!doc) return; // baked-in card: the page's own i18n handles it
+      if (!doc) return;
       var spec = card.querySelector('.doctor-spec-text');
       var time = card.querySelector('.doctor-time-text');
       var fee = card.querySelector('.doctor-fee-text');
@@ -636,14 +569,12 @@
   }
 
   // Rebuild the category select + filter buttons from the managed category
-  // list (built-ins + custom categories from the Admin Panel). The baked-in
-  // options/buttons are left alone until a managed list arrives, so the
-  // page still works when the cloud row has no categories yet. Callers
+  // list (built-ins + custom categories from the Admin Panel). Callers
   // pass only categories that have at least one doctor (see
-  // usedCategories); an empty array is a real managed state (no category
-  // has a doctor), so it renders "All Doctors" only instead of leaving
-  // the baked-in chips. A non-array means "not known yet" — leave the
-  // baked-in filter untouched.
+  // usedCategories); an empty array is a real managed/neutral state (no
+  // category has a doctor), so it renders "All Doctors" only. A
+  // non-array means "not known yet" — leave the static "All Doctors"
+  // filter untouched.
   function renderCategoryFilter(categories) {
     if (!Array.isArray(categories)) return;
     currentCategories = categories;
@@ -785,8 +716,8 @@
   // on each row, then re-runs this script's own hero booking controller
   // (applyHeroBooking) so the summary / Book Serial show every session.
   // Called after the managed list arrives and whenever the language
-  // switches (the page's own i18n re-applies the baked-in time text on
-  // switch, so this re-asserts the managed text after it).
+  // switches (the page's own language switch resets the summary to
+  // its neutral static state, so this re-asserts the managed text).
   function syncHeroDoctorTimes(doctors) {
     var list = Array.isArray(doctors) ? doctors : currentDoctors;
     if (!Array.isArray(list)) return;
@@ -803,14 +734,13 @@
   }
 
   // ---- Hero booking card ("Find your doctor & book your serial") ----
-  // The page's own script (public/landing/index.html) is wrapped in an
-  // IIFE, so its BOOK / bookDocs / bookSel / renderBooking are NOT
-  // window properties and cannot be driven from here. Re-rendering the
-  // hero therefore means: rebuild the rows, then drive selection /
-  // chips / search / summary / Book Serial with this script's own
-  // applyHeroBooking controller (see below). New rows get their own
-  // click handler; the search input is clone-replaced once so the
-  // page's old handler (bound to the baked-in rows) stops firing.
+  // The static HTML contains no doctor rows; the page's own script only
+  // maintains the neutral empty state. Rendering the hero therefore
+  // means: build the managed rows, then drive selection / chips /
+  // search / summary / Book Serial with this script's own
+  // applyHeroBooking controller (see below). Rows get their own click
+  // handler; the search input is clone-replaced once so the page's
+  // neutral-state handler stops firing.
   var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg>';
 
   function bookIdFor(doc, idx, used) {
@@ -826,19 +756,7 @@
     return id;
   }
 
-  function captureHeroPhotos() {
-    if (heroPhotosByName) return;
-    heroPhotosByName = {};
-    Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
-      var nameEl = row.querySelector('.book-info b');
-      var img = row.querySelector('.book-photo img');
-      if (nameEl && img && img.getAttribute('src')) {
-        heroPhotosByName[nameEl.textContent.trim()] = img.getAttribute('src');
-      }
-    });
-  }
-
-  function buildHeroRow(doc, id, existingPhotoSrc, idx) {
+  function buildHeroRow(doc, id, idx) {
     var bn = isBn();
     var row = document.createElement('button');
     row.type = 'button';
@@ -858,14 +776,6 @@
       img.height = 64;
       img.loading = 'lazy';
       photo.appendChild(img);
-    } else if (existingPhotoSrc) {
-      var img2 = document.createElement('img');
-      img2.src = existingPhotoSrc;
-      img2.alt = doc.name;
-      img2.width = 54;
-      img2.height = 64;
-      img2.loading = 'lazy';
-      photo.appendChild(img2);
     } else {
       var tile = document.createElement('span');
       tile.className = 'book-initials';
@@ -917,9 +827,8 @@
     row._landingDoctor = doc;
     row._bookId = id;
 
-    // The page's own row-click handler was bound to the baked-in rows
-    // only, and its renderBooking is closure-scoped (see header note),
-    // so managed rows select through this script's own controller.
+    // Managed rows select through this script's own controller (the
+    // page's own script only maintains the neutral static state).
     // The profile-page click on the name is bound separately by
     // bindProfileLinks(), which stops propagation.
     row.addEventListener('click', function () {
@@ -930,8 +839,8 @@
   }
 
   // Re-apply EN / বাংলা text to hero rows rendered from the managed list.
-  // Baked-in rows are handled by the page's own i18n; managed rows carry
-  // no data-i18n attributes, so the page leaves them alone.
+  // Managed rows carry no data-i18n attributes, so the page's own i18n
+  // leaves them alone.
   function applyHeroLang() {
     var bn = isBn();
     Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
@@ -947,18 +856,17 @@
   }
 
   // ---- Hero booking controller (managed rows only) ----
-  // The page's own renderBooking is closure-scoped inside its IIFE, so
-  // it cannot see re-rendered rows. This controller is the booking logic
-  // for managed hero rows: it filters by chip + search, keeps the
-  // selection, and updates the next-chamber-day summary and the Book Serial
-  // button (appointment link when set, else the WhatsApp serial message
-  // in the page's own format). It runs after every hero re-render, row
-  // / chip / search change, and language switch (the page's own
-  // language switch re-runs its closure renderBooking on the detached
-  // baked-in rows, so the MutationObserver re-asserts this state after).
+  // This controller is the booking logic for managed hero rows: it
+  // filters by chip + search, keeps the selection, and updates the
+  // next-chamber-day summary and the Book Serial button (appointment
+  // link when set, else the WhatsApp serial message). It runs after
+  // every hero re-render, row / chip / search change, and language
+  // switch (the page's own language switch resets the summary to its
+  // neutral static state, so the MutationObserver re-asserts this
+  // state after it).
   // Next day the selected doctor actually sits, from their chamber
   // sessions (today when they sit today). Doctors with no session data
-  // keep the old Friday fallback (the baked-in demo doctors sit Friday).
+  // keep the Friday fallback.
   function nextSittingInfo(doc) {
     var JS_DAY = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
     var sessions = normalizeChamberSessions(doc && doc.chamberSessions);
@@ -1094,10 +1002,10 @@
     syncBookSerialButton();
   }
 
-  // The page's search input still calls its closure renderBooking (which
-  // only knows the detached baked-in rows). Replace the input with a
-  // clone — cloning drops the page's listener — and bind search to this
-  // script's controller instead. Runs once, the first time the hero is
+  // The page's search input calls its neutral-state renderBooking.
+  // Replace the input with a clone — cloning drops the page's listener
+  // — and bind search to this script's controller instead. Runs once,
+  // the first time the hero is
   // re-rendered; the clone keeps the id/attributes, so the page's own
   // language switch still updates its placeholder.
   function bindHeroSearch() {
@@ -1119,7 +1027,7 @@
   // too. Keeps the current selection when it still exists. Only
   // categories with at least one managed doctor are passed in (see
   // usedCategories); an empty array renders "All Doctors" only. If no
-  // managed categories are known, the baked-in chips stay untouched.
+  // managed categories are known, the static "All Doctors" chip stays.
   function renderHeroChips(categories) {
     var group = document.querySelector('.book-chips');
     if (!group) return;
@@ -1154,6 +1062,10 @@
     var summary = document.getElementById('bookSummary');
     var serial = document.getElementById('bookSerial');
     var bn = isBn();
+    var whenLabel = document.getElementById('bookWhenLabel');
+    var dateEl = document.getElementById('bookDate');
+    if (whenLabel) whenLabel.textContent = bn ? 'চেম্বারের দিন' : 'Chamber day';
+    if (dateEl) dateEl.textContent = '—';
     if (summary) summary.textContent = bn ? 'এখনো কোনো ডাক্তার যোগ করা হয়নি' : 'No doctors added yet';
     if (serial) {
       serial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(bn ? 'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।' : 'Hello, I want to book a serial.');
@@ -1173,11 +1085,10 @@
     var list = document.getElementById('bookList');
     if (!list) return false;
     var managed = Array.isArray(doctors) ? doctors : [];
-    captureHeroPhotos();
     Array.prototype.forEach.call(list.querySelectorAll('.book-doc'), function (row) {
       row.remove();
     });
-    Array.prototype.forEach.call(list.querySelectorAll('.ld-skeleton'), function (el) {
+    Array.prototype.forEach.call(list.querySelectorAll('.ld-skeleton, .ld-status'), function (el) {
       el.remove();
     });
 
@@ -1185,7 +1096,7 @@
     var rows = [];
     managed.forEach(function (doc, idx) {
       var id = bookIdFor(doc, idx, used);
-      var row = buildHeroRow(doc, id, heroPhotosByName[doc.name], idx);
+      var row = buildHeroRow(doc, id, idx);
       list.appendChild(row);
       rows.push(row);
     });
@@ -1222,27 +1133,15 @@
     var list = document.querySelector('.doctor-list');
     if (!list) return false;
 
-    // Keep the photo the page already has for each doctor (matched by name),
-    // so the original three keep their cropped photos when the admin has
-    // not supplied a photo URL.
-    var existingPhotos = {};
-    Array.prototype.forEach.call(list.querySelectorAll('.doctor-card'), function (card) {
-      var nameEl = card.querySelector('h3');
-      var img = card.querySelector('.doctor-photo img');
-      if (nameEl && img && img.getAttribute('src')) {
-        existingPhotos[nameEl.textContent.trim()] = img.getAttribute('src');
-      }
-    });
-
     Array.prototype.forEach.call(list.querySelectorAll('.doctor-card'), function (card) {
       card.remove();
     });
-    Array.prototype.forEach.call(list.querySelectorAll('.ld-skeleton'), function (el) {
+    Array.prototype.forEach.call(list.querySelectorAll('.ld-skeleton, .ld-status'), function (el) {
       el.remove();
     });
     var emptyEl = document.getElementById('doctorEmpty');
     doctors.forEach(function (doc) {
-      var card = buildCard(doc, existingPhotos[doc.name]);
+      var card = buildCard(doc);
       if (emptyEl) list.insertBefore(card, emptyEl);
       else list.appendChild(card);
     });
@@ -1251,6 +1150,17 @@
     applyDoctorLang();
     renderDoctorFilter();
     return true;
+  }
+
+  // Neutral empty state: no managed doctors to show (empty list, no
+  // cloud row, or first fetch failed). Both sections render empty with
+  // the neutral "call 01780-960370" copy already in the static HTML —
+  // never demo doctors.
+  function renderNeutralDoctors() {
+    renderCategoryFilter([]);
+    renderManagedDoctors([]);
+    renderHeroDoctors([]);
+    updateSerialBadge();
   }
 
   function fetchManagedDoctors() {
@@ -1270,12 +1180,17 @@
       .then(function (json) {
         var row = json && json.data;
         var doctors = row && row.full_data && row.full_data.doctors;
-        // No cloud row yet -> leave the baked-in doctors untouched.
-        // A row that exists with an empty list is a real admin choice
-        // (all doctors removed), so render the empty list.
-        // Either way the first fetch has settled: reveal whatever the
-        // page now shows (baked-in fallback here).
-        if (!Array.isArray(doctors)) { settleDoctorsLoading(); return false; }
+        // No cloud row / no doctors array: there is no managed list, so
+        // render the neutral empty state (never demo doctors). A row
+        // that exists with an empty list is a real admin choice (all
+        // doctors removed) and renders empty below. If a managed list
+        // is already on screen from an earlier fetch, keep it rather
+        // than blanking on a later odd response.
+        if (!Array.isArray(doctors)) {
+          if (currentDoctors === null) renderNeutralDoctors();
+          settleDoctorsLoading();
+          return false;
+        }
         // Categories (built-ins + custom) live in the same row. Only the
         // categories that actually have a doctor show as chips — an empty
         // category must not appear, so the list is filtered against the
@@ -1348,7 +1263,9 @@
         return rendered;
       })
       .catch(function () {
-        // Fetch failed: reveal the baked-in doctors as the fallback.
+        // Fetch failed: neutral empty state on first load; keep an
+        // already-rendered managed list on later re-fetches.
+        if (currentDoctors === null) renderNeutralDoctors();
         settleDoctorsLoading();
         updateSerialBadge();
         return false;
@@ -1387,14 +1304,9 @@
     }
 
     bindDoctorFilter();
-    // Hero name clicks open the profile page even for the baked-in
-    // doctors (before any admin save / cloud row exists); Our Doctors
-    // card names + calendar icons open the appointment portal.
+    // No static doctor rows exist to bind yet; bindProfileLinks runs
+    // again after the managed list renders (applyAppointmentLinks).
     bindProfileLinks();
-    // Capture the baked-in hero photos now, while the baked-in rows are
-    // still on the page — a later re-render needs them for doctors whose
-    // admin record has no photo URL.
-    captureHeroPhotos();
     updateSerialBadge();
     fetchManagedDoctors();
 
@@ -1409,9 +1321,9 @@
         if (heroRendered) {
           applyHeroLang();
           renderHeroChips(currentCategories);
-          // The page's own language switch re-runs its closure
-          // renderBooking on the detached baked-in rows, overwriting the
-          // summary/Book Serial — re-assert this controller's state after.
+          // The page's own language switch resets the summary/Book
+          // Serial to its neutral static state — re-assert this
+          // controller's managed state after it.
           applyHeroBooking();
         }
         if (currentCategories) renderCategoryFilter(currentCategories);

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
 import { registerSmsRoutes } from './sms.js';
+import { registerSitemapRoute } from './sitemap.js';
 import {
   resolveAllowedOrigins,
   isOriginAllowed,
@@ -251,6 +252,7 @@ app.post('/api/db/query', async (req, res) => {
   }
 });
 
+registerSitemapRoute(app, getServerSupabase);
 registerAuthRoutes(app, getServerSupabase);
 registerSmsRoutes(app, getServerSupabase);
 

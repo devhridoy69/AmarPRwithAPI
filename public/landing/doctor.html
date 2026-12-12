@@ -330,13 +330,9 @@
     return (parts.slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase()) || 'DR';
   }
 
-  // Fallback when the cloud row is missing / fetch fails: the three seed
-  // doctors, same as the landing page's baked-in list.
-  var SEED_DOCTORS = [
-    { id: 'doc-sohag', name: 'Dr. Md. Shahjalal Sohag', specialty: 'Child Disease Specialist', specialtyBn: 'শিশুরোগ বিশেষজ্ঞ', category: 'Child Specialist', hours: 'Friday · 8:00 PM – 12:00 AM', hoursBn: 'শুক্রবার · রাত ৮:০০ – ১২:০০', chamberSessions: [{ day: 'Friday', start: '20:00', end: '00:00' }], fee: 115, photoUrl: '', appointmentLink: '' },
-    { id: 'doc-fatima', name: 'Dr. Fatima Wahida', specialty: 'Skin, Sexual & Allergy Specialist', specialtyBn: 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ', category: 'Skin, Sexual & Allergy', hours: 'Friday · 9:00 PM – 10:00 PM', hoursBn: 'শুক্রবার · রাত ৯:০০ – ১০:০০', chamberSessions: [{ day: 'Friday', start: '21:00', end: '22:00' }], fee: 155, photoUrl: '', appointmentLink: '' },
-    { id: 'doc-kallol', name: 'Dr. Kallol De', specialty: 'General, Laparoscopic Surgeon & Surgical Oncologist (Cancer Surgeon)', specialtyBn: 'জেনারেল, ল্যাপারোস্কোপিক সার্জন ও সার্জিক্যাল অনকোলজিস্ট (ক্যান্সার সার্জন)', category: 'Surgery & Cancer', hours: 'Friday · 9:00 PM – 9:00 AM', hoursBn: 'শুক্রবার · রাত ৯:০০ – সকাল ৯:০০', chamberSessions: [{ day: 'Friday', start: '21:00', end: '09:00' }], fee: 144, photoUrl: '', appointmentLink: '' }
-  ];
+  // No seed/demo fallback: a profile exists only for a doctor in the
+  // admin-managed list. Missing row, fetch failure, or an unknown id
+  // all show the not-found state below.
   var CATEGORY_BN = { 'child': 'শিশুরোগ বিশেষজ্ঞ', 'skin': 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ', 'surgery': 'সার্জারি ও ক্যান্সার' };
 
   var lang = 'en';
@@ -723,20 +719,15 @@
         var doctors = row && row.full_data && row.full_data.doctors;
         var cats = row && row.full_data && row.full_data.categories;
         if (Array.isArray(cats)) currentCategories = cats;
-        var list;
-        if (Array.isArray(doctors)) {
-          list = doctors.filter(function (d) { return d && d.name && d.specialty; }).map(cleanDoctor);
-        } else {
-          list = SEED_DOCTORS.map(cleanDoctor);
-        }
+        var list = Array.isArray(doctors)
+          ? doctors.filter(function (d) { return d && d.name && d.specialty; }).map(cleanDoctor)
+          : [];
         var doc = findDoctor(list, key);
         if (doc) { if (!maybeRedirectToSlug(doc)) showProfile(doc); }
         else showNotFound();
       })
       .catch(function () {
-        var doc = findDoctor(SEED_DOCTORS.map(cleanDoctor), key);
-        if (doc) { if (!maybeRedirectToSlug(doc)) showProfile(doc); }
-        else showNotFound();
+        showNotFound();
       });
   }
 

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head><script>/* Amar Prescription routing: old public links at / (QR ?rx=, booking ?book=, assistant ?assistant=) go to the doctor app at /login with the same query string. The landing page itself is the main page at /. */(function(){try{var q=new URLSearchParams(location.search);if(q.get('rx')||q.get('id')||q.get('book')||q.get('appointment')||q.get('assistant')||q.get('portal')){location.replace('/login'+location.search);}}catch(e){}})();</script>
-<script>/* Doctors loading state: hide the baked-in demo doctors until landing-doctors.js has fetched the admin-managed list, so first paint never flashes demo doctors. The class is removed by landing-doctors.js once the first fetch settles (managed list, no cloud row, or failure); the 8s timeout is only a safety net so the page can never get stuck empty if that script fails to run. */(function(){try{document.documentElement.classList.add('ld-loading');setTimeout(function(){document.documentElement.classList.remove('ld-loading');},8000);}catch(e){}})();</script>
+<script>/* Doctors loading state: there are no doctors in the static HTML — only neutral skeletons until landing-doctors.js fetches the admin-managed list (sys_landing_doctors). The class is removed once the first fetch settles (managed list, empty list, no cloud row, or failure — the last three show a neutral empty state, never demo doctors); the 8s timeout is only a safety net so the page can never get stuck on skeletons if that script fails to run. */(function(){try{document.documentElement.classList.add('ld-loading');setTimeout(function(){document.documentElement.classList.remove('ld-loading');},8000);}catch(e){}})();</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<link rel="icon" type="image/png" href="/landing/img/662a7e2c00f9.png" />
+<link rel="icon" type="image/png" href="/landing/img/a438b3f2c45d.png" />
 <meta name="theme-color" content="#062f3c" />
 <link rel="manifest" href="/manifest.json" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Amar Prescription" />
 <link rel="apple-touch-icon" href="/landing/img/a438b3f2c45d.png" />
-<title>Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software for Doctors</title>
-<meta name="description" content="Amar Prescription helps doctors in Bangladesh write clear digital prescriptions in minutes — doctor portal, assistant portal, and a print-ready prescription pad." />
-<meta name="keywords" content="amarprescription, amarprescription.com, amar prescription, আমার প্রেসক্রিপশন, digital prescription software bangladesh, doctor prescription software, ayan tech, 01780960370" />
+<title>Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software Bangladesh</title>
+<meta name="description" content="Digital prescription software for doctors in Bangladesh — chamber management, assistant portal, QR prescription PDF & online serial booking. ডিজিটাল প্রেসক্রিপশন সফটওয়্যার। From ৳499/month." />
+<meta name="keywords" content="amarprescription, amarprescription.com, amar prescription, আমার প্রেসক্রিপশন, digital prescription software bangladesh, prescription software for doctors, chamber management software, chamber management software bangladesh, doctor software bangladesh, online prescription software, prescription software bangladesh, ডিজিটাল প্রেসক্রিপশন সফটওয়্যার, প্রেসক্রিপশন সফটওয়্যার, চেম্বার ম্যানেজমেন্ট সফটওয়্যার, ayan tech, 01780960370" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="author" content="Ayan Tech" />
 <link rel="canonical" href="https://www.amarprescription.top/" />
@@ -24,16 +24,16 @@
 <meta property="og:site_name" content="Amar Prescription" />
 <meta property="og:locale" content="bn_BD" />
 <meta property="og:locale:alternate" content="en_US" />
-<meta property="og:title" content="Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software for Doctors" />
-<meta property="og:description" content="Amar Prescription helps doctors in Bangladesh write clear digital prescriptions in minutes — doctor portal, assistant portal, and a print-ready prescription pad." />
+<meta property="og:title" content="Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software Bangladesh" />
+<meta property="og:description" content="Digital prescription software for doctors in Bangladesh — chamber management, assistant portal, QR prescription PDF & online serial booking. ডিজিটাল প্রেসক্রিপশন সফটওয়্যার। From ৳499/month." />
 <meta property="og:image" content="https://www.amarprescription.top/amar-rx-hd-clean.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Amar Prescription — Digital Prescription Software for Doctors" />
+<meta property="og:image:alt" content="Amar Prescription — Digital Prescription Software Bangladesh" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:url" content="https://www.amarprescription.top/" />
-<meta name="twitter:title" content="Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software for Doctors" />
-<meta name="twitter:description" content="Amar Prescription helps doctors in Bangladesh write clear digital prescriptions in minutes — doctor portal, assistant portal, and a print-ready prescription pad." />
+<meta name="twitter:title" content="Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software Bangladesh" />
+<meta name="twitter:description" content="Digital prescription software for doctors in Bangladesh — chamber management, assistant portal, QR prescription PDF & online serial booking. ডিজিটাল প্রেসক্রিপশন সফটওয়্যার। From ৳499/month." />
 <meta name="twitter:image" content="https://www.amarprescription.top/amar-rx-hd-clean.png" />
 <meta name="geo.region" content="BD" />
 <meta name="geo.placename" content="Shafipur, Gazipur, Dhaka, Bangladesh" />
@@ -44,14 +44,53 @@
     {
       "@type": "Organization",
       "name": "Amar Prescription",
-      "alternateName": ["amarprescription", "amarprescription.com", "আমার প্রেসক্রিপশন"],
+      "alternateName": [
+        "amarprescription",
+        "amarprescription.com",
+        "আমার প্রেসক্রিপশন"
+      ],
       "url": "https://www.amarprescription.top/",
-      "sameAs": ["https://www.facebook.com/61596532604689"],
-      "brand": { "@type": "Brand", "name": "Ayan Tech" },
+      "sameAs": [
+        "https://www.facebook.com/profile.php?id=61596532604689"
+      ],
+      "brand": {
+        "@type": "Brand",
+        "name": "Ayan Tech"
+      },
       "contactPoint": {
         "@type": "ContactPoint",
         "telephone": "+8801780960370",
-        "contactType": "customer support"
+        "contactType": "customer support",
+        "areaServed": "BD",
+        "availableLanguage": [
+          "en",
+          "bn"
+        ]
+      },
+      "telephone": "+8801780960370",
+      "logo": "https://www.amarprescription.top/landing/img/662a7e2c00f9.webp",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Gazipur",
+        "addressCountry": "BD"
+      },
+      "areaServed": {
+        "@type": "Country",
+        "name": "Bangladesh"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "name": "Amar Prescription",
+      "alternateName": "আমার প্রেসক্রিপশন",
+      "url": "https://www.amarprescription.top/",
+      "inLanguage": [
+        "en",
+        "bn"
+      ],
+      "publisher": {
+        "@type": "Organization",
+        "name": "Amar Prescription"
       }
     },
     {
@@ -60,12 +99,31 @@
       "applicationCategory": "MedicalBusinessApplication",
       "operatingSystem": "Web",
       "url": "https://www.amarprescription.top/",
-      "developer": { "@type": "Organization", "name": "Ayan Tech" },
-      "offers": {
-        "@type": "Offer",
-        "price": 499,
-        "priceCurrency": "BDT"
-      }
+      "developer": {
+        "@type": "Organization",
+        "name": "Ayan Tech"
+      },
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "Starter plan — 30 prescriptions per day",
+          "price": 499,
+          "priceCurrency": "BDT",
+          "url": "https://www.amarprescription.top/#pricing"
+        },
+        {
+          "@type": "Offer",
+          "name": "Premium plan — 50 prescriptions per day, all premium features unlocked",
+          "price": 999,
+          "priceCurrency": "BDT",
+          "url": "https://www.amarprescription.top/#pricing"
+        }
+      ],
+      "description": "Digital prescription software for doctors in Bangladesh — chamber management software with doctor portal, assistant portal, QR prescription PDF and online serial booking. ডিজিটাল প্রেসক্রিপশন সফটওয়্যার, প্রেসক্রিপশন সফটওয়্যার।",
+      "inLanguage": [
+        "en",
+        "bn"
+      ]
     },
     {
       "@type": "FAQPage",
@@ -116,6 +174,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Call our support line on 01780-960370. You will talk to a real person who knows the software and can walk you through it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I see a live demo before I buy?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Message us on WhatsApp or call 01780-960370 and we will show you Amar Prescription live and answer your questions. You can also see the plans and prices in the Pricing section above — Starter is ৳499 per month and Premium is ৳999 per month."
           }
         }
       ]
@@ -484,15 +550,15 @@
   }
   .book-doc[hidden]{display:none!important}
   /* ---------- Doctors loading state ----------
-     The baked-in demo doctors are only a seed fallback: while the
-     admin-managed list is being fetched, hide them so first paint
-     never flashes demo doctors, and show neutral skeleton rows of
-     the same size instead (no layout jump). <html> starts with
-     .ld-loading (inline head script, before first paint);
-     landing-doctors.js removes it once the first fetch settles —
-     managed list, no cloud row, or failure (baked-in revealed).
-     The booking summary and doctor count stay hidden too, so they
-     never name a demo doctor, and Book cannot be clicked. */
+     No doctors exist in the static HTML: while the admin-managed
+     list is being fetched, neutral skeleton rows + a loading line
+     show instead (no layout jump, nothing for crawlers/no-JS to
+     mistake for real doctors). <html> starts with .ld-loading
+     (inline head script, before first paint); landing-doctors.js
+     removes it once the first fetch settles — managed list, or a
+     neutral empty state on empty list / no cloud row / failure.
+     The booking summary and doctor count stay hidden while loading,
+     and Book cannot be clicked. */
   html.ld-loading .book-doc,
   html.ld-loading .doctor-card{display:none!important}
   html.ld-loading .book-summary,
@@ -504,6 +570,12 @@
   html.ld-loading .book-skeleton,
   html.ld-loading .doc-skeleton{display:flex}
   html.ld-loading .ld-skeleton{animation:ldPulse 1.4s ease-in-out infinite}
+  .ld-status{display:none;text-align:center;font-weight:600}
+  html.ld-loading .ld-status{display:block}
+  .book-status{margin-top:16px;color:#bcdcd2;padding:16px;border:1px dashed rgba(143,224,178,.45);border-radius:16px}
+  .book-status a{color:#fff;font-weight:800;white-space:nowrap}
+  .doctor-status{color:var(--muted);padding:26px 20px;background:var(--doc-card);border:1px dashed var(--doc-line);border-radius:19px}
+  .doctor-status a{color:var(--teal-deep);font-weight:800;white-space:nowrap}
   @keyframes ldPulse{0%,100%{opacity:.55}50%{opacity:1}}
   .book-skeleton{align-items:center;gap:13px;width:100%;padding:12px 14px;border-radius:18px;border:1.5px solid rgba(255,255,255,.14);background:rgba(4,36,44,.35)}
   .ld-sk-photo{flex:none;width:54px;height:64px;border-radius:13px;background:rgba(255,255,255,.14)}
@@ -897,8 +969,8 @@
   .doctor-info h3{font-size:1.32rem;font-weight:800;color:var(--doc-name);letter-spacing:-.01em}
   /* Name and calendar/plus icon both open the doctor's appointment
      portal (saved appointment link, else /login?book=<phone>, else
-     WhatsApp) — landing-doctors.js points managed cards at that
-     target; the baked-in cards below carry the WhatsApp fallback. */
+     WhatsApp) — landing-doctors.js builds the managed cards and
+     points them at that target. */
   .doctor-name-link{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;cursor:pointer}
   .doctor-name-link:hover{color:var(--doc-blue)}
   .doctor-name-link:focus-visible{outline:2px solid var(--doc-blue);outline-offset:2px;border-radius:4px}
@@ -1514,6 +1586,7 @@
     .burger{width:42px;height:42px}
   }
 </style>
+<noscript><style>.ld-skeleton{display:none!important}#bookEmpty,#doctorEmpty{display:block!important}</style></noscript>
 </head>
 <body>
 <div id="progress" aria-hidden="true"></div>
@@ -1521,7 +1594,7 @@
 <header id="siteHeader">
   <div class="wrap nav">
     <a class="brand" href="#home" data-i18n-aria="aria_home" aria-label="Amar Prescription — home">
-      <span class="logo-plate"><img src="/landing/img/662a7e2c00f9.png" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="96" height="40" /></span>
+      <span class="logo-plate"><img src="/landing/img/662a7e2c00f9.webp" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="96" height="40" /></span>
       <span class="brand-name">Amar Prescription<small>আমার প্রেসক্রিপশন</small></span>
     </a>
 
@@ -1620,10 +1693,11 @@
         <h1 class="rise-in" style="--d:.16s" data-i18n="hero_h1">Write a clear prescription <span class="accent">in minutes</span>, not by hand.
           <span class="bn">আপনার চেম্বারের জন্য ডিজিটাল প্রেসক্রিপশন</span>
         </h1>
-        <p class="lede rise-in" style="--d:.28s" data-i18n="hero_lede">Amar Prescription turns your prescription pad digital. Pick medicines, set the dose, and hand your patient a clean, readable prescription — while your assistant keeps the chamber queue moving from their own portal.</p>
+        <p class="lede rise-in" style="--d:.28s" data-i18n="hero_lede">Amar Prescription is digital prescription software for doctors in Bangladesh — chamber management software that turns your prescription pad digital. Pick medicines, set the dose, and hand your patient a clean, readable prescription, while your assistant keeps the chamber queue moving from their own portal.</p>
         <div class="hero-ctas rise-in" style="--d:.4s">
           <a class="btn btn-amber" href="/login" data-i18n="hero_cta1">Start Writing Prescription</a>
-          <a class="btn btn-whatsapp" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413"/></svg><span data-i18n="hero_cta2">Live Demo on WhatsApp</span></a>
+          <a class="btn btn-whatsapp" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413"/></svg><span data-i18n="hero_cta2">See a live demo on WhatsApp</span></a>
+          <a class="btn btn-ghost" href="#pricing" data-i18n="hero_cta_pricing">See pricing — from ৳499/month</a>
         </div>
         <div class="hero-points rise-in" style="--d:.52s">
           <span><span class="tick">✓</span><span data-i18n="hero_p1">Login with your mobile number</span></span>
@@ -1650,60 +1724,22 @@
             </div>
             <div class="book-chips" role="group" aria-label="Filter by specialty" data-i18n-aria="book_chips_aria">
               <button type="button" class="book-chip active" data-book-filter="all" aria-pressed="true" data-i18n="cat_all">All Doctors</button>
-              <button type="button" class="book-chip" data-book-filter="child" aria-pressed="false" data-i18n="cat_child">Child Specialist</button>
-              <button type="button" class="book-chip" data-book-filter="skin" aria-pressed="false" data-i18n="cat_skin">Skin, Sexual &amp; Allergy</button>
-              <button type="button" class="book-chip" data-book-filter="surgery" aria-pressed="false" data-i18n="cat_surgery">Surgery &amp; Cancer</button>
             </div>
             <div class="book-list" id="bookList" role="group" aria-label="Choose your doctor" data-i18n-aria="book_list_aria" aria-busy="true">
             <div class="ld-skeleton book-skeleton" aria-hidden="true"><span class="ld-sk-photo"></span><span class="ld-sk-lines"><span class="ld-sk-line w60"></span><span class="ld-sk-line w85"></span><span class="ld-sk-line w45"></span></span><span class="ld-sk-check"></span></div>
             <div class="ld-skeleton book-skeleton" aria-hidden="true"><span class="ld-sk-photo"></span><span class="ld-sk-lines"><span class="ld-sk-line w60"></span><span class="ld-sk-line w85"></span><span class="ld-sk-line w45"></span></span><span class="ld-sk-check"></span></div>
             <div class="ld-skeleton book-skeleton" aria-hidden="true"><span class="ld-sk-photo"></span><span class="ld-sk-lines"><span class="ld-sk-line w60"></span><span class="ld-sk-line w85"></span><span class="ld-sk-line w45"></span></span><span class="ld-sk-check"></span></div>
-            <button type="button" class="book-doc selected" data-book="sohag" data-category="child" aria-pressed="true">
-              <span class="book-photo"><img src="/landing/img/e29a91c76040.jpg" alt="" width="54" height="64" loading="lazy" /></span>
-              <span class="book-info">
-                <b data-i18n="doc1_name">Dr. Md. Shahjalal Sohag</b>
-                <span class="book-spec" data-i18n="doc1_spec">Child Disease Specialist</span>
-                <span class="book-meta">
-                  <span class="book-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="doc1_time">Friday · 8:00 PM – 12:00 AM</span></span>
-                  <span class="book-pill fee" data-i18n="doc1_fee">Fee ৳115</span>
-                </span>
-              </span>
-              <span class="book-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg></span>
-            </button>
-            <button type="button" class="book-doc" data-book="wahida" data-category="skin" aria-pressed="false">
-              <span class="book-photo"><img src="/landing/img/c2a1363c7aca.jpg" alt="" width="54" height="64" loading="lazy" /></span>
-              <span class="book-info">
-                <b data-i18n="doc2_name">Dr. Fatima Wahida</b>
-                <span class="book-spec" data-i18n="doc2_spec">Skin, Sexual &amp; Allergy Specialist</span>
-                <span class="book-meta">
-                  <span class="book-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="doc2_time">Friday · 9:00 PM – 10:00 PM</span></span>
-                  <span class="book-pill fee" data-i18n="doc2_fee">Fee ৳155</span>
-                </span>
-              </span>
-              <span class="book-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg></span>
-            </button>
-            <button type="button" class="book-doc" data-book="kallol" data-category="surgery" aria-pressed="false">
-              <span class="book-photo"><img src="/landing/img/157c45afc05f.jpg" alt="" width="54" height="64" loading="lazy" /></span>
-              <span class="book-info">
-                <b data-i18n="doc3_name">Dr. Kallol De</b>
-                <span class="book-spec" data-i18n="doc3_spec">General, Laparoscopic Surgeon &amp; Surgical Oncologist (Cancer Surgeon)</span>
-                <span class="book-meta">
-                  <span class="book-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="doc3_time">Friday · 9:00 PM – 9:00 AM</span></span>
-                  <span class="book-pill fee" data-i18n="doc3_fee">Fee ৳144</span>
-                </span>
-              </span>
-              <span class="book-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg></span>
-            </button>
+            <p class="ld-status book-status" role="status" data-i18n="doc_loading">Doctors loading… ডাক্তারদের তালিকা লোড হচ্ছে… Call <a href="tel:+8801780960370">01780-960370</a></p>
             </div>
-            <p class="book-empty" id="bookEmpty" data-i18n="book_empty" hidden>No doctor matches your search. Please choose another specialty.</p>
+            <p class="book-empty" id="bookEmpty" data-i18n="book_empty" hidden>No doctor matches here yet — please choose another specialty, or call <a href="tel:+8801780960370">01780-960370</a> for a serial.</p>
             <div class="book-summary" aria-live="polite">
               <div>
-                <small id="bookWhenLabel">Next chamber day</small>
-                <strong id="bookDate">Friday</strong>
+                <small id="bookWhenLabel">Chamber day</small>
+                <strong id="bookDate">—</strong>
               </div>
               <div class="book-who">
                 <small data-i18n="book_your_serial">Your serial</small>
-                <strong id="bookSummary">Dr. Md. Shahjalal Sohag · ৳115</strong>
+                <strong id="bookSummary">No doctors added yet</strong>
               </div>
             </div>
             <a class="btn btn-whatsapp book-cta" id="bookSerial" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20a%20doctor%20serial." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413"/></svg><span data-i18n="book_btn">Book Serial on WhatsApp</span></a>
@@ -1734,17 +1770,17 @@
             <div class="tpl-track" id="tplTrack">
               <div class="tpl-slide" role="group" aria-roledescription="slide" aria-label="1 of 3">
                 <div class="preview-frame">
-                  <img src="/landing/img/651c59a68b7f.png" alt="Classic template — Professor Dr Ahmed Shuvo, Evercare Hospital, QR code at the top centre, advice and next visit at the bottom" data-i18n-alt="tpl1_alt" width="638" height="840" loading="lazy" draggable="false" />
+                  <img src="/landing/img/651c59a68b7f.webp" alt="Classic template — Professor Dr Ahmed Shuvo, Evercare Hospital, QR code at the top centre, advice and next visit at the bottom" data-i18n-alt="tpl1_alt" width="638" height="840" loading="lazy" draggable="false" />
                 </div>
               </div>
               <div class="tpl-slide" role="group" aria-roledescription="slide" aria-label="2 of 3">
                 <div class="preview-frame">
-                  <img src="/landing/img/7b175e650841.png" alt="Modern green template — Professor Dr Ahmed Shuvo, Evercare Hospital, medicines Azith, Napa Extra and Finix, QR code at the bottom right" data-i18n-alt="tpl2_alt" width="655" height="852" loading="lazy" draggable="false" />
+                  <img src="/landing/img/7b175e650841.webp" alt="Modern green template — Professor Dr Ahmed Shuvo, Evercare Hospital, medicines Azith, Napa Extra and Finix, QR code at the bottom right" data-i18n-alt="tpl2_alt" width="655" height="852" loading="lazy" draggable="false" />
                 </div>
               </div>
               <div class="tpl-slide" role="group" aria-roledescription="slide" aria-label="3 of 3">
                 <div class="preview-frame">
-                  <img src="/landing/img/f213f01a2f01.png" alt="Compact template — Professor Dr Ahmed Shuvo, Evercare Hospital, advice under the medicines and QR code at the bottom left" data-i18n-alt="tpl3_alt" width="660" height="844" loading="lazy" draggable="false" />
+                  <img src="/landing/img/f213f01a2f01.webp" alt="Compact template — Professor Dr Ahmed Shuvo, Evercare Hospital, advice under the medicines and QR code at the bottom left" data-i18n-alt="tpl3_alt" width="660" height="844" loading="lazy" draggable="false" />
                 </div>
               </div>
             </div>
@@ -1762,19 +1798,19 @@
           </div>
           <div class="tpl-controls">
             <div class="tpl-dots" id="tplDots" role="group" aria-label="Choose a template" data-i18n-aria="tpl_dots_aria"></div>
-            <a class="tpl-full" id="tplFull" href="/landing/img/651c59a68b7f.png" target="_blank" rel="noopener"><span data-i18n="tpl_full">View full size</span><span aria-hidden="true">↗</span></a>
+            <a class="tpl-full" id="tplFull" href="/landing/img/651c59a68b7f.webp" target="_blank" rel="noopener"><span data-i18n="tpl_full">View full size</span><span aria-hidden="true">↗</span></a>
           </div>
           <div class="tpl-thumbs" id="tplThumbs">
             <button type="button" class="tpl-thumb active" data-slide="0" aria-pressed="true">
-              <img src="/landing/img/651c59a68b7f.png" alt="" width="638" height="840" loading="lazy" />
+              <img src="/landing/img/651c59a68b7f.webp" alt="" width="638" height="840" loading="lazy" />
               <span data-i18n="tpl1_short">Classic</span>
             </button>
             <button type="button" class="tpl-thumb" data-slide="1" aria-pressed="false">
-              <img src="/landing/img/7b175e650841.png" alt="" width="655" height="852" loading="lazy" />
+              <img src="/landing/img/7b175e650841.webp" alt="" width="655" height="852" loading="lazy" />
               <span data-i18n="tpl2_short">Modern Green</span>
             </button>
             <button type="button" class="tpl-thumb" data-slide="2" aria-pressed="false">
-              <img src="/landing/img/f213f01a2f01.png" alt="" width="660" height="844" loading="lazy" />
+              <img src="/landing/img/f213f01a2f01.webp" alt="" width="660" height="844" loading="lazy" />
               <span data-i18n="tpl3_short">Compact</span>
             </button>
           </div>
@@ -1792,7 +1828,7 @@
           <li><span class="tick">✓</span><div><b data-i18n="pv5_h">Three layouts to choose from</b><span data-i18n="pv5_p">Classic, Modern Green or Compact — QR code, advice and next-visit box placed where each layout works best.</span></div></li>
         </ul>
         <div class="preview-ctas">
-          <a class="btn btn-whatsapp" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413"/></svg><span data-i18n="hero_cta2">Live Demo on WhatsApp</span></a>
+          <a class="btn btn-whatsapp" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413"/></svg><span data-i18n="hero_cta2">See a live demo on WhatsApp</span></a>
         </div>
       </div>
     </div>
@@ -1818,9 +1854,6 @@
           <div class="doctor-select">
             <select id="doctorCategory" aria-label="Select doctor category" data-i18n-aria="doc_select_label">
               <option value="all" data-i18n="cat_all">All Doctors</option>
-              <option value="child" data-i18n="cat_child">Child Specialist</option>
-              <option value="skin" data-i18n="cat_skin">Skin, Sexual &amp; Allergy</option>
-              <option value="surgery" data-i18n="cat_surgery">Surgery &amp; Cancer</option>
             </select>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
           </div>
@@ -1828,94 +1861,15 @@
 
         <div class="doctor-filters reveal" role="group" aria-label="Filter doctors by category" data-i18n-aria="doc_filter_aria">
           <button type="button" class="doctor-filter active" data-filter="all" aria-pressed="true" data-i18n="cat_all">All Doctors</button>
-          <button type="button" class="doctor-filter" data-filter="child" aria-pressed="false" data-i18n="cat_child">Child Specialist</button>
-          <button type="button" class="doctor-filter" data-filter="skin" aria-pressed="false" data-i18n="cat_skin">Skin, Sexual &amp; Allergy</button>
-          <button type="button" class="doctor-filter" data-filter="surgery" aria-pressed="false" data-i18n="cat_surgery">Surgery &amp; Cancer</button>
         </div>
 
         <div class="doctor-list" id="doctorList" aria-busy="true">
           <div class="ld-skeleton doc-skeleton" aria-hidden="true"><span class="ld-sk-photo"></span><span class="ld-sk-lines"><span class="ld-sk-line w60"></span><span class="ld-sk-line w85"></span><span class="ld-sk-line w45"></span></span><span class="ld-sk-check"></span></div>
           <div class="ld-skeleton doc-skeleton" aria-hidden="true"><span class="ld-sk-photo"></span><span class="ld-sk-lines"><span class="ld-sk-line w60"></span><span class="ld-sk-line w85"></span><span class="ld-sk-line w45"></span></span><span class="ld-sk-check"></span></div>
           <div class="ld-skeleton doc-skeleton" aria-hidden="true"><span class="ld-sk-photo"></span><span class="ld-sk-lines"><span class="ld-sk-line w60"></span><span class="ld-sk-line w85"></span><span class="ld-sk-line w45"></span></span><span class="ld-sk-check"></span></div>
-          <article class="doctor-card reveal" data-category="child">
-            <div class="doctor-photo">
-              <img src="/landing/img/e29a91c76040.jpg" alt="Dr. Md. Shahjalal Sohag" data-i18n-alt="doc1_name" width="76" height="92" loading="lazy" />
-            </div>
-            <div class="doctor-info">
-              <h3><a class="doctor-name-link" data-i18n="doc1_name" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20an%20appointment%20with%20Dr.%20Md.%20Shahjalal%20Sohag%20%28Child%20Disease%20Specialist%29." target="_blank" rel="noopener">Dr. Md. Shahjalal Sohag</a></h3>
-              <p class="doctor-spec">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><circle cx="6" cy="3" r="1.4"/><circle cx="14" cy="3" r="1.4"/><path d="M10 13v2.5a5.5 5.5 0 0 0 5.5 5.5h.7"/><circle cx="19" cy="18" r="2.6"/></svg>
-                <span data-i18n="doc1_spec">Child Disease Specialist</span>
-              </p>
-              <div class="doctor-meta">
-                <span class="meta-pill">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-                  <span data-i18n="doc1_time">Friday · 8:00 PM – 12:00 AM</span>
-                </span>
-                <span class="meta-pill fee">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>
-                  <span data-i18n="doc1_fee">Fee ৳115</span>
-                </span>
-              </div>
-            </div>
-            <a class="doctor-book" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20an%20appointment%20with%20Dr.%20Md.%20Shahjalal%20Sohag%20%28Child%20Disease%20Specialist%29." target="_blank" rel="noopener" aria-label="Book an appointment with Dr. Md. Shahjalal Sohag" data-i18n-aria="book1">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13.5v5M9.5 16h5"/></svg>
-            </a>
-          </article>
+          <p class="ld-status doctor-status" role="status" data-i18n="doc_loading">Doctors loading… ডাক্তারদের তালিকা লোড হচ্ছে… Call <a href="tel:+8801780960370">01780-960370</a></p>
 
-          <article class="doctor-card reveal" data-category="skin">
-            <div class="doctor-photo">
-              <img src="/landing/img/c2a1363c7aca.jpg" alt="Dr. Fatima Wahida" data-i18n-alt="doc2_name" width="76" height="92" loading="lazy" />
-            </div>
-            <div class="doctor-info">
-              <h3><a class="doctor-name-link" data-i18n="doc2_name" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20an%20appointment%20with%20Dr.%20Fatima%20Wahida%20%28Skin%2C%20Sexual%20%26%20Allergy%20Specialist%29." target="_blank" rel="noopener">Dr. Fatima Wahida</a></h3>
-              <p class="doctor-spec">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><circle cx="6" cy="3" r="1.4"/><circle cx="14" cy="3" r="1.4"/><path d="M10 13v2.5a5.5 5.5 0 0 0 5.5 5.5h.7"/><circle cx="19" cy="18" r="2.6"/></svg>
-                <span data-i18n="doc2_spec">Skin, Sexual &amp; Allergy Specialist</span>
-              </p>
-              <div class="doctor-meta">
-                <span class="meta-pill">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-                  <span data-i18n="doc2_time">Friday · 9:00 PM – 10:00 PM</span>
-                </span>
-                <span class="meta-pill fee">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>
-                  <span data-i18n="doc2_fee">Fee ৳155</span>
-                </span>
-              </div>
-            </div>
-            <a class="doctor-book" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20an%20appointment%20with%20Dr.%20Fatima%20Wahida%20%28Skin%2C%20Sexual%20%26%20Allergy%20Specialist%29." target="_blank" rel="noopener" aria-label="Book an appointment with Dr. Fatima Wahida" data-i18n-aria="book2">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13.5v5M9.5 16h5"/></svg>
-            </a>
-          </article>
-
-          <article class="doctor-card reveal" data-category="surgery">
-            <div class="doctor-photo">
-              <img src="/landing/img/157c45afc05f.jpg" alt="Dr. Kallol De" data-i18n-alt="doc3_name" width="76" height="92" loading="lazy" />
-            </div>
-            <div class="doctor-info">
-              <h3><a class="doctor-name-link" data-i18n="doc3_name" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20an%20appointment%20with%20Dr.%20Kallol%20De%20%28General%2C%20Laparoscopic%20Surgeon%20%26%20Surgical%20Oncologist%20%28Cancer%20Surgeon%29%29." target="_blank" rel="noopener">Dr. Kallol De</a></h3>
-              <p class="doctor-spec">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><circle cx="6" cy="3" r="1.4"/><circle cx="14" cy="3" r="1.4"/><path d="M10 13v2.5a5.5 5.5 0 0 0 5.5 5.5h.7"/><circle cx="19" cy="18" r="2.6"/></svg>
-                <span data-i18n="doc3_spec">General, Laparoscopic Surgeon &amp; Surgical Oncologist (Cancer Surgeon)</span>
-              </p>
-              <div class="doctor-meta">
-                <span class="meta-pill">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-                  <span data-i18n="doc3_time">Friday · 9:00 PM – 9:00 AM</span>
-                </span>
-                <span class="meta-pill fee">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>
-                  <span data-i18n="doc3_fee">Fee ৳144</span>
-                </span>
-              </div>
-            </div>
-            <a class="doctor-book" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20to%20book%20an%20appointment%20with%20Dr.%20Kallol%20De%20%28General%2C%20Laparoscopic%20Surgeon%20%26%20Surgical%20Oncologist%20%28Cancer%20Surgeon%29%29." target="_blank" rel="noopener" aria-label="Book an appointment with Dr. Kallol De" data-i18n-aria="book3">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M12 13.5v5M9.5 16h5"/></svg>
-            </a>
-          </article>
-
-          <p class="doctor-empty" id="doctorEmpty" data-i18n="doc_empty" hidden>No doctors in this category yet. Please select another category.</p>
+          <p class="doctor-empty" id="doctorEmpty" data-i18n="doc_empty" hidden>No doctors to show here yet. Please choose another category, or call <a href="tel:+8801780960370">01780-960370</a>.</p>
         </div>
 
         <p class="doctors-note reveal" data-i18n="doc_note">To book an appointment, tap the doctor&rsquo;s name or the calendar icon &mdash; it opens the doctor&rsquo;s appointment portal.</p>
@@ -1964,7 +1918,7 @@
 
       <div class="products-subhead first reveal">
         <div class="subhead-brand">
-          <span class="logo-plate"><img src="/landing/img/662a7e2c00f9.png" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="96" height="40" loading="lazy" /></span>
+          <span class="logo-plate"><img src="/landing/img/662a7e2c00f9.webp" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="96" height="40" loading="lazy" /></span>
           <h3>Amar Prescription</h3>
         </div>
         <p data-i18n="sub1_p">One system for you and your chamber team: the doctor writes, the assistant manages, and the patient leaves with a prescription everyone can read.</p>
@@ -2087,7 +2041,7 @@
         </div>
       </div>
       <div class="about-card reveal from-right">
-        <span class="logo-plate large"><img src="/landing/img/662a7e2c00f9.png" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="134" height="56" loading="lazy" /></span>
+        <span class="logo-plate large"><img src="/landing/img/662a7e2c00f9.webp" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="134" height="56" loading="lazy" /></span>
         <p class="big" data-i18n="quote">“A prescription should be as clear as the care behind it. When the writing is digital, nothing gets lost between the doctor, the patient, and the pharmacy.”</p>
         <p class="who"><span data-i18n="quote_who">The Amar Prescription team</span><small data-i18n="quote_sub">Developed by Ayan Tech</small></p>
       </div>
@@ -2220,6 +2174,10 @@
           <summary data-i18n="q6">What if I need help during chamber hours?</summary>
           <p data-i18n="a6">Call our support line on <a href="tel:+8801780960370" style="font-weight:700;color:var(--teal-deep)">01780-960370</a>. You will talk to a real person who knows the software and can walk you through it.</p>
         </details>
+        <details class="reveal">
+          <summary data-i18n="q7">Can I see a live demo before I buy?</summary>
+          <p data-i18n="a7">Yes. Message us on <a href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription." target="_blank" rel="noopener" style="font-weight:700;color:var(--teal-deep)">WhatsApp</a> or call <a href="tel:+8801780960370" style="font-weight:700;color:var(--teal-deep)">01780-960370</a> and we will show you Amar Prescription live and answer your questions. You can also see the plans and prices in the <a href="#pricing" style="font-weight:700;color:var(--teal-deep)">Pricing</a> section above — Starter is ৳499 per month and Premium is ৳999 per month.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -2230,12 +2188,14 @@
   <section class="section" style="padding-bottom:0">
     <div class="wrap">
       <div class="cta reveal zoom">
-        <span class="logo-plate large"><img src="/landing/img/662a7e2c00f9.png" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="134" height="56" loading="lazy" /></span>
+        <span class="logo-plate large"><img src="/landing/img/662a7e2c00f9.webp" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="134" height="56" loading="lazy" /></span>
         <h2 data-i18n="cta_h">Your next prescription could be digital.</h2>
         <p data-i18n="cta_p">Join the doctors writing clear, professional prescriptions with Amar Prescription. Set up your account today, or call us and we will do it with you.</p>
         <div class="row">
           <a class="btn btn-amber" href="/login" data-i18n="cta_btn">Get started — Doctor Login</a>
           <a class="btn btn-ghost" href="tel:+8801780960370" data-i18n="call_btn">Call 01780-960370</a>
+          <a class="btn btn-whatsapp" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413"/></svg><span data-i18n="hero_cta2">See a live demo on WhatsApp</span></a>
+          <a class="btn btn-ghost" href="#pricing" data-i18n="hero_cta_pricing">See pricing — from ৳499/month</a>
         </div>
       </div>
     </div>
@@ -2246,7 +2206,7 @@
   <div class="wrap">
     <div class="foot">
       <a class="brand" href="#home">
-        <span class="logo-plate"><img src="/landing/img/662a7e2c00f9.png" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="110" height="46" loading="lazy" /></span>
+        <span class="logo-plate"><img src="/landing/img/662a7e2c00f9.webp" alt="আমার প্রেসক্রিপশন — Amar Prescription logo" width="110" height="46" loading="lazy" /></span>
         <span class="brand-name">Amar Prescription<small>আমার প্রেসক্রিপশন</small></span>
       </a>
       <nav aria-label="Footer">
@@ -2281,19 +2241,9 @@
     doc_p:"সঠিক বিশেষজ্ঞ খুঁজতে ক্যাটাগরি বেছে নিন — সঙ্গে চেম্বারের সময় ও ফি দেওয়া আছে।",
     doc_select_label:"ক্যাটাগরি বেছে নিন",
     doc_filter_aria:"ক্যাটাগরি অনুযায়ী ডাক্তার বাছুন",
-    cat_all:"সব ডাক্তার", cat_child:"শিশুরোগ বিশেষজ্ঞ",
-    cat_skin:"চর্ম, যৌন ও এলার্জি", cat_surgery:"সার্জারি ও ক্যান্সার",
-    doc1_name:"ডা. মোঃ শাহজালাল সোহাগ", doc1_spec:"শিশুরোগ বিশেষজ্ঞ",
-    doc1_time:"শুক্রবার রাত ৮টা – রাত ১২টা পর্যন্ত", doc1_fee:"ফি ৳১১৫",
-    doc2_name:"ডা. ফাতিমা ওয়াহিদা", doc2_spec:"চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ",
-    doc2_time:"শুক্রবার রাত ৯টা – রাত ১০টা পর্যন্ত", doc2_fee:"ফি ৳১৫৫",
-    doc3_name:"ডা. কল্লোল দে",
-    doc3_spec:"জেনারেল, ল্যাপারোস্কোপিক সার্জন ও সার্জিক্যাল অনকোলজিস্ট (ক্যান্সার সার্জন)",
-    doc3_time:"শুক্রবার রাত ৯টা – সকাল ৯টা পর্যন্ত", doc3_fee:"ফি ৳১৪৪",
-    book1:"ডা. মোঃ শাহজালাল সোহাগের অ্যাপয়েন্টমেন্ট বুক করুন",
-    book2:"ডা. ফাতিমা ওয়াহিদার অ্যাপয়েন্টমেন্ট বুক করুন",
-    book3:"ডা. কল্লোল দের অ্যাপয়েন্টমেন্ট বুক করুন",
-    doc_empty:"এই ক্যাটাগরিতে এখনো কোনো ডাক্তার নেই। অন্য ক্যাটাগরি বেছে নিন।",
+    cat_all:"সব ডাক্তার",
+    doc_loading:"ডাক্তারদের তালিকা লোড হচ্ছে… কল করুন <a href=\"tel:+8801780960370\">01780-960370</a>",
+    doc_empty:"এখানে দেখানোর মতো এখনো কোনো ডাক্তার নেই। অন্য ক্যাটাগরি বেছে নিন, অথবা কল করুন <a href=\"tel:+8801780960370\">01780-960370</a>।",
     doc_note:"অ্যাপয়েন্টমেন্টের জন্য ডাক্তারের নামে অথবা ক্যালেন্ডার আইকনে ট্যাপ করুন — ডাক্তারের অ্যাপয়েন্টমেন্ট পোর্টাল খুলবে।",
     dd_health:"স্বাস্থ্যসেবা", dd_more:"আমাদের আরও সেবা",
     doctor_t:"ডাক্তার পোর্টাল", assistant_t:"অ্যাসিস্ট্যান্ট পোর্টাল",
@@ -2311,8 +2261,8 @@
     dd_app_d:"আপনার ব্যবসার জন্য অ্যাপ ও ওয়েবসাইট",
     hero_eyebrow:"<span class=\"tw\" style=\"--i:0\">আপনার</span> <span class=\"tw\" style=\"--i:1\">সম্পূর্ণ</span> <span class=\"tw\" style=\"--i:2\">ডিজিটাল</span> <span class=\"tw\" style=\"--i:3\">চেম্বার</span> <span class=\"tw\" style=\"--i:4\">ম্যানেজমেন্ট</span> <span class=\"tw\" style=\"--i:5\">সলিউশন</span> <span class=\"tw dash\" style=\"--i:6\">—</span> <span class=\"tw powered\" style=\"--i:7\">পাওয়ার্ড</span> <span class=\"tw powered\" style=\"--i:8\">বাই</span> <span class=\"tw powered\" style=\"--i:9\">AmarPrescription।</span>",
     hero_h1:"হাতে না লিখে, <span class=\"accent\">কয়েক মিনিটেই</span> পরিষ্কার প্রেসক্রিপশন লিখুন।<span class=\"bn\">আপনার চেম্বারের জন্য ডিজিটাল প্রেসক্রিপশন</span>",
-    hero_lede:"আমার প্রেসক্রিপশন আপনার প্রেসক্রিপশন প্যাডকে ডিজিটাল করে দেয়। ওষুধ বেছে নিন, ডোজ ঠিক করুন, আর রোগীর হাতে দিন পরিষ্কার ও সহজে পড়া যায় এমন প্রেসক্রিপশন — আর আপনার অ্যাসিস্ট্যান্ট নিজের পোর্টাল থেকে চেম্বারের সিরিয়াল সামলে রাখবেন।",
-    hero_cta1:"প্রেসক্রিপশন লেখা শুরু করুন", hero_cta2:"হোয়াটসঅ্যাপে লাইভ ডেমো",
+    hero_lede:"আমার প্রেসক্রিপশন বাংলাদেশের ডাক্তারদের জন্য ডিজিটাল প্রেসক্রিপশন সফটওয়্যার — এই প্রেসক্রিপশন সফটওয়্যার আপনার প্রেসক্রিপশন প্যাডকে ডিজিটাল করে দেয়। ওষুধ বেছে নিন, ডোজ ঠিক করুন, আর রোগীর হাতে দিন পরিষ্কার ও সহজে পড়া যায় এমন প্রেসক্রিপশন — আর আপনার অ্যাসিস্ট্যান্ট নিজের পোর্টাল থেকে চেম্বারের সিরিয়াল সামলে রাখবেন।",
+    hero_cta1:"প্রেসক্রিপশন লেখা শুরু করুন", hero_cta2:"WhatsApp-এ লাইভ ডেমো দেখুন", hero_cta_pricing:"প্রাইসিং দেখুন — মাসে ৳৪৯৯ থেকে",
     hero_p1:"মোবাইল নম্বর দিয়ে লগইন", hero_p2:"আলাদা অ্যাসিস্ট্যান্ট পোর্টাল",
     scroll_cue:"স্ক্রল করুন",
     hero_p3:"সাপোর্ট: <a href=\"tel:+8801780960370\">01780-960370</a>",
@@ -2321,7 +2271,7 @@
     book_p:"বিশেষজ্ঞতা বেছে নিন, ডাক্তার সিলেক্ট করুন — এক ট্যাপেই হোয়াটসঅ্যাপে আপনার সিরিয়ালের অনুরোধ তৈরি হয়ে যাবে।",
     book_search_ph:"ডাক্তার বা বিশেষজ্ঞতা খুঁজুন…",
     book_chips_aria:"বিশেষজ্ঞতা অনুযায়ী বাছুন", book_list_aria:"ডাক্তার বেছে নিন",
-    book_empty:"এই খোঁজে কোনো ডাক্তার মিলল না। অন্য বিশেষজ্ঞতা বেছে নিন।",
+    book_empty:"এখানে এখনো কোনো ডাক্তার মিলল না — অন্য বিশেষজ্ঞতা বেছে নিন, অথবা সিরিয়ালের জন্য কল করুন <a href=\"tel:+8801780960370\">01780-960370</a>।",
     book_your_serial:"আপনার সিরিয়াল",
     book_btn:"হোয়াটসঅ্যাপে সিরিয়াল বুক করুন",
     book_note:"<a href=\"tel:+8801780960370\">01780-960370</a> নম্বরে হোয়াটসঅ্যাপ খুলবে, আপনার সিরিয়ালের অনুরোধ তৈরি থাকবে — শুধু সেন্ড চাপুন।",
@@ -2428,6 +2378,8 @@
     a5:"স্টার্টার প্ল্যান মাসে ৳৪৯৯ — প্রতিদিন ৩০টি প্রেসক্রিপশন। প্রিমিয়াম প্ল্যান মাসে ৳৯৯৯ — প্রতিদিন ৫০টি প্রেসক্রিপশনসহ সব প্রিমিয়াম ফিচার আনলক। ক্লিনিক্যাল প্যাকেজের আরও তথ্যের জন্য অনুগ্রহ করে <a href=\"tel:+8801780960370\" style=\"font-weight:700;color:var(--teal-deep)\">01780-960370</a> নম্বরে যোগাযোগ করুন।",
     q6:"চেম্বারের সময়ে সাহায্য দরকার হলে?",
     a6:"আমাদের সাপোর্ট লাইনে <a href=\"tel:+8801780960370\" style=\"font-weight:700;color:var(--teal-deep)\">01780-960370</a> নম্বরে কল করুন। সফটওয়্যারটি ভালোভাবে জানেন এমন আসল মানুষের সঙ্গেই কথা হবে, তিনি আপনাকে ধাপে ধাপে বুঝিয়ে দেবেন।",
+    q7:"কেনার আগে লাইভ ডেমো দেখতে পারব কি?",
+    a7:"হ্যাঁ। <a href=\"https://wa.me/8801780960370?text=Hello%2C%20I%20want%20a%20live%20demo%20of%20Amar%20Prescription.\" target=\"_blank\" rel=\"noopener\" style=\"font-weight:700;color:var(--teal-deep)\">WhatsApp</a>-এ মেসেজ করুন অথবা <a href=\"tel:+8801780960370\" style=\"font-weight:700;color:var(--teal-deep)\">01780-960370</a> নম্বরে কল করুন — আমরা লাইভ দেখিয়ে আপনার প্রশ্নের উত্তর দেব। উপরের <a href=\"#pricing\" style=\"font-weight:700;color:var(--teal-deep)\">প্রাইসিং</a> অংশে প্ল্যান ও দামও দেখতে পারবেন — স্টার্টার মাসে ৳৪৯৯ এবং প্রিমিয়াম মাসে ৳৯৯৯।",
     cta_h:"আপনার পরের প্রেসক্রিপশনটাই হতে পারে ডিজিটাল।",
     cta_p:"আমার প্রেসক্রিপশন দিয়ে পরিষ্কার, পেশাদার প্রেসক্রিপশন লেখা ডাক্তারদের সঙ্গে যোগ দিন। আজই অ্যাকাউন্ট তৈরি করুন, অথবা কল করুন — আমরা আপনার সঙ্গে থেকে করে দেব।",
     cta_btn:"ডাক্তার লগইন করে শুরু করুন",
@@ -2473,8 +2425,8 @@
     aria_top:"উপরে ফিরে যান"
   };
   var TITLES = {
-    en:"Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software for Doctors",
-    bn:"আমার প্রেসক্রিপশন — Amar Prescription | ডাক্তারদের জন্য ডিজিটাল প্রেসক্রিপশন সফটওয়্যার"
+    en:"Amar Prescription — আমার প্রেসক্রিপশন | Digital Prescription Software Bangladesh",
+    bn:"আমার প্রেসক্রিপশন — Amar Prescription | বাংলাদেশে ডাক্তারদের জন্য ডিজিটাল প্রেসক্রিপশন সফটওয়্যার"
   };
 
   /* ================= Pricing plans (admin-editable) =================
@@ -2659,31 +2611,21 @@
     enAttr.set(el, {ph: el.getAttribute('placeholder'), aria: el.getAttribute('aria-label'), alt: el.getAttribute('alt')});
   });
 
-  /* ================= Hero booking: find doctor, book serial =================
-     Search / specialty chips filter the three doctors; selecting one
-     updates the summary and the WhatsApp serial request (doctor, next
-     Friday date, time, fee) sent to 01780-960370. */
+  /* ================= Hero booking: neutral static state =================
+     There are no doctors in the static HTML. The admin-managed list
+     (sys_landing_doctors) is fetched and rendered by
+     landing-doctors.js, which owns selection / chips / search /
+     summary / Book Serial for managed rows and re-asserts that state
+     after every language switch. This script only keeps the neutral
+     empty state correct when no managed list is on screen (still
+     loading, empty list, fetch failure, or this page standalone):
+     no doctor named, Book Serial is a plain WhatsApp serial request
+     to 01780-960370. */
   function bnDigits(s){
     return String(s).replace(/[0-9]/g, function(d){ return '০১২৩৪৫৬৭৮৯'[+d]; });
   }
   function num(n){ return lang === 'bn' ? bnDigits(n) : String(n); }
 
-  var BOOK = {
-    sohag:  {fee:115,
-      name:{en:'Dr. Md. Shahjalal Sohag', bn:'ডা. মোঃ শাহজালাল সোহাগ'},
-      spec:{en:'Child Disease Specialist', bn:'শিশুরোগ বিশেষজ্ঞ'},
-      time:{en:'8:00 PM – 12:00 AM', bn:'রাত ৮টা – রাত ১২টা'}},
-    wahida: {fee:155,
-      name:{en:'Dr. Fatima Wahida', bn:'ডা. ফাতিমা ওয়াহিদা'},
-      spec:{en:'Skin, Sexual & Allergy Specialist', bn:'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ'},
-      time:{en:'9:00 PM – 10:00 PM', bn:'রাত ৯টা – রাত ১০টা'}},
-    kallol: {fee:144,
-      name:{en:'Dr. Kallol De', bn:'ডা. কল্লোল দে'},
-      spec:{en:'General, Laparoscopic Surgeon & Surgical Oncologist (Cancer Surgeon)',
-            bn:'জেনারেল, ল্যাপারোস্কোপিক সার্জন ও সার্জিক্যাল অনকোলজিস্ট (ক্যান্সার সার্জন)'},
-      time:{en:'9:00 PM – 9:00 AM', bn:'রাত ৯টা – সকাল ৯টা'}}
-  };
-  var bookDocs = Array.prototype.slice.call(document.querySelectorAll('.book-doc'));
   var bookChips = Array.prototype.slice.call(document.querySelectorAll('.book-chip'));
   var bookSearch = document.getElementById('bookSearch');
   var bookEmpty = document.getElementById('bookEmpty');
@@ -2691,66 +2633,23 @@
   var bookDateEl = document.getElementById('bookDate');
   var bookSummary = document.getElementById('bookSummary');
   var bookSerial = document.getElementById('bookSerial');
-  var bookCat = 'all', bookSel = 'sohag';
-
-  function nextFriday(){
-    var d = new Date(); d.setHours(0, 0, 0, 0);
-    var add = (5 - d.getDay() + 7) % 7; /* 5 = Friday; 0 means today is Friday */
-    d.setDate(d.getDate() + add);
-    return {date:d, isToday:add === 0};
-  }
+  var bookCat = 'all';
 
   function renderBooking(){
-    var q = bookSearch.value.trim().toLowerCase();
-    var visible = [];
-    bookDocs.forEach(function(row){
-      var id = row.getAttribute('data-book');
-      var hay = (row.textContent + ' ' + BOOK[id].name.en + ' ' + BOOK[id].spec.en +
-                 ' ' + BOOK[id].name.bn + ' ' + BOOK[id].spec.bn).toLowerCase();
-      var match = (bookCat === 'all' || row.getAttribute('data-category') === bookCat) &&
-                  (!q || hay.indexOf(q) !== -1);
-      row.hidden = !match;
-      if (match) visible.push(id);
-    });
-    bookEmpty.hidden = visible.length !== 0;
-    if (visible.length && visible.indexOf(bookSel) === -1) bookSel = visible[0];
-    bookDocs.forEach(function(row){
-      var on = row.getAttribute('data-book') === bookSel;
-      row.classList.toggle('selected', on);
-      row.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    bookEmpty.hidden = false;
     bookChips.forEach(function(chip){
       var on = chip.getAttribute('data-book-filter') === bookCat;
       chip.classList.toggle('active', on);
       chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-
-    var fri = nextFriday();
-    var doc = BOOK[bookSel];
-    var dateText = fri.date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB',
-      {weekday:'long', day:'numeric', month:'long', year:'numeric'});
-    bookWhenLabel.textContent = fri.isToday
-      ? (lang === 'bn' ? 'এই শুক্রবার' : 'This Friday')
-      : (lang === 'bn' ? 'আগামী শুক্রবার' : 'Next Friday');
-    bookDateEl.textContent = dateText;
-    bookSummary.textContent = doc.name[lang] + ' · ' + doc.time[lang] + ' · ৳' + num(doc.fee);
-
-    var lines = lang === 'bn' ? [
-      'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।',
-      'ডাক্তার: ' + doc.name.bn + ' (' + doc.spec.bn + ')',
-      'তারিখ: ' + dateText,
-      'সময়: শুক্রবার ' + doc.time.bn,
-      'ফি: ৳' + bnDigits(doc.fee),
-      'অনুগ্রহ করে আমার সিরিয়ালটি নিশ্চিত করুন।'
-    ] : [
-      'Hello, I want to book a serial.',
-      'Doctor: ' + doc.name.en + ' (' + doc.spec.en + ')',
-      'Date: ' + dateText,
-      'Time: Friday ' + doc.time.en,
-      'Fee: ৳' + doc.fee,
-      'Please confirm my serial.'
-    ];
-    bookSerial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(lines.join('\n'));
+    bookWhenLabel.textContent = lang === 'bn' ? 'চেম্বারের দিন' : 'Chamber day';
+    bookDateEl.textContent = '—';
+    bookSummary.textContent = lang === 'bn'
+      ? 'এখনো কোনো ডাক্তার যোগ করা হয়নি'
+      : 'No doctors added yet';
+    bookSerial.href = 'https://wa.me/8801780960370?text=' + encodeURIComponent(
+      lang === 'bn' ? 'আসসালামু আলাইকুম, আমি সিরিয়াল বুক করতে চাই।'
+                    : 'Hello, I want to book a serial.');
   }
   bookChips.forEach(function(chip){
     chip.addEventListener('click', function(){
@@ -2758,16 +2657,10 @@
       renderBooking();
     });
   });
-  bookDocs.forEach(function(row){
-    row.addEventListener('click', function(){
-      bookSel = row.getAttribute('data-book');
-      renderBooking();
-    });
-  });
   bookSearch.addEventListener('input', renderBooking);
   /* While the managed doctor list is still loading, Book must not be
-     clickable for a baked-in demo doctor (pointer-events:none covers
-     mouse/touch; this also stops keyboard activation). */
+     clickable (pointer-events:none covers mouse/touch; this also
+     stops keyboard activation). */
   bookSerial.addEventListener('click', function(ev){
     if (document.documentElement.classList.contains('ld-loading')) ev.preventDefault();
   });
@@ -2901,11 +2794,12 @@
   /* ================= Doctors loading: no-loader fallback =================
      On the live site landing-doctors.js fetches the admin-managed list
      and removes .ld-loading once that first fetch settles (managed
-     list shown, or baked-in doctors revealed if it fails / there is
-     no cloud row). That script tag sits after this one, so the check
-     waits for DOMContentLoaded, when every script tag is parsed. If
-     there is no managed-list loader at all (this standalone page),
-     there is nothing to wait for: reveal the baked-in doctors. */
+     list shown, or the neutral empty state if it is empty / fails /
+     there is no cloud row). That script tag sits after this one, so
+     the check waits for DOMContentLoaded, when every script tag is
+     parsed. If there is no managed-list loader at all (this
+     standalone page), there is nothing to wait for: show the neutral
+     empty state. */
   document.addEventListener('DOMContentLoaded', function(){
     if (document.querySelector('script[src*="landing-doctors"]')) return;
     document.documentElement.classList.remove('ld-loading');
@@ -2919,17 +2813,17 @@
      Click the pad, an arrow, a dot, or a thumbnail to slide.
      Auto-advances until the visitor interacts, hovers, or focuses it. */
   var TEMPLATES = [
-    {src:'/landing/img/651c59a68b7f.png',
+    {src:'/landing/img/651c59a68b7f.webp',
      en:{name:'Classic Template', badge:'Template 1',
          desc:'QR code at the top centre, advice and next-visit box at the bottom — our original pad layout.'},
      bn:{name:'ক্লাসিক টেমপ্লেট', badge:'টেমপ্লেট ১',
          desc:'উপরে মাঝখানে QR কোড, নিচে পরামর্শ ও পরবর্তী সাক্ষাতের বক্স — আমাদের মূল প্যাড লেআউট।'}},
-    {src:'/landing/img/7b175e650841.png',
+    {src:'/landing/img/7b175e650841.webp',
      en:{name:'Modern Green Template', badge:'Template 2',
          desc:'Clean green header, patient weight and mobile in the top bar, QR code at the bottom right.'},
      bn:{name:'মডার্ন গ্রিন টেমপ্লেট', badge:'টেমপ্লেট ২',
          desc:'পরিষ্কার সবুজ হেডার, উপরের বারে রোগীর ওজন ও মোবাইল নম্বর, নিচে ডানদিকে QR কোড।'}},
-    {src:'/landing/img/f213f01a2f01.png',
+    {src:'/landing/img/f213f01a2f01.webp',
      en:{name:'Compact Template', badge:'Template 3',
          desc:'Advice and next visit sit right under the medicines, with the QR code at the bottom left.'},
      bn:{name:'কমপ্যাক্ট টেমপ্লেট', badge:'টেমপ্লেট ৩',
