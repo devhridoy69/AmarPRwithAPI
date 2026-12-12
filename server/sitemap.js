@@ -45,10 +45,25 @@ function xmlEscape(s) {
     .replace(/"/g, '&quot;');
 }
 
+// Static content pages (Bangla SEO guides under public/blog/).
+export const BLOG_PAGES = [
+  '/blog',
+  '/blog/digital-prescription-software-bangladesh',
+  '/blog/online-serial-booking-doctor',
+  '/blog/qr-prescription-pdf',
+  '/blog/chamber-management-software'
+];
+
 export function buildSitemapXml(doctors, today) {
   const date = today || new Date().toISOString().slice(0, 10);
   const urls = [
-    { loc: SITE + '/', lastmod: date, changefreq: 'daily', priority: '1.0' }
+    { loc: SITE + '/', lastmod: date, changefreq: 'daily', priority: '1.0' },
+    ...BLOG_PAGES.map((path) => ({
+      loc: SITE + path,
+      lastmod: date,
+      changefreq: 'weekly',
+      priority: path === '/blog' ? '0.7' : '0.8'
+    }))
   ];
   const seen = new Set();
   for (const doc of Array.isArray(doctors) ? doctors : []) {

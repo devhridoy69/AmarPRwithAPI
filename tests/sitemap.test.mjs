@@ -20,7 +20,12 @@ test('sitemap: homepage + doctor slug URLs', () => {
 test('sitemap: fallback + empty/invalid doctors', () => {
   assert.match(buildSitemapXml(FALLBACK_DOCTORS), /ahmedur-rahman-shuvo-8hntjw/);
   const xml = buildSitemapXml([null, {}, { name: 'No Id' }]);
-  assert.equal((xml.match(/<url>/g) || []).length, 1);
+  // Homepage + blog index + 4 blog guides, no doctor URLs.
+  assert.equal((xml.match(/<url>/g) || []).length, 6);
+  assert.match(xml, /\/blog\/digital-prescription-software-bangladesh<\/loc>/);
+  assert.match(xml, /\/blog\/online-serial-booking-doctor<\/loc>/);
+  assert.match(xml, /\/blog\/qr-prescription-pdf<\/loc>/);
+  assert.match(xml, /\/blog\/chamber-management-software<\/loc>/);
 });
 
 test('slug: Bangla-only name fallback', () => {
