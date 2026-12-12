@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { FailureLockout } from './security.js';
 
 // ------------------------------------------------------------------
 // Doctor SMS settings + permanent public booking codes + follow-up SMS.
@@ -333,6 +334,12 @@ export async function runAutoFollowupDispatch(getDb, filterDoctorPhone = null) {
 }
 
 export function registerSmsRoutes(app, getDb) {
+  // Failed password attempts on SMS settings lock the phone+IP pair for
+  // 15 minutes (in-memory per instance). Stops unlimited password guessing
+  // against /api/sms/settings/* — a guessed password could otherwise
+  // replace the doctor's SMS gateway URL/API key.
+  const settingsLockout = new FailureLockout({ maxFailures: 5, lockMs: 15 * 60 * 1000 });
+
   async function authDoctor(phone, password) {
     const p = cleanPhone(phone);
     if (!p || !password) return null;
@@ -345,6 +352,19 @@ export function registerSmsRoutes(app, getDb) {
     return data;
   }
 
+  // authDoctor + lockout. Returns { doc } | { locked: true } | { doc: null }
+  async function authDoctorGuarded(req) {
+    const key = `${cleanPhone(req.body?.phone)}:${req.ip}`;
+    if (settingsLockout.isLocked(key)) return { locked: true };
+    const doc = await authDoctor(req.body?.phone, req.body?.password);
+    if (!doc) {
+      settingsLockout.recordFailure(key);
+      return { doc: null, locked: settingsLockout.isLocked(key) };
+    }
+    settingsLockout.recordSuccess(key);
+    return { doc };
+  }
+
   async function ensureRow(phone, fullName) {
     const db = getDb();
     const { data: existing } = await db.from(TABLE).select('*').eq('doctor_phone', phone).maybeSingle();
@@ -352,7 +372,7 @@ export function registerSmsRoutes(app, getDb) {
 
     const slug = slugFromName(fullName);
     for (let i = 0; i < 8; i++) {
-      const code = `${slug}-${crypto.randomInt(1000, 99999)}`;
+      const code = `${slug}-${crypto.randomInt(100000, 1000000)}`;
       const payload = { doctor_phone: phone, public_code: code, updated_at: new Date().toISOString() };
       const { data, error } = existing
         ? await db.from(TABLE).update({ public_code: code }).eq('doctor_phone', phone).select().maybeSingle()
@@ -368,7 +388,7 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const phone = cleanPhone(req.body?.phone);
       if (!phone) return res.status(400).json({ error: 'phone required' });
-      if (rateLimited(`code:${req.ip}`, 60, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
+      if (rateLimited(`code:${req.ip}`, 20, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
       const { data: doc } = await getDb().from('doctor_users').select('phone,full_name').eq('phone', phone).maybeSingle();
       if (!doc) return res.status(404).json({ error: 'Doctor not found' });
       const row = await ensureRow(phone, doc.full_name);
@@ -383,7 +403,7 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const code = clean(req.query.code);
       if (!code) return res.status(400).json({ error: 'code required' });
-      if (rateLimited(`resolve:${req.ip}`, 120, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
+      if (rateLimited(`resolve:${req.ip}`, 60, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
       const { data } = await getDb().from(TABLE).select('doctor_phone').eq('public_code', code).maybeSingle();
       if (!data) return res.status(404).json({ error: 'Not found' });
       res.json({ phone: data.doctor_phone });
@@ -398,7 +418,8 @@ export function registerSmsRoutes(app, getDb) {
   // Doctor reads own SMS settings (API key is never returned).
   app.post('/api/sms/settings/get', async (req, res) => {
     try {
-      const doc = await authDoctor(req.body?.phone, req.body?.password);
+      const { doc, locked } = await authDoctorGuarded(req);
+      if (locked) return res.status(429).json({ error: 'Too many failed attempts. Try again after 15 minutes.' });
       if (!doc) return res.status(401).json({ error: 'Unauthorized' });
       const row = await ensureRow(doc.phone, doc.full_name);
       res.json({
@@ -425,7 +446,8 @@ export function registerSmsRoutes(app, getDb) {
   // Doctor saves own SMS settings.
   app.post('/api/sms/settings/save', async (req, res) => {
     try {
-      const doc = await authDoctor(req.body?.phone, req.body?.password);
+      const { doc, locked } = await authDoctorGuarded(req);
+      if (locked) return res.status(429).json({ error: 'Too many failed attempts. Try again after 15 minutes.' });
       if (!doc) return res.status(401).json({ error: 'Unauthorized' });
       const s = req.body?.settings || {};
       await ensureRow(doc.phone, doc.full_name);
@@ -485,9 +507,9 @@ export function registerSmsRoutes(app, getDb) {
       if (!phone || !number || !['prescription', 'appointment', 'followup'].includes(type)) {
         return res.json({ ok: false, skipped: 'invalid' });
       }
-      if (rateLimited(`to:${phone}:${number}:${type}`, 3, 60 * 60 * 1000) ||
+      if (rateLimited(`to:${phone}:${number}:${type}`, 2, 60 * 60 * 1000) ||
           rateLimited(`doc:${phone}`, 300, 24 * 60 * 60 * 1000) ||
-          rateLimited(`ip:${req.ip}`, 60, 60 * 60 * 1000)) {
+          rateLimited(`ip:${req.ip}`, 30, 60 * 60 * 1000)) {
         return res.status(429).json({ ok: false, error: 'Rate limit' });
       }
 
@@ -538,6 +560,7 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const phone = cleanPhone(req.body?.doctorPhone);
       if (!phone) return res.status(400).json({ error: 'doctorPhone required' });
+      if (rateLimited(`status:${req.ip}`, 120, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
       const { data: row } = await getDb().from(TABLE).select('*').eq('doctor_phone', phone).maybeSingle();
       const sentMap = row?.sent_followup_keys || {};
       const memPrefix = `${phone}::`;
@@ -567,6 +590,7 @@ export function registerSmsRoutes(app, getDb) {
         return res.status(400).json({ ok: false, error: 'অনুগ্রহ করে অন্তত একজন রোগী সিলেক্ট করুন।' });
       }
       if (rateLimited(`bulk:${req.ip}`, 30, 60 * 60 * 1000) ||
+          rateLimited(`bulk-doc:${phone}`, 20, 60 * 60 * 1000) ||
           rateLimited(`doc:${phone}`, 400, 24 * 60 * 60 * 1000)) {
         return res.status(429).json({ ok: false, error: 'অতিরিক্ত SMS অনুরোধ। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
       }
@@ -613,7 +637,10 @@ export function registerSmsRoutes(app, getDb) {
         }
 
         const fd = dbRx?.full_data || {};
-        const rawPhone = dbRx ? (fd.patient?.phone || item?.phone || '') : (item?.phone || '');
+        // Recipient comes from the stored prescription only. A caller-
+        // supplied phone is honoured solely for an authenticated doctor
+        // sending to a patient with no stored record.
+        const rawPhone = dbRx ? (fd.patient?.phone || '') : (item?.phone || '');
         const number = normalizeBdNumber(rawPhone);
         if (!number) {
           skipped++;
@@ -699,7 +726,8 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const phone = cleanPhone(req.body?.doctorPhone);
       if (!phone) return res.json({ ok: false, skipped: 'no-phone' });
-      if (rateLimited(`autocheck:${phone}`, 20, 60 * 60 * 1000)) {
+      if (rateLimited(`autocheck:${phone}`, 20, 60 * 60 * 1000) ||
+          rateLimited(`autocheck-ip:${req.ip}`, 60, 60 * 60 * 1000)) {
         return res.json({ ok: true, throttled: true });
       }
       const summary = await runAutoFollowupDispatch(getDb, phone);

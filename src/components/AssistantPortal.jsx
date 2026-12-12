@@ -262,7 +262,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
       return;
     }
     if (!loginPin.trim()) {
-      setLoginError('সহকারী পিন (PIN) কোড দিন। (ডিফল্ট: 1234)');
+      setLoginError('সহকারী পিন (PIN) কোড দিন।');
       return;
     }
 

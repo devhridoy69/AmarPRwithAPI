@@ -2,26 +2,32 @@ import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
 import { registerSmsRoutes } from './sms.js';
+import {
+  resolveAllowedOrigins,
+  isOriginAllowed,
+  createRateLimiter,
+  validateGatewayOperations
+} from './security.js';
 
 const app = express();
+app.disable('x-powered-by');
+// Behind Vercel's proxy: trust one hop so req.ip is the real client IP
+// (rate limits below key on it).
+app.set('trust proxy', 1);
 
-// Allowed origins (comma-separated in ALLOWED_ORIGINS env, or allow same-origin/all if unset)
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+// Allowed origins: ALLOWED_ORIGINS env (comma-separated) overrides; when
+// unset, only our own domains (+ localhost dev) are allowed. Previously an
+// unset env reflected ANY origin with credentials — do not restore that.
+const allowedOrigins = resolveAllowedOrigins(process.env.ALLOWED_ORIGINS);
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Origin not allowed by CORS'));
-    },
+    origin: (origin, callback) => callback(null, isOriginAllowed(origin, allowedOrigins)),
     credentials: true
   })
 );
+
+const gatewayRateLimited = createRateLimiter();
 
 // Support large JSON payloads (e.g. Full Database ZIP restore batches)
 app.use(express.json({ limit: '15mb' }));
@@ -83,19 +89,9 @@ const ALLOWED_METHODS = new Set([
   'maybeSingle'
 ]);
 
-// Health check endpoint
+// Health check endpoint (minimal on purpose: no runtime/config details)
 app.get('/api/health', (req, res) => {
-  const configured = Boolean(
-    process.env.SUPABASE_URL &&
-    (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY)
-  );
-  res.json({
-    ok: true,
-    service: 'Amar Prescription Secure API',
-    runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-express',
-    databaseConfigured: configured,
-    timestamp: new Date().toISOString()
-  });
+  res.json({ ok: true });
 });
 
 // Secure database gateway endpoint
@@ -114,6 +110,30 @@ app.post('/api/db/query', async (req, res) => {
       return res.status(400).json({
         data: null,
         error: { message: 'Invalid query operations.' }
+      });
+    }
+
+    // Phase A guardrails (real auth is Phase B): per-IP rate limits and
+    // wildcard/limit caps so the gateway cannot be bulk-scraped or used
+    // for substring enumeration of patient/doctor data. Limits are
+    // generous — the app polls the queue every ~7s per device.
+    const isMutation = operations.some((op) =>
+      ['insert', 'upsert', 'update', 'delete'].includes(op?.method)
+    );
+    if (
+      gatewayRateLimited(`gw:${req.ip}`, 900, 60 * 1000) ||
+      (isMutation && gatewayRateLimited(`gw-mut:${req.ip}`, 300, 60 * 1000))
+    ) {
+      return res.status(429).json({
+        data: null,
+        error: { message: 'Too many requests. Please retry shortly.' }
+      });
+    }
+    const opsCheck = validateGatewayOperations(table, operations);
+    if (!opsCheck.ok) {
+      return res.status(400).json({
+        data: null,
+        error: { message: opsCheck.message }
       });
     }
 

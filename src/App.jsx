@@ -12,6 +12,7 @@ const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
 import { sendSmsNotification, computeFollowUpDueDate, triggerAutoFollowupCheck } from './lib/smsClient';
 import { mergeTemplate } from './lib/templateMerge';
+import { generateRxId } from './lib/rxId';
 const AdminPanelModal = lazy(() => import('./components/AdminPanelModal'));
 const PublicPrescriptionView = lazy(() => import('./components/PublicPrescriptionView'));
 const PricingModal = lazy(() => import('./components/PricingModal'));
@@ -219,7 +220,7 @@ export function App() {
     ageUnit: 'Y',
     gender: 'Male',
     date: getTodayDateString(),
-    rxId: 'RX-' + Math.floor(1000 + Math.random() * 9000),
+    rxId: generateRxId(),
     weight: '',
     weightUnit: 'kg',
     bp: '',
@@ -402,7 +403,7 @@ export function App() {
       phone: qPatient.phone || prev.phone,
       visitFee: qPatient.visitFee !== undefined && qPatient.visitFee !== null ? String(qPatient.visitFee) : (prev.visitFee || ''),
       paymentStatus: qPatient.paymentStatus || prev.paymentStatus || 'paid',
-      rxId: prev.rxId || ('RX-' + Math.floor(1000 + Math.random() * 9000))
+      rxId: prev.rxId || (generateRxId())
     }));
 
     if (qPatient.bp) {
@@ -1314,7 +1315,7 @@ export function App() {
       ageUnit: 'Y',
       gender: 'Male',
       date: getTodayDateString(),
-      rxId: 'RX-' + Math.floor(1000 + Math.random() * 9000),
+      rxId: generateRxId(),
       weight: '',
       weightUnit: 'kg',
       bp: '',

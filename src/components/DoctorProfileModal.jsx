@@ -356,7 +356,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                       type="password"
                       value={passwordData.newPassword}
                       onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
-                      placeholder="Min 6 characters"
+                      placeholder="Min 8 characters"
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
@@ -366,7 +366,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                       type="password"
                       value={passwordData.confirmPassword}
                       onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
-                      placeholder="Min 6 characters"
+                      placeholder="Min 8 characters"
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-teal-500"
                     />
                   </div>

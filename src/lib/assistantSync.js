@@ -373,6 +373,43 @@ export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getToday
 }
 
 /**
+ * Highest serial number already taken for a doctor+date, fetching ONLY
+ * serial numbers — never other patients' names/phones. Used by the public
+ * online-booking page, which previously downloaded the day's full
+ * appointment list into the visitor's browser just to pick the next serial.
+ */
+export async function fetchMaxSerialNo(doctorPhone, dateStr = getTodayDateString()) {
+  const phone = cleanPhone(doctorPhone);
+  if (!phone) return 0;
+  const prefix = `appt_${phone}_${dateStr}_`;
+  let maxSerial = 0;
+  try {
+    const [apptRes, prescRes] = await Promise.all([
+      supabase
+        .from(APPT_TABLE)
+        .select('serial_no')
+        .eq('doctor_phone', phone)
+        .eq('appointment_date', dateStr),
+      supabase
+        .from('prescriptions')
+        .select('serial:full_data->serialNo')
+        .ilike('id', `${prefix}%`)
+    ]);
+    if (Array.isArray(apptRes?.data)) {
+      for (const row of apptRes.data) {
+        maxSerial = Math.max(maxSerial, Number(row?.serial_no) || 0);
+      }
+    }
+    if (Array.isArray(prescRes?.data)) {
+      for (const row of prescRes.data) {
+        maxSerial = Math.max(maxSerial, Number(row?.serial) || 0);
+      }
+    }
+  } catch (e) {}
+  return maxSerial;
+}
+
+/**
  * Save New Patient / Appointment
  */
 export async function saveAppointmentToCloud(doctorPhone, apptData) {
@@ -382,24 +419,33 @@ export async function saveAppointmentToCloud(doctorPhone, apptData) {
   const dateStr = apptData.appointmentDate || getTodayDateString();
   const cacheKey = getCacheKey(phone, dateStr);
 
-  // Compute next serial number for this date from latest cloud + local state so online bookings never collide
-  let currentList = [];
-  try {
-    currentList = await fetchAppointmentsFromCloud(phone, dateStr);
-  } catch (e) {
-    try {
-      currentList = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-    } catch {}
-  }
+  const bookingSource = apptData.bookingSource || 'assistant';
+  const isOnlineBooking = bookingSource === 'online';
 
-  const maxSerial = currentList.reduce((max, item) => Math.max(max, Number(item.serialNo) || 0), 0);
+  // Compute next serial number for this date so bookings never collide.
+  // Public online booking fetches serial numbers ONLY (no other patients'
+  // names/phones reach the visitor's browser); assistant/doctor flows keep
+  // the full list they legitimately display.
+  let currentList = [];
+  let maxSerial = 0;
+  if (isOnlineBooking && !Number(apptData.serialNo)) {
+    maxSerial = await fetchMaxSerialNo(phone, dateStr);
+  } else if (!isOnlineBooking) {
+    try {
+      currentList = await fetchAppointmentsFromCloud(phone, dateStr);
+    } catch (e) {
+      try {
+        currentList = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      } catch {}
+    }
+    maxSerial = currentList.reduce((max, item) => Math.max(max, Number(item.serialNo) || 0), 0);
+  }
   const serialNo = Number(apptData.serialNo) || (maxSerial + 1);
 
   const id = apptData.id || `appt_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
 
   const paymentStatus = apptData.paymentStatus === 'free' ? 'free' : 'paid';
   const visitFee = paymentStatus === 'free' ? '0' : String(apptData.visitFee ?? '').trim();
-  const bookingSource = apptData.bookingSource || 'assistant';
 
   const cleanRecord = {
     id,
@@ -425,12 +471,15 @@ export async function saveAppointmentToCloud(doctorPhone, apptData) {
     createdAt: apptData.createdAt || new Date().toISOString()
   };
 
-  // 1. Update local cache immediately for snappy UI
-  const updatedLocal = [...currentList.filter(item => item.id !== id), cleanRecord];
-  updatedLocal.sort((a, b) => (Number(a.serialNo) || 0) - (Number(b.serialNo) || 0));
-  try {
-    localStorage.setItem(cacheKey, JSON.stringify(updatedLocal));
-  } catch (e) {}
+  // 1. Update local cache immediately for snappy UI (staff flows only —
+  // the public booking page must not cache the chamber queue)
+  if (!isOnlineBooking) {
+    const updatedLocal = [...currentList.filter(item => item.id !== id), cleanRecord];
+    updatedLocal.sort((a, b) => (Number(a.serialNo) || 0) - (Number(b.serialNo) || 0));
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(updatedLocal));
+    } catch (e) {}
+  }
 
   // 2. Try inserting/upserting to dedicated table
   try {

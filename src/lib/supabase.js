@@ -3,12 +3,6 @@ import { createApiClient } from './apiClient';
 // All database requests go securely through /api/db/query (zero Supabase keys in browser)
 export const supabase = createApiClient();
 
-// Master Admin Credentials: Default fallback credentials
-export const MASTER_ADMIN_CREDENTIALS = {
-  phone: '01780960370', // Ayan Tech Official Phone
-  password: 'admin'       // Secret admin key
-};
-
 const ADMIN_PASS_STORAGE_KEY = 'amar_rx_custom_admin_pass';
 const ADMIN_LOCKOUT_KEY = 'amar_rx_admin_lockout';
 const MAX_ADMIN_FAILED_ATTEMPTS = 5;
@@ -150,8 +144,8 @@ export async function updateAdminMasterPassword(currentPassword, newPassword) {
   const cleanCurrent = (currentPassword || '').trim();
   const cleanNew = (newPassword || '').trim();
 
-  if (!cleanNew || cleanNew.length < 6) {
-    return { success: false, error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' };
+  if (!cleanNew || cleanNew.length < 8) {
+    return { success: false, error: 'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।' };
   }
 
   if (cleanNew === 'admin') {
@@ -421,27 +415,8 @@ export async function fetchSinglePrescriptionForPublic(prescriptionIdOrRxId) {
       };
     }
 
-    // 3. Try finding without 'rec-' or 'RX-' prefix (only if strippedId is at least 4 characters to avoid false partial matches)
-    const strippedId = cleanId.replace(/^rec-/, '').replace(/^rx-/i, '');
-    if (strippedId && strippedId !== cleanId && strippedId.length >= 4) {
-      const { data: byPartial } = await supabase
-        .from('prescriptions')
-        .select('*')
-        .or(`id.eq.${strippedId},rx_id.eq.${strippedId},id.ilike.%${cleanId}%,rx_id.ilike.%${cleanId}%`)
-        .limit(1);
-
-      if (byPartial && byPartial.length > 0 && byPartial[0].full_data) {
-        const match = byPartial[0];
-        return {
-          ...match.full_data,
-          id: match.id,
-          date: match.date,
-          diagnosis: match.diagnosis,
-          nextVisit: match.next_visit,
-          patientName: match.patient_name
-        };
-      }
-    }
+    // NOTE: no partial/substring matching here. Exact id / exact rx_id only,
+    // so a guessed fragment can never surface another patient's prescription.
 
     // 3. Fallback check local storage if offline or running in same chamber
     if (typeof window !== 'undefined') {
@@ -2062,8 +2037,8 @@ export async function updateUserPassword(phone, currentPassword, newPassword) {
   if (!phone || !currentPassword || !newPassword) {
     return { success: false, error: 'সবগুলো ঘর পূরণ করুন।' };
   }
-  if (newPassword.length < 6) {
-    return { success: false, error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' };
+  if (newPassword.length < 8) {
+    return { success: false, error: 'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।' };
   }
 
   const cleanPhone = phone.trim().replace(/\s+/g, '');

@@ -580,8 +580,8 @@ export const AdminPanelModal = ({
       setAdminPassError('অনুগ্রহ করে বর্তমান এডমিন পাসওয়ার্ড দিন।');
       return;
     }
-    if (!adminPassForm.newPassword || adminPassForm.newPassword.length < 6) {
-      setAdminPassError('নিরাপত্তার জন্য নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+    if (!adminPassForm.newPassword || adminPassForm.newPassword.length < 8) {
+      setAdminPassError('নিরাপত্তার জন্য নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
       return;
     }
     if (adminPassForm.newPassword === 'admin') {
@@ -619,8 +619,8 @@ export const AdminPanelModal = ({
       setCreateUserError('ফোন নম্বর ও পাসওয়ার্ড আবশ্যক।');
       return;
     }
-    if (createUserForm.password.length < 4) {
-      setCreateUserError('পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।');
+    if (createUserForm.password.length < 8) {
+      setCreateUserError('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
       return;
     }
 
@@ -2583,7 +2583,6 @@ export const AdminPanelModal = ({
                     {showAdminPasswords.current ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1">পূর্বে পরিবর্তন না করে থাকলে ডিফল্ট পাসওয়ার্ড <span className="font-mono font-bold text-slate-600">admin</span> দিন।</p>
               </div>
 
               <div>
@@ -2594,10 +2593,10 @@ export const AdminPanelModal = ({
                   <input
                     type={showAdminPasswords.new ? "text" : "password"}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={adminPassForm.newPassword}
                     onChange={(e) => setAdminPassForm({ ...adminPassForm, newPassword: e.target.value })}
-                    placeholder="কমপক্ষে ৬ অক্ষরের নতুন শক্তিশালী পাসওয়ার্ড দিন"
+                    placeholder="কমপক্ষে ৮ অক্ষরের নতুন শক্তিশালী পাসওয়ার্ড দিন"
                     className="w-full pl-9 pr-10 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                   <Key className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
@@ -2620,7 +2619,7 @@ export const AdminPanelModal = ({
                   <input
                     type={showAdminPasswords.confirm ? "text" : "password"}
                     required
-                    minLength={6}
+                    minLength={8}
                     value={adminPassForm.confirmPassword}
                     onChange={(e) => setAdminPassForm({ ...adminPassForm, confirmPassword: e.target.value })}
                     placeholder="নতুন পাসওয়ার্ডটি পুনরায় লিখুন"
@@ -2735,7 +2734,7 @@ export const AdminPanelModal = ({
                   <input
                     type="text"
                     required
-                    minLength={4}
+                    minLength={8}
                     value={createUserForm.password}
                     onChange={(e) => setCreateUserForm({ ...createUserForm, password: e.target.value })}
                     placeholder="পাসওয়ার্ড লিখুন"

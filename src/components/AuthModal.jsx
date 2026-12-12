@@ -12,7 +12,7 @@ export const AuthModal = ({
 }) => {
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'pending_notice'
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [registeredPhone, setRegisteredPhone] = useState('');
@@ -70,8 +70,8 @@ export const AuthModal = ({
       setErrorMessage('Please enter a valid 11-digit phone number (e.g. 017XXXXXXXX).');
       return;
     }
-    if (!registerForm.password || registerForm.password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters.');
+    if (!registerForm.password || registerForm.password.length < 8) {
+      setErrorMessage('Password must be at least 8 characters.');
       return;
     }
     setLoading(true);
@@ -320,7 +320,7 @@ export const AuthModal = ({
                       type={showPassword ? 'text' : 'password'}
                       value={registerForm.password}
                       onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })}
-                      placeholder="Min 6 characters"
+                      placeholder="Min 8 characters"
                       className={`${inputCls} pr-12`}
                     />
                     <button
