@@ -11,6 +11,7 @@ const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'))
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
 import { sendSmsNotification, computeFollowUpDueDate, triggerAutoFollowupCheck } from './lib/smsClient';
+import { mergeTemplate } from './lib/templateMerge';
 const AdminPanelModal = lazy(() => import('./components/AdminPanelModal'));
 const PublicPrescriptionView = lazy(() => import('./components/PublicPrescriptionView'));
 const PricingModal = lazy(() => import('./components/PricingModal'));
@@ -1279,17 +1280,23 @@ export function App() {
     setMedicines(newOrder);
   };
 
-  // Apply a ready-made template
+  // Apply a ready-made template: MERGE with what the doctor already wrote
+  // (existing symptoms/medicines/etc. stay, template entries are added,
+  // duplicates deduped; typed scalar fields are never erased). Patient
+  // info is never touched. See src/lib/templateMerge.js.
   const handleApplyTemplate = (tpl) => {
-    setDiagnosis(tpl.diagnosis || '');
-    setComplaints(tpl.complaints || []);
-    if (tpl.vitals) {
-      setVitals(prev => ({ ...prev, ...tpl.vitals }));
-    }
-    setInvestigations(tpl.investigations || []);
-    setMedicines(tpl.medicines || []);
-    setAdviceList(tpl.advice || []);
-    setNextVisit(tpl.nextVisit || '');
+    const merged = mergeTemplate(
+      { diagnosis, complaints, vitals, investigations, medicines, adviceList, nextVisit, specialNote },
+      tpl
+    );
+    setDiagnosis(merged.diagnosis);
+    setComplaints(merged.complaints);
+    setVitals(merged.vitals);
+    setInvestigations(merged.investigations);
+    setMedicines(merged.medicines);
+    setAdviceList(merged.adviceList);
+    setNextVisit(merged.nextVisit);
+    setSpecialNote(merged.specialNote);
   };
 
   // Reset entire prescription for new patient (Auto-saves current to history if has data)
