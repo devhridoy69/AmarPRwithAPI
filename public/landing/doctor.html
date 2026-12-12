@@ -24,8 +24,10 @@
 <script>
 /* Self-referencing canonical + og:url for THIS profile URL, set before
    render. The old static canonical pointed every profile at /doctor/,
-   which can stop Google indexing the profile itself. Title/meta/OG/
-   JSON-LD are refined by the main script once doctor data loads. */
+   which can stop Google indexing the profile itself. The main script
+   redirects old /doctor/<id> links to the slug URL
+   (/doctor/<name>-<shortid>) and refines canonical/title/meta/OG/
+   JSON-LD to that slug URL once doctor data loads. */
 (function () {
   try {
     var url = window.location.origin + window.location.pathname;
@@ -279,8 +281,38 @@
     if (!/^https?:\/\//i.test(value)) return '';
     return value;
   }
-  function slugifyName(name) {
-    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // SEO-friendly profile slug: doctor name + small unique code, e.g.
+  // /doctor/ahmedur-rahman-shuvo-8hntjw. The code is a deterministic
+  // hash of the doctor's stable id — same doctor, same URL; same-name
+  // doctors still differ. Old /doctor/<id> links redirect here to the
+  // slug URL. IMPORTANT: duplicated in src/data/landingDoctors.js and
+  // public/landing/landing-doctors.js — keep all three in sync.
+  function doctorShortCode(id) {
+    var h = 0x811c9dc5;
+    var s = String(id == null ? '' : id);
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(36).padStart(6, '0').slice(-6);
+  }
+  function slugifyDoctorName(name) {
+    return String(name || '')
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/^\s*(?:dr|doctor)\.?\s+/, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+  function doctorProfileSlug(doc) {
+    var d = doc || {};
+    var code = doctorShortCode(d.id || d.name || 'doctor');
+    var nameSlug = slugifyDoctorName(d.name);
+    return (nameSlug || 'doctor') + '-' + code;
+  }
+  function profilePathFor(doc) {
+    return '/doctor/' + doctorProfileSlug(doc);
   }
   // Appointment portal URL built from the doctor's phone:
   // /login?book=<phone> — the booking view the app accepts (App.jsx
@@ -314,7 +346,8 @@
   function t(key) { return (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.en[key] || key; }
 
   function doctorKey() {
-    // /doctor/<id> (clean URL via vercel routes) or ?doctor=<id> / ?id=<id>
+    // /doctor/<name>-<shortid> (clean URL via vercel routes; old
+    // /doctor/<id> also accepted) or ?doctor=<id> / ?id=<id>
     var path = window.location.pathname || '';
     var m = path.match(/^\/doctor\/([^/?#]+)/);
     if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
@@ -366,11 +399,34 @@
     if (!k) return null;
     for (var i = 0; i < doctors.length; i++) {
       var d = doctors[i];
-      if (String(d.id || '').trim().toLowerCase() === k ||
-          slugifyName(d.name) === k ||
+      if (doctorProfileSlug(d) === k ||
+          String(d.id || '').trim().toLowerCase() === k ||
+          slugifyDoctorName(d.name) === k ||
           String(d.name || '').trim().toLowerCase() === k) return d;
     }
+    // Name edited since the link was shared: the short code suffix
+    // still identifies the doctor; init() then redirects to the
+    // current slug URL.
+    var m = k.match(/-([a-z0-9]{6})$/);
+    if (m) {
+      for (var j = 0; j < doctors.length; j++) {
+        if (doctorShortCode(doctors[j].id || doctors[j].name || 'doctor') === m[1]) return doctors[j];
+      }
+    }
     return null;
+  }
+
+  // Old /doctor/<id> (or ?doctor=) links land on the slug URL so
+  // Google consolidates on one canonical profile address.
+  function maybeRedirectToSlug(doc) {
+    var target = profilePathFor(doc);
+    if (window.location.pathname === target) return false;
+    var q = new URLSearchParams(window.location.search);
+    q.delete('doctor');
+    q.delete('id');
+    var qs = q.toString();
+    window.location.replace(target + (qs ? '?' + qs : '') + window.location.hash);
+    return true;
   }
 
   function categoryText(doc) {
@@ -403,7 +459,7 @@
   // by Google's rendered indexing; server-rendered per-doctor HTML
   // would need an API/edge function — future improvement.)
   function updateSeo(doc) {
-    var url = window.location.origin + window.location.pathname;
+    var url = window.location.origin + profilePathFor(doc);
     var degPart = doc.degrees && doc.degrees.length <= 40 ? ' (' + doc.degrees + ')' : '';
     var title = doc.name + degPart + (doc.specialty ? ' — ' + doc.specialty : '') + ' | Amar Prescription';
     document.title = title;
@@ -674,12 +730,12 @@
           list = SEED_DOCTORS.map(cleanDoctor);
         }
         var doc = findDoctor(list, key);
-        if (doc) showProfile(doc);
+        if (doc) { if (!maybeRedirectToSlug(doc)) showProfile(doc); }
         else showNotFound();
       })
       .catch(function () {
         var doc = findDoctor(SEED_DOCTORS.map(cleanDoctor), key);
-        if (doc) showProfile(doc);
+        if (doc) { if (!maybeRedirectToSlug(doc)) showProfile(doc); }
         else showNotFound();
       });
   }

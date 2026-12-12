@@ -34,7 +34,7 @@ import {
   importFullDatabaseZip
 } from '../lib/fullDatabaseBackup';
 import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } from '../data/plansConfig';
-import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions, normalizeTreatments } from '../data/landingDoctors';
+import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions, normalizeTreatments, doctorProfilePath } from '../data/landingDoctors';
 import { DEFAULT_LANDING_PRICING, normalizeLandingPricing, newLandingPlan } from '../data/landingPricing';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 
@@ -166,7 +166,7 @@ export const AdminPanelModal = ({
     fee: '',
     photoUrl: '',
     appointmentLink: '',
-    // Doctor profile page fields (shown on /doctor/<id>):
+    // Doctor profile page fields (shown on /doctor/<name>-<shortid>):
     degrees: '',
     treatments: '',
     chamberName: '',
@@ -1017,7 +1017,7 @@ export const AdminPanelModal = ({
       photoUrl: landingDoctorForm.photoUrl.trim(),
       appointmentLink: finalAppointmentLink,
       // Doctor profile page fields (edited below in this modal, shown on
-      // the public profile page /doctor/<id>).
+      // the public profile page /doctor/<name>-<shortid>).
       degrees: landingDoctorForm.degrees.trim(),
       treatments: normalizeTreatments(landingDoctorForm.treatments),
       chamberName: landingDoctorForm.chamberName.trim(),
@@ -1733,6 +1733,12 @@ export const AdminPanelModal = ({
                         <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                           <Clock className="w-3 h-3 text-slate-500" />
                           <span>{doc.hours || '—'}</span>
+                        </div>
+                        <div className="text-[11px] text-teal-300 flex items-center gap-1.5 min-w-0">
+                          <span aria-hidden="true">👤</span>
+                          <a href={doctorProfilePath(doc)} target="_blank" rel="noopener noreferrer" className="truncate hover:underline" title={doctorProfilePath(doc)}>
+                            {doctorProfilePath(doc)}
+                          </a>
                         </div>
                         {doc.appointmentLink ? (
                           <div className="text-[11px] text-teal-300 flex items-center gap-1.5 min-w-0">
@@ -3995,7 +4001,7 @@ export const AdminPanelModal = ({
               </div>
 
               {/* Doctor profile page fields — shown on the public profile
-                  page (/doctor/<id>) that opens when a patient clicks the
+                  page (/doctor/<name>-<shortid>) that opens when a patient clicks the
                   doctor's name on the landing page. All optional. */}
               <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-3">
                 <div className="font-bold text-teal-800 text-[11px]">ডাক্তারের প্রোফাইল (Profile page — নামে ক্লিক করলে এই তথ্যগুলো দেখাবে)</div>

@@ -52,7 +52,8 @@
 //   phone        — optional contact phone (shown on the profile page;
 //                the landing-page booking number stays 01780-960370)
 //                These five profile fields are edited in the Admin Panel
-//                and shown on the public profile page (/doctor/<id>).
+//                and shown on the public profile page
+//                (/doctor/<name>-<shortid>, see doctorProfileSlug).
 //                Old records without them keep working (empty strings).
 //
 // Category shape: { id, label, labelBn } — label is English, labelBn Bangla.
@@ -102,6 +103,49 @@ export function normalizeTreatments(value) {
     if (out.length >= 30) break;
   }
   return out;
+}
+
+// ---- Doctor profile URL slug (/doctor/<name>-<shortid>) ----
+// SEO-friendly profile link: the doctor's name plus a small unique
+// code, e.g. /doctor/ahmedur-rahman-shuvo-8hntjw. The code is a
+// deterministic hash of the doctor's stable id, so the same doctor
+// always gets the same URL (no stored slug, no migration) and two
+// doctors with the same name still get different URLs. Old
+// /doctor/<id> links keep working — the profile page redirects them
+// to the slug URL. IMPORTANT: this algorithm is duplicated in
+// public/landing/landing-doctors.js and public/landing/doctor.html
+// (plain scripts, no imports) — keep all three in sync.
+export function doctorShortCode(id) {
+  // FNV-1a 32-bit hash of the id, base36, last 6 chars.
+  let h = 0x811c9dc5;
+  const s = String(id == null ? '' : id);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36).padStart(6, '0').slice(-6);
+}
+
+export function slugifyDoctorName(name) {
+  return String(name || '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/^\s*(?:dr|doctor)\.?\s+/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function doctorProfileSlug(doc) {
+  const d = doc || {};
+  const code = doctorShortCode(d.id || d.name || 'doctor');
+  const nameSlug = slugifyDoctorName(d.name);
+  // Bangla-only (or otherwise non-Latin) name: id-based fallback.
+  return (nameSlug || 'doctor') + '-' + code;
+}
+
+export function doctorProfilePath(doc) {
+  return '/doctor/' + doctorProfileSlug(doc);
 }
 
 // ---- Chamber sessions: one doctor, several sessions a day ----

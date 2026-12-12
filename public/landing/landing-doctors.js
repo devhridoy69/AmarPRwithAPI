@@ -63,7 +63,8 @@
  * fall back to the WhatsApp serial flow.
  *
  * Doctor profile pages: clicking a doctor's NAME in the hero booking
- * card opens that doctor's public profile page (/doctor/<id>, new tab)
+ * card opens that doctor's public profile page
+ * (/doctor/<name>-<shortid>, new tab)
  * — photo, degrees, specialty, chamber name/address, bio, chamber days
  * + sessions, fee, and a Book Appointment button. The profile page reads
  * the same cloud row. In the Our Doctors cards, the NAME and the
@@ -244,7 +245,7 @@
     }
   }
 
-  // ---- Doctor profile pages (/doctor/<id>) ----
+  // ---- Doctor profile pages (/doctor/<name>-<shortid>) ----
   // The three seed doctors' ids, so a name click opens their profile
   // even before the admin has saved anything (no cloud row yet).
   var SEED_DOCTORS = [
@@ -252,17 +253,40 @@
     { id: 'doc-fatima', name: 'Dr. Fatima Wahida' },
     { id: 'doc-kallol', name: 'Dr. Kallol De' }
   ];
-  function slugifyName(name) {
-    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // SEO-friendly profile slug: doctor name + small unique code, e.g.
+  // /doctor/ahmedur-rahman-shuvo-8hntjw. The code is a deterministic
+  // hash of the doctor's stable id — same doctor, same URL; same-name
+  // doctors still differ. Old /doctor/<id> links redirect to the slug
+  // on the profile page. IMPORTANT: duplicated in
+  // src/data/landingDoctors.js and public/landing/doctor.html — keep
+  // all three in sync.
+  function doctorShortCode(id) {
+    var h = 0x811c9dc5;
+    var s = String(id == null ? '' : id);
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(36).padStart(6, '0').slice(-6);
   }
-  // Stable profile URL for a doctor: /doctor/<id>. The id is stable
-  // across edits (the admin modal keeps it), so the link never breaks
-  // when a name is edited. Falls back to a name slug when there is no id.
+  function slugifyDoctorName(name) {
+    return String(name || '')
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/^\s*(?:dr|doctor)\.?\s+/, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+  function doctorProfileSlug(doc) {
+    var d = doc || {};
+    var code = doctorShortCode(d.id || d.name || 'doctor');
+    var nameSlug = slugifyDoctorName(d.name);
+    return (nameSlug || 'doctor') + '-' + code;
+  }
   function profileUrlFor(doc) {
     if (!doc) return '/';
-    var id = String(doc.id || '').trim();
-    if (!id) id = slugifyName(doc.name) || 'doctor';
-    return '/doctor/' + encodeURIComponent(id);
+    return '/doctor/' + doctorProfileSlug(doc);
   }
   function doctorByIdOrName(key) {
     var k = String(key || '').trim().toLowerCase();
@@ -272,12 +296,13 @@
       var d = list[i];
       if (String(d.id || '').trim().toLowerCase() === k ||
           String(d.name || '').trim().toLowerCase() === k ||
-          slugifyName(d.name) === k) return d;
+          slugifyDoctorName(d.name) === k ||
+          doctorProfileSlug(d) === k) return d;
     }
     return null;
   }
   // Bind name clicks. Hero booking-card names open the doctor's profile
-  // page (/doctor/<id>); Our Doctors card names open the doctor's
+  // page (/doctor/<name>-<shortid>); Our Doctors card names open the doctor's
   // appointment portal instead (same target as the calendar/plus icon).
   // Idempotent (guarded by _profileBound). Managed Our Doctors cards
   // already carry a real <a> (built by buildCard); baked-in cards have
@@ -290,7 +315,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('.book-doc'), function (row) {
       var nameEl = row.querySelector('.book-info b');
       if (!nameEl || nameEl._profileBound) return;
-      var doc = doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
+      // Managed rows carry their own record (_landingDoctor) — prefer
+      // it over name lookup so two same-name doctors open their own
+      // slug profile, not the first match's.
+      var doc = row._landingDoctor || doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
       if (!doc) return;
       nameEl._profileBound = true;
       nameEl.classList.add('book-name-link');
@@ -299,7 +327,7 @@
       nameEl.addEventListener('click', function (ev) {
         ev.stopPropagation();
         ev.preventDefault();
-        var live = doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
+        var live = row._landingDoctor || doctorByName(nameEl.textContent) || doctorByIdOrName(nameEl.textContent);
         window.open(profileUrlFor(live || doc), '_blank', 'noopener');
       });
     });
@@ -482,7 +510,7 @@
     // Doctor's name opens the doctor's appointment portal in a new tab
     // (saved appointment link, else the auto-built /login?book=<phone>
     // portal, else WhatsApp) — same target as the calendar/plus icon.
-    // The profile page (/doctor/<id>) is still reached from the hero
+    // The profile page (/doctor/<name>-<shortid>) is still reached from the hero
     // booking card's name link.
     var nameA = document.createElement('a');
     nameA.className = 'doctor-name-link';
@@ -699,7 +727,7 @@
   // Wire the booking target into the hero booking card and keep the
   // Book Serial button in step. Runs after the managed list arrives.
   // Name clicks are NOT handled here — bindProfileLinks() sends them to
-  // the doctor's profile page (/doctor/<id>). Any other click on the
+  // the doctor's profile page (/doctor/<name>-<shortid>). Any other click on the
   // row keeps the page's own behaviour (select the doctor) and Book
   // opens the doctor's booking target — saved appointment link, else
   // the auto-built appointment portal (/login?book=<phone>), else
