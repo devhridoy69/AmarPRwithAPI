@@ -1616,13 +1616,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   </p>
                   <div className="flex items-center gap-4 text-xs font-semibold text-teal-300 pt-1">
                     <span>📞 Helpdesk: 01780-960370</span>
-                    <span>🌐 amarprwithapi.vercel.app</span>
+                    <span>🌐 www.amarprescription.top</span>
                   </div>
                 </div>
 
                 <div className="shrink-0">
                   <a
-                    href="https://amarprwithapi.vercel.app"
+                    href="https://www.amarprescription.top"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-2xl text-xs shadow-lg transition-transform hover:scale-105 cursor-pointer"
@@ -1917,12 +1917,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     <span className="font-bold text-slate-900">জরুরী হেল্পডেস্ক ও কাস্টমার কেয়ার:</span> 01780-960370
                   </div>
                   <a
-                    href="https://amarprwithapi.vercel.app"
+                    href="https://www.amarprescription.top"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-4 py-2 bg-teal-800 hover:bg-teal-900 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors"
                   >
-                    <span>amarprwithapi.vercel.app</span>
+                    <span>www.amarprescription.top</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>

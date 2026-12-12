@@ -8,21 +8,39 @@ Disallow: /*?id=*
 # Explicitly Allow Major Search & AI Crawlers (Google, Bing, OpenAI, Perplexity, Anthropic)
 User-agent: Googlebot
 Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
 
 User-agent: Bingbot
 Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
 
 User-agent: GPTBot
 Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
 
 User-agent: Applebot
 Allow: /
+Disallow: /admin
+Disallow: /*?rx=*
+Disallow: /*?id=*
 
 # Host & Sitemap
 Sitemap: https://www.amarprescription.top/sitemap.xml
