@@ -107,6 +107,11 @@ export function App() {
 
   const [isDoctorAssistantModalOpen, setIsDoctorAssistantModalOpen] = useState(false);
   const [todayQueue, setTodayQueue] = useState([]);
+  // Serial ids cancelled by deleting today's prescription record. The 7s
+  // queue poll re-fetches from cloud; if that fetch lands before the
+  // cancel write does, it would briefly resurrect the serial (and its
+  // fee in Today's Collection). Remembering the ids keeps it cancelled.
+  const cancelledQueueIdsRef = useRef(new Set());
   const [appUpdates, setAppUpdates] = useState([]);
   const [isUpdatesModalOpen, setIsUpdatesModalOpen] = useState(false);
   const [lastSeenUpdateId, setLastSeenUpdateId] = useState(() => {
@@ -356,7 +361,9 @@ export function App() {
     const syncQueue = async () => {
       try {
         const list = await fetchAppointmentsFromCloud(docPhone, getTodayDateString());
-        setTodayQueue(list);
+        setTodayQueue(list.map(item =>
+          cancelledQueueIdsRef.current.has(item.id) ? { ...item, status: 'cancelled' } : item
+        ));
       } catch (e) {}
     };
 
@@ -485,9 +492,20 @@ export function App() {
         const cloudData = await fetchPrescriptionsFromCloud(currentUser?.phone);
         if (cloudData && cloudData.length > 0) {
           const docKey = getDoctorStorageKey(currentUser?.phone);
-          setPatientRecords(cloudData);
+          let deletedIds = new Set();
           try {
-            localStorage.setItem(docKey, JSON.stringify(cloudData));
+            deletedIds = new Set(JSON.parse(
+              localStorage.getItem(`amar_rx_deleted_records_${String(currentUser?.phone || '').replace(/\s+/g, '')}`) || '[]'
+            ));
+          } catch {}
+          const visibleData = cloudData.filter(r => !deletedIds.has(String(r.id)));
+          // Retry the cloud delete for tombstoned rows still present.
+          cloudData.forEach(r => {
+            if (deletedIds.has(String(r.id))) deletePrescriptionFromCloud(r.id);
+          });
+          setPatientRecords(visibleData);
+          try {
+            localStorage.setItem(docKey, JSON.stringify(visibleData));
           } catch (e) {}
         }
 
@@ -871,6 +889,7 @@ export function App() {
 
   // Delete a patient record from history and Supabase cloud
   const handleDeleteRecord = (recordId) => {
+    const deletedRecord = patientRecords.find(r => r.id === recordId);
     // Functional update so a stale closure can never resurrect/drop other
     // records, and persist under THIS doctor's storage key (the generic
     // 'amar_rx_records' key left the doctor's cached list untouched, so a
@@ -883,6 +902,81 @@ export function App() {
       return updated;
     });
     deletePrescriptionFromCloud(recordId);
+    // Tombstone the id so a failed/offline cloud delete cannot resurrect
+    // the record (and its fee) on the next load; load retries the delete.
+    try {
+      const tombKey = `amar_rx_deleted_records_${String(currentUser?.phone || '').replace(/\s+/g, '')}`;
+      const tomb = JSON.parse(localStorage.getItem(tombKey) || '[]');
+      if (!tomb.includes(String(recordId))) tomb.push(String(recordId));
+      localStorage.setItem(tombKey, JSON.stringify(tomb.slice(-500)));
+    } catch {}
+
+    // Deleting TODAY's record must also minus its fee from Today's
+    // Collection. The collection counts today's records PLUS unmatched
+    // serial/queue entries, so removing only the record made the
+    // patient's serial "unmatched" and its fee was counted again via
+    // the queue (10 x 500 stayed 5000 after deleting one). Cancelling
+    // the matching serial is the consistent semantics: the visit is
+    // removed, so its serial is removed too. Serial-only patients (fee
+    // paid, no prescription yet) are untouched and still counted, and a
+    // same-day re-prescription still counts via its new record.
+    const recordDate = deletedRecord?.date || deletedRecord?.patient?.date || '';
+    const todayStr = getTodayDateString();
+    const docPhone = currentUser?.phone || doctor?.phone;
+    if (deletedRecord && recordDate === todayStr && docPhone) {
+      const normPhone = (v) => {
+        let d = String(v || '').replace(/\D/g, '');
+        if (d.length === 13 && d.startsWith('880')) d = '0' + d.slice(3);
+        return d;
+      };
+      const normName = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const recPhone = normPhone(deletedRecord.patient?.phone);
+      const recName = normName(deletedRecord.patient?.name);
+      const recFee = Number(deletedRecord.patient?.visitFee ?? deletedRecord.visitFee);
+      // Best single match: must agree on phone/name where both sides
+      // have them (siblings sharing a phone must not cancel each
+      // other), prefer both-fields match, then a completed serial (the
+      // one this prescription came from), then equal fee.
+      const findSerialMatch = (list) => {
+        let best = null;
+        let bestScore = -1;
+        (list || []).forEach(item => {
+          const qDate = item.appointmentDate || item.date || todayStr;
+          if (qDate !== todayStr) return;
+          if (item.status === 'cancelled' || item.status === 'canceled') return;
+          const qPhone = normPhone(item.phone);
+          const qName = normName(item.patientName);
+          const phoneMatch = Boolean(recPhone && qPhone && recPhone === qPhone);
+          const nameMatch = Boolean(recName && qName && recName === qName);
+          if (!phoneMatch && !nameMatch) return;
+          if (recPhone && qPhone && !phoneMatch) return;
+          if (recName && qName && !nameMatch) return;
+          let score = (phoneMatch && nameMatch) ? 4 : phoneMatch ? 3 : 2;
+          if (item.status === 'completed') score += 2;
+          else if (item.status === 'in_consultation') score += 1;
+          if (!Number.isNaN(recFee) && Number(item.visitFee) === recFee) score += 1;
+          if (score > bestScore) { bestScore = score; best = item; }
+        });
+        return best;
+      };
+      const cancelSerial = (item) => {
+        if (!item?.id) return;
+        cancelledQueueIdsRef.current.add(item.id);
+        setTodayQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'cancelled' } : q));
+        updateAppointmentStatusInCloud(item.id, 'cancelled', docPhone, todayStr);
+      };
+      const stateMatch = findSerialMatch(todayQueue);
+      if (stateMatch) {
+        cancelSerial(stateMatch);
+      } else {
+        // Serial may exist in cloud but not yet in local state (poll
+        // lag / another device); check there so it cannot resurrect
+        // the fee on the next sync.
+        fetchAppointmentsFromCloud(docPhone, todayStr)
+          .then(list => cancelSerial(findSerialMatch(list)))
+          .catch(() => {});
+      }
+    }
 
     // If currently editing this record, reset editing state
     if (editingRecordId === recordId) {
