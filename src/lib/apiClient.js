@@ -1,3 +1,5 @@
+import { authHeaders, clearAuthToken, getActiveAuthRole } from './authToken';
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 const CHAINABLE_METHODS = [
@@ -49,19 +51,33 @@ class ApiQueryBuilder {
 
   _execute() {
     if (!this._promise) {
-      const headers = { 'Content-Type': 'application/json' };
-      if (isAdminSessionActive()) {
-        headers['x-admin-request'] = 'true';
-      }
+      const doFetch = (withToken) => {
+        const headers = { 'Content-Type': 'application/json' };
+        if (isAdminSessionActive()) {
+          headers['x-admin-request'] = 'true';
+        }
+        if (withToken) Object.assign(headers, authHeaders());
+        return fetch(`${API_BASE_URL}/api/db/query`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            table: this._table,
+            operations: this._operations
+          })
+        });
+      };
 
-      this._promise = fetch(`${API_BASE_URL}/api/db/query`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          table: this._table,
-          operations: this._operations
+      this._promise = doFetch(true)
+        .then(async (res) => {
+          // Expired/invalid token: drop it and retry once tokenless.
+          // Dual-mode legacy path then succeeds; never kick the doctor out
+          // mid-chamber over a stale token.
+          if ((res.status === 401 || res.status === 403) && authHeaders().Authorization) {
+            clearAuthToken(getActiveAuthRole() || undefined);
+            return doFetch(false);
+          }
+          return res;
         })
-      })
         .then(async (res) => {
           const json = await res.json().catch(() => null);
           if (!res.ok) {

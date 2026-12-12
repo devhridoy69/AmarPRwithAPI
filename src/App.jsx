@@ -44,6 +44,7 @@ import {
   saveDoctorUsageCountToCloud,
   fetchAppUpdatesFromCloud
 } from './lib/supabase';
+import { clearAuthToken } from './lib/authToken';
 import { 
   downloadMedicinesForOffline, 
   queuePendingPrescription, 
@@ -1410,8 +1411,10 @@ export function App() {
       ? 30 * 24 * 60 * 60 * 1000 
       : 24 * 60 * 60 * 1000;
 
+    // Never persist credential material in the session copy.
+    const { password_hash: _ph, password: _pw, ...safeUserData } = userData || {};
     const sessionUser = {
-      ...userData,
+      ...safeUserData,
       rememberMe: remember,
       expiresAt: Date.now() + validityDurationMs
     };
@@ -1531,6 +1534,7 @@ export function App() {
   };
 
   const handleAdminLogout = () => {
+    clearAuthToken('admin');
     setAdminUser(null);
     setIsAdminPanelOpen(false);
     try {
@@ -1539,6 +1543,8 @@ export function App() {
   };
 
   const handleLogout = () => {
+    clearAuthToken('doctor');
+    clearAuthToken('admin');
     setCurrentUser(null);
     setAdminUser(null);
     setPatientRecords([]);

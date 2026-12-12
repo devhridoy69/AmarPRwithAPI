@@ -1,7 +1,29 @@
 import { createApiClient } from './apiClient';
+import { setAuthToken } from './authToken';
 
 // All database requests go securely through /api/db/query (zero Supabase keys in browser)
 export const supabase = createApiClient();
+
+// Phase B: server-side auth first (issues a session token, transparently
+// hashes legacy plaintext passwords). Any failure — AUTH_SECRET not set
+// yet, network, server error — returns null and the caller falls back to
+// the legacy flow, so nobody can be locked out in dual-mode. Existing
+// ID/password always keep working; no forced changes, ever.
+async function serverAuth(path, body) {
+  try {
+    const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+    const res = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json) return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
 
 const ADMIN_PASS_STORAGE_KEY = 'amar_rx_custom_admin_pass';
 const ADMIN_LOCKOUT_KEY = 'amar_rx_admin_lockout';
@@ -152,7 +174,22 @@ export async function updateAdminMasterPassword(currentPassword, newPassword) {
     return { success: false, error: 'নিরাপত্তার স্বার্থে ডিফল্ট "admin" পাসওয়ার্ডটি পুনরায় ব্যবহার করা যাবে না। একটি শক্তিশালী নতুন পাসওয়ার্ড দিন।' };
   }
 
-  // Validate current password against active master password
+  // Phase B server change (stores scrypt hash in sys_admin_auth).
+  const serverChange = await serverAuth('/api/auth/admin-change-password', {
+    currentPassword: cleanCurrent,
+    newPassword: cleanNew
+  });
+  if (serverChange?.success) {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(ADMIN_PASS_STORAGE_KEY);
+        localStorage.removeItem(ADMIN_LOCKOUT_KEY);
+      } catch {}
+    }
+    return { success: true };
+  }
+
+  // Validate current password against active master password (legacy)
   const currentMasterPass = await getMasterAdminPassword();
   if (cleanCurrent !== currentMasterPass) {
     return { success: false, error: 'বর্তমান এডমিন পাসওয়ার্ডটি সঠিক নয়।' };
@@ -1740,6 +1777,11 @@ export async function loginDoctorOnline(phone, password) {
       };
     }
 
+    const serverAdmin = await serverAuth('/api/auth/admin-login', { phone: cleanPhone, password });
+    if (serverAdmin?.success && serverAdmin.token) {
+      setAuthToken('admin', serverAdmin.token);
+      return { success: true, isAdmin: true, doctor: serverAdmin.doctor };
+    }
     const isAdminValid = await isMasterAdmin(phone, password);
     if (isAdminValid) {
       return {
@@ -1761,7 +1803,35 @@ export async function loginDoctorOnline(phone, password) {
     }
   }
 
-  // 1. Try Supabase cloud first
+  // 1a. Phase B server auth (token + transparent hash upgrade). On any
+  // failure fall through to the legacy check below — same password either way.
+  const serverLogin = await serverAuth('/api/auth/login', { phone: cleanPhone, password, remember: true });
+  if (serverLogin?.success && serverLogin.token && serverLogin.doctor) {
+    setAuthToken('doctor', serverLogin.token);
+    const plansMap = await fetchDoctorPlansFromCloud();
+    const planInfo = plansMap[cleanPhone] || {};
+    return {
+      success: true,
+      doctor: {
+        ...serverLogin.doctor,
+        plan: planInfo.plan || serverLogin.doctor.plan || 'free',
+        has_watermark: planInfo.has_watermark !== undefined ? planInfo.has_watermark : serverLogin.doctor.has_watermark,
+        show_footer: planInfo.show_footer !== undefined ? planInfo.show_footer : serverLogin.doctor.show_footer,
+        show_qr: planInfo.show_qr !== undefined ? planInfo.show_qr : serverLogin.doctor.show_qr,
+        can_switch_chambers: planInfo.can_switch_chambers !== undefined ? planInfo.can_switch_chambers : serverLogin.doctor.can_switch_chambers,
+        custom_rx_limit: planInfo.custom_rx_limit !== undefined ? planInfo.custom_rx_limit : serverLogin.doctor.custom_rx_limit
+      }
+    };
+  }
+  if (serverLogin && serverLogin.success === false && (serverLogin.isPending || serverLogin.isRejected || serverLogin.isSuspended || serverLogin.isExpired)) {
+    // Password was correct server-side; account state blocks login.
+    if (serverLogin.isPending) return { success: false, isPending: true, doctor: serverLogin.doctor, error: 'আপনার অ্যাকাউন্টটি এডমিন অনুমোদনের অপেক্ষায় রয়েছে (Pending for Admin Approval)। অনুমোদন পাওয়ার পর প্রবেশ করতে পারবেন।' };
+    if (serverLogin.isRejected) return { success: false, isRejected: true, error: 'আপনার আবেদনটি বাতিল করা হয়েছে। বিস্তারিত জানতে এডমিনের সাথে যোগাযোগ করুন।' };
+    if (serverLogin.isSuspended) return { success: false, error: 'আপনার অ্যাকাউন্টের কার্যকারিতা সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে এডমিনের সাথে যোগাযোগ করুন।' };
+    return { success: false, error: `আপনার অ্যাকাউন্টের মেয়াদের তারিখ (${serverLogin.validUntil}) শেষ হয়েছে। মেয়াদ নবায়ন করতে এডমিনের সাথে যোগাযোগ করুন।` };
+  }
+
+  // 1. Try Supabase cloud first (legacy dual-mode fallback)
   try {
     const { data, error } = await supabase
       .from('doctor_users')
@@ -2042,6 +2112,22 @@ export async function updateUserPassword(phone, currentPassword, newPassword) {
   }
 
   const cleanPhone = phone.trim().replace(/\s+/g, '');
+
+  // 0. Phase B server change (stores scrypt hash). Fall back to legacy.
+  const serverChange = await serverAuth('/api/auth/change-password', {
+    phone: cleanPhone,
+    currentPassword,
+    newPassword
+  });
+  if (serverChange?.success) {
+    const localList = getLocalUsers();
+    const idx = localList.findIndex(u => u.phone === cleanPhone);
+    if (idx >= 0) {
+      localList[idx].password_hash = newPassword;
+      saveLocalUsers(localList);
+    }
+    return { success: true };
+  }
 
   // 1. Verify in Supabase or local
   try {

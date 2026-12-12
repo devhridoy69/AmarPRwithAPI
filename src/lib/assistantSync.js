@@ -1,4 +1,5 @@
 import { supabase, fetchDoctorProfileFromCloud, fetchChamberProfilesFromCloud } from './supabase';
+import { setAuthToken, authHeaders } from './authToken';
 
 // Table name in Supabase
 const APPT_TABLE = 'chamber_appointments';
@@ -56,6 +57,8 @@ export async function getDoctorAssistantPin(doctorPhone) {
 
     if (!error && data?.full_data?.assistant_pin) {
       const cloudPin = String(data.full_data.assistant_pin).trim();
+      // Phase B: PIN may be stored as a scrypt hash — never show/cache that.
+      if (cloudPin.startsWith('scrypt$')) return cached || '••••';
       localStorage.setItem(getPinKey(phone), cloudPin);
       return cloudPin;
     }
@@ -74,7 +77,19 @@ export async function setDoctorAssistantPin(doctorPhone, newPin) {
 
   localStorage.setItem(getPinKey(phone), cleanPinStr);
 
-  // Sync to Supabase doctor_users
+  // Phase B: store hashed via server when a doctor token is available.
+  try {
+    const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+    const res = await fetch(`${base}/api/auth/assistant-pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ pin: cleanPinStr })
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.success) return true;
+  } catch {}
+
+  // Sync to Supabase doctor_users (legacy dual-mode fallback)
   try {
     const { data: existing } = await supabase
       .from('doctor_users')
@@ -262,6 +277,23 @@ export async function verifyAssistantLogin(doctorPhone, assistantPin) {
   if (!inputPin) {
     return { success: false, error: 'সহকারী পিন (PIN) কোড প্রদান করুন।' };
   }
+
+  // Phase B server PIN check (lockout + transparent hash upgrade + token).
+  // Any failure falls back to the legacy check below; same PIN either way.
+  try {
+    const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+    const res = await fetch(`${base}/api/auth/assistant-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, pin: inputPin })
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.success && json.token) {
+      setAuthToken('assistant', json.token);
+      const doctorInfo = await fetchDoctorInfoForAssistant(phone);
+      return { success: true, doctor: doctorInfo || json.doctor };
+    }
+  } catch {}
 
   const doctorInfo = await fetchDoctorInfoForAssistant(phone);
 

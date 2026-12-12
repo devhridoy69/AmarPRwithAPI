@@ -1,4 +1,5 @@
 import { createApiClient } from './apiClient';
+import { authHeaders } from './authToken';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const supabase = createApiClient();
@@ -9,7 +10,7 @@ const codeKey = (phone) => `amar_rx_booking_code_${cleanPhone(phone)}`;
 async function post(path, body) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(body)
   });
   const json = await res.json().catch(() => ({}));
@@ -166,7 +167,7 @@ export function sendSmsNotification({ doctorPhone, type, to, vars }) {
     if (!doctorPhone || !to) return;
     fetch(`${API_BASE_URL}/api/sms/send`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ doctorPhone: cleanPhone(doctorPhone), type, to, vars })
     }).catch(() => {});
   } catch {}
@@ -190,7 +191,7 @@ export function triggerAutoFollowupCheck(doctorPhone) {
     if (!p) return;
     fetch(`${API_BASE_URL}/api/sms/followup/auto-check`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ doctorPhone: p })
     }).catch(() => {});
   } catch {}

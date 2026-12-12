@@ -8,6 +8,13 @@ import {
   createRateLimiter,
   validateGatewayOperations
 } from './security.js';
+import {
+  registerAuthRoutes,
+  getTokenClaims,
+  isEnforceMode,
+  authorizeGateway,
+  sanitizeGatewayResult
+} from './auth.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -28,6 +35,9 @@ app.use(
 );
 
 const gatewayRateLimited = createRateLimiter();
+
+// Dual-mode visibility: count legacy (tokenless, non-public) gateway calls.
+const legacyGatewayHits = { count: 0, lastLogAt: 0 };
 
 // Support large JSON payloads (e.g. Full Database ZIP restore batches)
 app.use(express.json({ limit: '15mb' }));
@@ -137,23 +147,79 @@ app.post('/api/db/query', async (req, res) => {
       });
     }
 
-    // Protect catalog tables from unauthorized public deletes/updates
-    if (READ_ONLY_CATALOG_TABLES.has(table)) {
-      const hasMutation = operations.some((op) =>
-        ['insert', 'upsert', 'update', 'delete'].includes(op?.method)
-      );
-      if (hasMutation) {
-        const adminHeader = req.headers['x-admin-request'];
-        if (adminHeader !== 'true') {
-          return res.status(403).json({
-            data: null,
-            error: { message: 'Write access to catalog table requires admin privileges.' }
-          });
-        }
+    // Phase B auth (dual-mode): a valid token scopes the caller to its own
+    // rows; no token still works as legacy until AUTH_ENFORCE=1, but is
+    // counted/logged so we can see when every live flow sends a token.
+    const claims = getTokenClaims(req);
+    const enforce = isEnforceMode();
+    const authz = authorizeGateway({ table, operations, claims, enforce });
+    if (!authz.allowed) {
+      return res.status(403).json({
+        data: null,
+        error: { message: 'Not authorized for this data.', code: authz.reason }
+      });
+    }
+    if (!claims && !authz.public) {
+      legacyGatewayHits.count += 1;
+      const now = Date.now();
+      if (now - legacyGatewayHits.lastLogAt > 60 * 1000) {
+        legacyGatewayHits.lastLogAt = now;
+        // Table + method only — never patient data or payloads.
+        console.warn(
+          `[gateway] legacy unauthenticated calls (dual-mode): total=${legacyGatewayHits.count} last=${table}:${operations.map((o) => o?.method).join(',')}`
+        );
+      }
+    }
+
+    // Protect catalog tables from unauthorized public deletes/updates.
+    // Admin token is the real credential; the legacy header only counts in
+    // dual-mode.
+    if (READ_ONLY_CATALOG_TABLES.has(table) && isMutation) {
+      const okAdmin =
+        claims?.role === 'admin' || (!enforce && req.headers['x-admin-request'] === 'true');
+      if (!okAdmin) {
+        return res.status(403).json({
+          data: null,
+          error: { message: 'Write access to catalog table requires admin privileges.' }
+        });
       }
     }
 
     const db = getServerSupabase();
+
+    // Ownership check for by-id mutations the pure predicate cannot scope:
+    // doctor/assistant deleting a prescription or changing an appointment
+    // by id must own that row.
+    if (claims && claims.role !== 'admin' && isMutation) {
+      const idEq = operations.find((op) => op?.method === 'eq' && op.args?.[0] === 'id')?.args?.[1];
+      const phone = String(claims.phone || '').trim().replace(/\s+/g, '');
+      if (table === 'prescriptions' && idEq !== undefined && !String(idEq).startsWith('sys_') && !String(idEq).startsWith('appt_')) {
+        const { data: row } = await db
+          .from('prescriptions')
+          .select('full_data')
+          .eq('id', String(idEq))
+          .maybeSingle();
+        if (row && String(row.full_data?.doctorPhone || '').trim().replace(/\s+/g, '') !== phone) {
+          return res.status(403).json({
+            data: null,
+            error: { message: 'Not authorized for this data.', code: 'prescriptions_not_own' }
+          });
+        }
+      }
+      if (table === 'chamber_appointments' && idEq !== undefined) {
+        const { data: row } = await db
+          .from('chamber_appointments')
+          .select('doctor_phone')
+          .eq('id', String(idEq))
+          .maybeSingle();
+        if (row && String(row.doctor_phone || '').trim().replace(/\s+/g, '') !== phone) {
+          return res.status(403).json({
+            data: null,
+            error: { message: 'Not authorized for this data.', code: 'appointments_not_own' }
+          });
+        }
+      }
+    }
     let query = db.from(table);
 
     for (const op of operations) {
@@ -172,7 +238,7 @@ app.post('/api/db/query', async (req, res) => {
 
     const result = await query;
     return res.status(200).json({
-      data: result.data ?? null,
+      data: sanitizeGatewayResult(table, result.data ?? null, claims, enforce),
       error: result.error ? { message: result.error.message, code: result.error.code } : null,
       count: result.count ?? null
     });
@@ -185,6 +251,7 @@ app.post('/api/db/query', async (req, res) => {
   }
 });
 
+registerAuthRoutes(app, getServerSupabase);
 registerSmsRoutes(app, getServerSupabase);
 
 export default app;
