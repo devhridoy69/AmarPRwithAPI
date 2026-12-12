@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "top.amarprescription.app",
+      "sha256_cert_fingerprints": [
+        "A8:D4:45:34:F2:FA:8F:0B:74:EA:9C:5F:9C:77:B9:7D:38:E6:6B:D7:1C:A8:39:25:6E:DE:80:54:B9:50:DA:6B"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "top.amarprescription.assistant",
+      "sha256_cert_fingerprints": [
+        "A8:D4:45:34:F2:FA:8F:0B:74:EA:9C:5F:9C:77:B9:7D:38:E6:6B:D7:1C:A8:39:25:6E:DE:80:54:B9:50:DA:6B"
+      ]
+    }
+  }
+]
