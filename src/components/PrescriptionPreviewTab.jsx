@@ -1,17 +1,23 @@
-import React, { useMemo, useState } from 'react';
-import { Printer, X, Eye } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Printer, X, Eye, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import PrescriptionPreview from './PrescriptionPreview';
 import { FONT_PAIR_PRESETS } from '../data/fontPresets';
 import {
   readPreviewTabPayload,
   removePreviewTabPayload,
+  isPreviewPrintSaveResult,
+  PREVIEW_PRINT_SAVE_REQUEST,
 } from '../lib/prescriptionPreviewTab';
 
 // Standalone page for /login?preview=<token> — opened in a NEW TAB by the
-// workspace "Preview" button. It only renders the unsaved prescription
-// handed over via localStorage on this device: no login gate, no cloud
-// fetch, no save, no collection/serial counting. Closing the tab returns
-// to the untouched form.
+// workspace "Preview" button. It renders the unsaved prescription handed
+// over via localStorage on this device: no login gate, no cloud fetch.
+//
+// "Print and Save" here asks the workspace tab (window.opener) to run its
+// EXISTING save path — database/cloud save, serial, collection, Rx ID/QR
+// and form clear behave exactly like the normal Print and Save button —
+// then this tab prints the saved prescription. If the main tab is closed,
+// it says clearly that nothing was saved instead of pretending.
 export const PrescriptionPreviewTab = () => {
   const token = useMemo(() => {
     try {
@@ -21,18 +27,108 @@ export const PrescriptionPreviewTab = () => {
     }
   }, []);
 
-  const [data] = useState(() => {
+  const [data, setData] = useState(() => {
     try {
       return readPreviewTabPayload(window.localStorage, token);
     } catch {
       return null;
     }
   });
+  // idle | saving | saved | error
+  const [status, setStatus] = useState('idle');
+  const [message, setMessage] = useState('');
+  const timeoutRef = useRef(null);
+  const savingRef = useRef(false); // synchronous double-click guard
 
   const selectedFont = useMemo(() => {
     if (!data?.fontId) return null;
     return FONT_PAIR_PRESETS.find((f) => f.id === data.fontId) || null;
   }, [data]);
+
+  useEffect(() => {
+    const listener = (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (!isPreviewPrintSaveResult(event.data, token)) return;
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+      const result = event.data;
+      savingRef.current = false;
+      if (result.ok) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                patient: { ...(prev.patient || {}), rxId: result.rxId || prev.patient?.rxId },
+                currentUser: prev.currentUser
+                  ? { ...prev.currentUser, show_qr: result.showQr }
+                  : prev.currentUser,
+              }
+            : prev
+        );
+        setStatus('saved');
+        setMessage('সেভ হয়েছে। প্রিন্ট হচ্ছে… / Saved. Printing…');
+        removePreviewTabPayload(window.localStorage, token);
+        // Let the saved Rx ID / QR render, then print from this tab.
+        setTimeout(() => window.print(), 400);
+      } else {
+        setStatus('error');
+        setMessage(
+          result.reason === 'form-changed'
+            ? 'মূল পেজে লেখা বদলানো হয়েছে, তাই এখান থেকে সেভ করা হয়নি। মূল পেজ থেকে আবার Preview খুলুন অথবা ওখানেই Print and Save চাপুন। / The form was changed in the main tab, so nothing was saved from here. Open Preview again or use Print and Save in the main tab.'
+            : 'সেভ করা যায়নি। মূল পেজে গিয়ে Print and Save চাপুন। / Could not save. Please use Print and Save in the main tab.'
+        );
+      }
+    };
+    window.addEventListener('message', listener);
+    return () => {
+      window.removeEventListener('message', listener);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, [token]);
+
+  const handlePrintAndSave = () => {
+    if (status === 'saving' || savingRef.current) return; // double-click cannot save twice
+    savingRef.current = true;
+    if (status === 'saved') {
+      savingRef.current = false;
+      window.print(); // reprint the already-saved prescription
+      return;
+    }
+    if (!window.opener || window.opener.closed) {
+      savingRef.current = false;
+      setStatus('error');
+      setMessage(
+        'মূল পেজের ট্যাবটি বন্ধ হয়ে গেছে, তাই এখান থেকে সেভ করা যাবে না। মূল পেজে গিয়ে Print and Save চাপুন। / The main tab is closed, so this cannot save. Please use Print and Save in the main tab.'
+      );
+      return;
+    }
+    setStatus('saving');
+    setMessage('সেভ হচ্ছে… / Saving…');
+    try {
+      window.opener.postMessage(
+        { type: PREVIEW_PRINT_SAVE_REQUEST, token },
+        window.location.origin
+      );
+    } catch {
+      savingRef.current = false;
+      setStatus('error');
+      setMessage('সেভ করা যায়নি। মূল পেজে গিয়ে Print and Save চাপুন। / Could not save. Please use Print and Save in the main tab.');
+      return;
+    }
+    timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null;
+      savingRef.current = false;
+      setStatus((prev) => {
+        if (prev !== 'saving') return prev;
+        setMessage(
+          'মূল পেজ থেকে উত্তর পাওয়া যায়নি, তাই সেভ হয়েছে কিনা নিশ্চিত নয়। মূল পেজে গিয়ে দেখুন; দরকার হলে ওখানেই Print and Save চাপুন। / No reply from the main tab, so saving is not confirmed. Please check the main tab.'
+        );
+        return 'error';
+      });
+    }, 8000);
+  };
 
   const handleClose = () => {
     removePreviewTabPayload(window.localStorage, token);
@@ -41,7 +137,7 @@ export const PrescriptionPreviewTab = () => {
     // still here (e.g. installed PWA), tell the doctor how to go back.
     setTimeout(() => {
       if (!window.closed) {
-        alert('প্রিভিউ বন্ধ করতে এই ট্যাবটি বন্ধ করুন। আপনার লেখা ফর্মে আগের মতোই আছে।\nClose this tab to go back — your form is unchanged.');
+        alert('প্রিভিউ বন্ধ করতে এই ট্যাবটি বন্ধ করুন।\nClose this tab to go back.');
       }
     }, 300);
   };
@@ -73,21 +169,46 @@ export const PrescriptionPreviewTab = () => {
     <div className="min-h-screen bg-slate-100/70">
       {/* Preview actions toolbar — never printed */}
       <div className="no-print sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200 px-3 sm:px-4 py-2">
-        <div className="max-w-[210mm] mx-auto flex items-center justify-end">
+        <div className="max-w-[210mm] mx-auto flex flex-wrap items-center justify-end gap-2">
+          {message && (
+            <div
+              className={`flex items-center gap-1.5 text-xs font-semibold mr-auto ${
+                status === 'error' ? 'text-red-600' : 'text-teal-700'
+              }`}
+              role="status"
+            >
+              {status === 'saving' && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+              {status === 'saved' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+              {status === 'error' && <AlertTriangle className="w-4 h-4 shrink-0" />}
+              <span>{message}</span>
+            </div>
+          )}
           <div className="flex items-center gap-2">
+            {status === 'error' && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+                title="Print without saving (সেভ ছাড়া প্রিন্ট)"
+              >
+                <Printer className="w-4 h-4" /> Print only / শুধু প্রিন্ট
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => window.print()}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
-              title="Print this preview (does not save)"
+              onClick={handlePrintAndSave}
+              disabled={status === 'saving'}
+              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
+              title="Save to database and print (ডাটাবেসে সেভ করে প্রিন্ট)"
             >
-              <Printer className="w-4 h-4" /> Print
+              <Printer className="w-4 h-4" />
+              {status === 'saved' ? 'Print again / আবার প্রিন্ট' : 'Print and Save'}
             </button>
             <button
               type="button"
               onClick={handleClose}
               className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
-              title="Close preview tab (form stays unchanged)"
+              title="Close preview tab"
             >
               <X className="w-4 h-4" /> Close
             </button>

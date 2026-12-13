@@ -6,6 +6,11 @@ import {
   readPreviewTabPayload,
   removePreviewTabPayload,
   PREVIEW_TAB_TTL_MS,
+  PREVIEW_PRINT_SAVE_REQUEST,
+  PREVIEW_PRINT_SAVE_RESULT,
+  isPreviewPrintSaveRequest,
+  isPreviewPrintSaveResult,
+  previewFormFingerprint,
 } from '../src/lib/prescriptionPreviewTab.js';
 
 const fakeStorage = () => {
@@ -65,4 +70,49 @@ test('creating a preview cleans up expired entries; remove works', () => {
   assert.equal(storage.length, 1);
   removePreviewTabPayload(storage, fresh);
   assert.equal(storage.length, 0);
+});
+
+test('print-and-save messages validate type and token', () => {
+  assert.equal(
+    isPreviewPrintSaveRequest({ type: PREVIEW_PRINT_SAVE_REQUEST, token: 'abc' }),
+    true
+  );
+  assert.equal(isPreviewPrintSaveRequest({ type: 'other', token: 'abc' }), false);
+  assert.equal(
+    isPreviewPrintSaveRequest({ type: PREVIEW_PRINT_SAVE_REQUEST, token: '' }),
+    false
+  );
+  assert.equal(isPreviewPrintSaveRequest(null), false);
+  assert.equal(
+    isPreviewPrintSaveResult(
+      { type: PREVIEW_PRINT_SAVE_RESULT, token: 'abc', ok: true },
+      'abc'
+    ),
+    true
+  );
+  assert.equal(
+    isPreviewPrintSaveResult(
+      { type: PREVIEW_PRINT_SAVE_RESULT, token: 'xyz', ok: true },
+      'abc'
+    ),
+    false
+  );
+});
+
+test('form fingerprint changes when the form is edited after preview', () => {
+  const form = {
+    patient: { name: 'Patient A', rxId: 'RX-1' },
+    medicines: [{ brandName: 'Napa' }],
+    adviceList: ['Rest'],
+  };
+  const before = previewFormFingerprint(form);
+  assert.equal(previewFormFingerprint({ ...form }), before);
+  assert.notEqual(
+    previewFormFingerprint({ ...form, medicines: [{ brandName: 'Seclo' }] }),
+    before
+  );
+  assert.notEqual(
+    previewFormFingerprint({ ...form, patient: { name: 'Patient B', rxId: 'RX-1' } }),
+    before
+  );
 });

@@ -9,6 +9,45 @@
 export const PREVIEW_TAB_KEY_PREFIX = 'amar_rx_preview_tab_';
 export const PREVIEW_TAB_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
+// Preview tab -> workspace tab: "Print and Save" request. The workspace
+// (opener) runs its EXISTING save path, so saving/serial/collection/Rx ID
+// behaviour is identical to the normal Print and Save button — the preview
+// tab itself never writes to the database.
+export const PREVIEW_PRINT_SAVE_REQUEST = 'amar-preview-print-save';
+export const PREVIEW_PRINT_SAVE_RESULT = 'amar-preview-print-save-result';
+
+export const isPreviewPrintSaveRequest = (data) =>
+  Boolean(
+    data &&
+      data.type === PREVIEW_PRINT_SAVE_REQUEST &&
+      typeof data.token === 'string' &&
+      data.token.length > 0
+  );
+
+export const isPreviewPrintSaveResult = (data, token) =>
+  Boolean(
+    data &&
+      data.type === PREVIEW_PRINT_SAVE_RESULT &&
+      typeof data.token === 'string' &&
+      data.token === token
+  );
+
+// Fingerprint of the form as it was when Preview was opened. If the doctor
+// edits the form afterwards, preview Print and Save must not silently save
+// different content than what the preview shows.
+export const previewFormFingerprint = (form = {}) =>
+  JSON.stringify({
+    patient: form.patient || {},
+    complaints: form.complaints || [],
+    vitals: form.vitals || {},
+    diagnosis: form.diagnosis || '',
+    investigations: form.investigations || [],
+    medicines: form.medicines || [],
+    adviceList: form.adviceList || [],
+    nextVisit: form.nextVisit || '',
+    specialNote: form.specialNote || '',
+  });
+
 const randomToken = () => {
   try {
     const bytes = new Uint8Array(16);

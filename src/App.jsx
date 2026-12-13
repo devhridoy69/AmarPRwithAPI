@@ -13,7 +13,12 @@ const DashboardModal = lazy(() => import('./components/DashboardModal'));
 import { sendSmsNotification, computeFollowUpDueDate, triggerAutoFollowupCheck } from './lib/smsClient';
 import { mergeTemplate } from './lib/templateMerge';
 import { generateRxId } from './lib/rxId';
-import { createPreviewTabPayload } from './lib/prescriptionPreviewTab';
+import {
+  createPreviewTabPayload,
+  isPreviewPrintSaveRequest,
+  PREVIEW_PRINT_SAVE_RESULT,
+  previewFormFingerprint,
+} from './lib/prescriptionPreviewTab';
 const AdminPanelModal = lazy(() => import('./components/AdminPanelModal'));
 const PublicPrescriptionView = lazy(() => import('./components/PublicPrescriptionView'));
 const PricingModal = lazy(() => import('./components/PricingModal'));
@@ -1342,8 +1347,8 @@ export function App() {
   // persistence, cloud sync, history, follow-up date, usage counting, SMS
   // and queue completion — save-only just skips window.print(), then the
   // form clears exactly like after printing.
-  const handleSavePrescription = ({ print = true } = {}) => {
-    if (saveInProgressRef.current) return; // double-click cannot save twice
+  const handleSavePrescription = ({ print = true, onSaved = null } = {}) => {
+    if (saveInProgressRef.current) return null; // double-click cannot save twice
     saveInProgressRef.current = true;
     const releaseSaveLock = () => { saveInProgressRef.current = false; };
     const perms = getPlanPermissions(currentUser?.plan);
@@ -1384,7 +1389,8 @@ export function App() {
     if (!print) {
       handleNewPrescription(true);
       setTimeout(releaseSaveLock, 600);
-      return;
+      if (onSaved) onSaved(savedRecord);
+      return savedRecord;
     }
 
     const meta = document.querySelector('meta[name="viewport"]');
@@ -1412,6 +1418,10 @@ export function App() {
   // (30-minute expiry, rxId stripped so no QR/Rx link is shown for an
   // unsaved prescription). window.open runs synchronously in the click
   // handler so tablet/phone Chrome popup blockers allow the tab.
+  // Preview tabs opened from this workspace: token -> form fingerprint +
+  // saved Rx ID once Print and Save has run for that preview.
+  const previewTabsRef = useRef(new Map());
+
   const handlePreviewOnly = () => {
     const token = createPreviewTabPayload(window.localStorage, {
       doctor,
@@ -1440,11 +1450,87 @@ export function App() {
       alert('প্রিভিউ খোলা যায়নি। আবার চেষ্টা করুন।\nCould not open preview. Please try again.');
       return;
     }
+    previewTabsRef.current.set(token, {
+      fingerprint: previewFormFingerprint({
+        patient, complaints, vitals, diagnosis, investigations,
+        medicines, adviceList, nextVisit, specialNote,
+      }),
+      savedRxId: null,
+    });
     const previewTab = window.open(`/login?preview=${token}`, '_blank');
     if (!previewTab) {
+      previewTabsRef.current.delete(token);
       alert('ব্রাউজার নতুন ট্যাব খুলতে দেয়নি। এই সাইটের জন্য popup/tab allow করে আবার Preview চাপুন।\nYour browser blocked the new tab. Please allow popups/tabs for this site and tap Preview again.');
     }
   };
+
+  // Preview tab "Print and Save": the preview tab asks THIS workspace tab
+  // (its opener) to save, so the exact existing save path runs — database/
+  // cloud save, serial completion, collection counting, Rx ID/QR, SMS and
+  // form clear behave exactly like the normal Print and Save button. The
+  // only difference: printing happens in the preview tab (with the saved
+  // Rx ID/QR) instead of here. Re-saving an already-saved record updates
+  // the same record (existing dedupe by Rx ID), never double-counts.
+  const handlePreviewPrintSaveRequest = (event) => {
+    if (event.origin !== window.location.origin) return;
+    if (!isPreviewPrintSaveRequest(event.data)) return;
+    const { token } = event.data;
+    const reply = (payload) => {
+      try {
+        event.source?.postMessage(
+          { type: PREVIEW_PRINT_SAVE_RESULT, token, ...payload },
+          event.origin
+        );
+      } catch {}
+    };
+    const entry = previewTabsRef.current.get(token);
+    if (!entry) {
+      reply({ ok: false, reason: 'unknown-preview' });
+      return;
+    }
+    if (entry.savedRxId) {
+      // Already saved from this preview — just let it print again.
+      reply({ ok: true, alreadySaved: true, rxId: entry.savedRxId, showQr: currentUser?.show_qr });
+      return;
+    }
+    const currentFingerprint = previewFormFingerprint({
+      patient, complaints, vitals, diagnosis, investigations,
+      medicines, adviceList, nextVisit, specialNote,
+    });
+    if (currentFingerprint !== entry.fingerprint) {
+      reply({ ok: false, reason: 'form-changed' });
+      return;
+    }
+    let replied = false;
+    const result = handleSavePrescription({
+      print: false,
+      onSaved: (savedRecord) => {
+        replied = true;
+        if (!savedRecord) {
+          reply({ ok: false, reason: 'nothing-to-save' });
+          return;
+        }
+        const rxId = savedRecord.patient?.rxId || patient?.rxId || '';
+        entry.savedRxId = rxId;
+        reply({ ok: true, rxId, showQr: currentUser?.show_qr });
+      },
+    });
+    if (!replied && !result) {
+      // Save lock was busy (another save just ran) — never pretend saved.
+      reply({ ok: false, reason: 'save-busy' });
+    }
+  };
+
+  // Listen once; always call the latest handler (fresh form state).
+  const previewPrintSaveHandlerRef = useRef(null);
+  useEffect(() => {
+    previewPrintSaveHandlerRef.current = handlePreviewPrintSaveRequest;
+  });
+  useEffect(() => {
+    const listener = (event) => previewPrintSaveHandlerRef.current?.(event);
+    window.addEventListener('message', listener);
+    return () => window.removeEventListener('message', listener);
+  }, []);
 
   const handleLoginSuccess = (userData, remember = true) => {
     // 1 Month = 30 days validity if remember me checked, else 1 day session
