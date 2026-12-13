@@ -203,7 +203,7 @@ export const SmsSettingsPanel = ({ currentUser }) => {
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1">Sender ID</label>
-            <input className={input} value={s.sender} onChange={(e) => set({ sender: e.target.value })} placeholder="যেমন: 8809612345678" />
+            <input className={input} value={s.sender} onChange={(e) => set({ sender: e.target.value })} placeholder="" />
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-800 mb-1">API Key {s.hasApiKey && <span className="text-emerald-700">(সংরক্ষিত ✓)</span>}</label>

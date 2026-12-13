@@ -224,7 +224,7 @@ export const AuthModal = ({
                   inputMode="tel"
                   value={loginForm.phone}
                   onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
-                  placeholder="01XXXXXXXXX"
+                  placeholder=""
                   className={inputCls}
                   autoComplete="username"
                 />
@@ -296,7 +296,7 @@ export const AuthModal = ({
                   type="text"
                   value={registerForm.fullName}
                   onChange={(e) => setRegisterForm({ ...registerForm, fullName: e.target.value })}
-                  placeholder="Dr. Full Name"
+                  placeholder=""
                   className={inputCls}
                 />
               </div>
@@ -309,7 +309,7 @@ export const AuthModal = ({
                     inputMode="tel"
                     value={registerForm.phone}
                     onChange={(e) => setRegisterForm({ ...registerForm, phone: e.target.value })}
-                    placeholder="01XXXXXXXXX"
+                    placeholder=""
                     className={inputCls}
                   />
                 </div>
@@ -340,7 +340,7 @@ export const AuthModal = ({
                   type="text"
                   value={registerForm.degrees}
                   onChange={(e) => setRegisterForm({ ...registerForm, degrees: e.target.value })}
-                  placeholder="MBBS, BCS, FCPS..."
+                  placeholder=""
                   className={inputCls}
                 />
               </div>
@@ -352,7 +352,7 @@ export const AuthModal = ({
                     type="text"
                     value={registerForm.specialty}
                     onChange={(e) => setRegisterForm({ ...registerForm, specialty: e.target.value })}
-                    placeholder="Medicine, Pediatrics..."
+                    placeholder=""
                     className={inputCls}
                   />
                 </div>
@@ -362,7 +362,7 @@ export const AuthModal = ({
                     type="text"
                     value={registerForm.bmdcReg}
                     onChange={(e) => setRegisterForm({ ...registerForm, bmdcReg: e.target.value })}
-                    placeholder="A-12345"
+                    placeholder=""
                     className={inputCls}
                   />
                 </div>

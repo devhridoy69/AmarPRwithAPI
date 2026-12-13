@@ -2722,7 +2722,7 @@ export const AdminPanelModal = ({
                     required
                     value={createUserForm.fullName}
                     onChange={(e) => setCreateUserForm({ ...createUserForm, fullName: e.target.value })}
-                    placeholder="e.g. Dr. Md. Rafiqul Islam"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -2736,7 +2736,7 @@ export const AdminPanelModal = ({
                     required
                     value={createUserForm.phone}
                     onChange={(e) => setCreateUserForm({ ...createUserForm, phone: e.target.value })}
-                    placeholder="017XXXXXXXX"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -2764,7 +2764,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={createUserForm.degrees}
                     onChange={(e) => setCreateUserForm({ ...createUserForm, degrees: e.target.value })}
-                    placeholder="MBBS, FCPS"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -2777,7 +2777,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={createUserForm.specialty}
                     onChange={(e) => setCreateUserForm({ ...createUserForm, specialty: e.target.value })}
-                    placeholder="General Physician / Medicine"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -2790,7 +2790,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={createUserForm.bmdcReg}
                     onChange={(e) => setCreateUserForm({ ...createUserForm, bmdcReg: e.target.value })}
-                    placeholder="A-12345"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -3122,7 +3122,7 @@ export const AdminPanelModal = ({
                             updated[pIdx] = { ...updated[pIdx], badgeText: e.target.value };
                             setEditPlanConfig({ ...editPlanConfig, plans: updated });
                           }}
-                          placeholder="e.g. Watermark Remove + 30 Days Cloud Backup"
+                          placeholder=""
                           className="w-full px-3 py-2 bg-white border border-teal-300 rounded-xl font-semibold text-teal-900"
                         />
                       </div>
@@ -3449,7 +3449,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={updateForm.version}
                       onChange={e => setUpdateForm({ ...updateForm, version: e.target.value })}
-                      placeholder="e.g. v2.7"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-[#0d3f4d] border border-white/10 rounded-xl text-xs text-white outline-none focus:border-amber-500/50"
                     />
                   </div>
@@ -3459,7 +3459,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={updateForm.title}
                       onChange={e => setUpdateForm({ ...updateForm, title: e.target.value })}
-                      placeholder="e.g. New Features & Bug Fixes"
+                      placeholder=""
                       required
                       className="w-full px-3 py-2 bg-[#0d3f4d] border border-white/10 rounded-xl text-xs font-semibold text-white outline-none focus:border-amber-500/50"
                     />
@@ -3915,7 +3915,7 @@ export const AdminPanelModal = ({
                   required
                   value={landingDoctorForm.name}
                   onChange={(e) => handleLandingDoctorNameChange(e.target.value)}
-                  placeholder="e.g. Dr. Md. Rafiqul Islam"
+                  placeholder=""
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
               </div>
@@ -3928,7 +3928,7 @@ export const AdminPanelModal = ({
                     required
                     value={landingDoctorForm.specialty}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, specialty: e.target.value })}
-                    placeholder="e.g. Child Disease Specialist"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -3938,7 +3938,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={landingDoctorForm.specialtyBn}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, specialtyBn: e.target.value })}
-                    placeholder="e.g. শিশুরোগ বিশেষজ্ঞ"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -3969,7 +3969,7 @@ export const AdminPanelModal = ({
                           type="text"
                           value={newCategory.label}
                           onChange={(e) => setNewCategory({ ...newCategory, label: e.target.value })}
-                          placeholder="e.g. Heart Specialist"
+                          placeholder=""
                           className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
@@ -3979,7 +3979,7 @@ export const AdminPanelModal = ({
                           type="text"
                           value={newCategory.labelBn}
                           onChange={(e) => setNewCategory({ ...newCategory, labelBn: e.target.value })}
-                          placeholder="e.g. হৃদরোগ বিশেষজ্ঞ"
+                          placeholder=""
                           className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                         />
                       </div>
@@ -3994,7 +3994,7 @@ export const AdminPanelModal = ({
                     required
                     value={landingDoctorForm.fee}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, fee: e.target.value })}
-                    placeholder="e.g. 115"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold font-mono focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -4011,7 +4011,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={landingDoctorForm.degrees}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, degrees: e.target.value })}
-                    placeholder="e.g. MBBS, DCH"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
@@ -4021,7 +4021,7 @@ export const AdminPanelModal = ({
                     rows={2}
                     value={landingDoctorForm.treatments}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, treatments: e.target.value })}
-                    placeholder="e.g. Fever, Asthma, Diarrhoea, জ্বর, হাঁপানি"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 resize-y"
                   />
                   <span className="text-[10px] text-slate-400 mt-0.5 block">প্রতিটি রোগ কমা (,) দিয়ে আলাদা করে লিখুন — ডাক্তারের প্রোফাইল পেজে আলাদা আলাদা ট্যাগ হিসেবে দেখাবে। খালি রাখলে প্রোফাইলে এই অংশটি দেখাবে না।</span>
@@ -4033,7 +4033,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={landingDoctorForm.chamberName}
                       onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, chamberName: e.target.value })}
-                      placeholder="e.g. Shafipur General Hospital"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
@@ -4043,7 +4043,7 @@ export const AdminPanelModal = ({
                       type="tel"
                       value={landingDoctorForm.phone}
                       onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, phone: e.target.value })}
-                      placeholder="e.g. 01780-960370"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
                     <span className="text-[10px] text-slate-400 mt-0.5 block">ডাক্তারের ফোন নম্বর দিলে ল্যান্ডিং পেজের Book বোতামটি সরাসরি ডাক্তারের অ্যাপয়েন্টমেন্ট পোর্টালে যাবে — ফোন না থাকলে আর অ্যাপয়েন্টমেন্ট লিংকও না থাকলে Book WhatsApp-এ যাবে।</span>
@@ -4055,7 +4055,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={landingDoctorForm.chamberAddress}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, chamberAddress: e.target.value })}
-                    placeholder="e.g. Shafipur, Gazipur"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
@@ -4065,7 +4065,7 @@ export const AdminPanelModal = ({
                     rows={3}
                     value={landingDoctorForm.bio}
                     onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, bio: e.target.value })}
-                    placeholder="e.g. 10 বছরের অভিজ্ঞতাসম্পন্ন শিশুরোগ বিশেষজ্ঞ…"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 resize-y"
                   />
                 </div>
@@ -4159,7 +4159,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={landingDoctorForm.hours}
                       onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, hours: e.target.value })}
-                      placeholder="e.g. Friday · 10:00 AM – 2:00 PM, 6:00 PM – 8:00 PM"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
@@ -4169,7 +4169,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={landingDoctorForm.hoursBn}
                       onChange={(e) => setLandingDoctorForm({ ...landingDoctorForm, hoursBn: e.target.value })}
-                      placeholder="e.g. শুক্রবার · সকাল ১০:০০ – দুপুর ২:০০, সন্ধ্যা ৬:০০ – রাত ৮:০০"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500"
                     />
                   </div>
@@ -4254,7 +4254,7 @@ export const AdminPanelModal = ({
                   required
                   value={landingPlanForm.name}
                   onChange={(e) => setLandingPlanForm({ ...landingPlanForm, name: e.target.value })}
-                  placeholder="e.g. Starter"
+                  placeholder=""
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
               </div>
@@ -4265,7 +4265,7 @@ export const AdminPanelModal = ({
                   type="text"
                   value={landingPlanForm.tagline}
                   onChange={(e) => setLandingPlanForm({ ...landingPlanForm, tagline: e.target.value })}
-                  placeholder="e.g. For a single doctor getting started with digital prescriptions."
+                  placeholder=""
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
               </div>
@@ -4289,7 +4289,7 @@ export const AdminPanelModal = ({
                         min="0"
                         value={landingPlanForm.price}
                         onChange={(e) => setLandingPlanForm({ ...landingPlanForm, price: e.target.value })}
-                        placeholder="e.g. 499"
+                        placeholder=""
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                       />
                     </div>
@@ -4299,7 +4299,7 @@ export const AdminPanelModal = ({
                         type="text"
                         value={landingPlanForm.priceSuffix}
                         onChange={(e) => setLandingPlanForm({ ...landingPlanForm, priceSuffix: e.target.value })}
-                        placeholder="e.g. / month"
+                        placeholder=""
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                       />
                     </div>
@@ -4311,7 +4311,7 @@ export const AdminPanelModal = ({
                       type="text"
                       value={landingPlanForm.priceText}
                       onChange={(e) => setLandingPlanForm({ ...landingPlanForm, priceText: e.target.value })}
-                      placeholder="e.g. Please contact for more information"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                     />
                   </div>
@@ -4326,7 +4326,7 @@ export const AdminPanelModal = ({
                     min="0"
                     value={landingPlanForm.prescriptionsPerDay}
                     onChange={(e) => setLandingPlanForm({ ...landingPlanForm, prescriptionsPerDay: e.target.value })}
-                    placeholder="e.g. 30 (খালি রাখলে বাক্স দেখাবে না)"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -4336,7 +4336,7 @@ export const AdminPanelModal = ({
                     type="text"
                     value={landingPlanForm.badge}
                     onChange={(e) => setLandingPlanForm({ ...landingPlanForm, badge: e.target.value })}
-                    placeholder="e.g. Most popular (খালি = সাধারণ কার্ড)"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                   <span className="text-[10px] text-slate-400 mt-0.5 block">ব্যাজ দিলে কার্ডটি হাইলাইট (গাঢ়) রঙে দেখাবে।</span>
@@ -4349,7 +4349,7 @@ export const AdminPanelModal = ({
                   type="text"
                   value={landingPlanForm.note}
                   onChange={(e) => setLandingPlanForm({ ...landingPlanForm, note: e.target.value })}
-                  placeholder="e.g. Call us and we will share the Clinical Package details with you."
+                  placeholder=""
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
               </div>
@@ -4360,7 +4360,7 @@ export const AdminPanelModal = ({
                   type="text"
                   value={landingPlanForm.ctaLabel}
                   onChange={(e) => setLandingPlanForm({ ...landingPlanForm, ctaLabel: e.target.value })}
-                  placeholder="e.g. Call 01780-960370"
+                  placeholder=""
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
                 <span className="text-[10px] text-slate-400 mt-0.5 block">বোতামটি সবসময় 01780-960370 নম্বরে কল করবে।</span>
@@ -4380,7 +4380,7 @@ export const AdminPanelModal = ({
                           next[idx] = e.target.value;
                           setLandingPlanForm({ ...landingPlanForm, features: next });
                         }}
-                        placeholder="e.g. QR Code PDF"
+                        placeholder=""
                         className="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                       />
                       <button

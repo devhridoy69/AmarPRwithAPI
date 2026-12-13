@@ -262,7 +262,7 @@ export const TemplatesModal = ({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="টেমপ্লেট খুঁজুন (যেমন: Fever, Cold, Gastric, Dental, Napa)..."
+                placeholder="টেমপ্লেট খুঁজুন..."
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:bg-white"
               />
             </div>
@@ -325,7 +325,7 @@ export const TemplatesModal = ({
                       type="text"
                       value={templateName}
                       onChange={(e) => setTemplateName(e.target.value)}
-                      placeholder="e.g. Adult Acute URTI / Dental Pain Protocol"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:bg-white"
                       required
                     />
@@ -339,7 +339,7 @@ export const TemplatesModal = ({
                       type="text"
                       value={templateCategory}
                       onChange={(e) => setTemplateCategory(e.target.value)}
-                      placeholder="e.g. General Medicine, Gynecology"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:bg-white"
                     />
                   </div>
@@ -353,7 +353,7 @@ export const TemplatesModal = ({
                     type="text"
                     value={templateDiagnosis}
                     onChange={(e) => setTemplateDiagnosis(e.target.value)}
-                    placeholder="e.g. Acute Bronchitis / Enteric Fever"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:bg-white"
                   />
                 </div>
@@ -646,7 +646,7 @@ export const TemplatesModal = ({
                             next[cIdx] = { ...next[cIdx], text: e.target.value };
                             setEditingTemplate({ ...editingTemplate, complaints: next });
                           }}
-                          placeholder="Complaint (e.g. Fever)"
+                          placeholder="Complaint"
                           className="col-span-6 px-2 py-1 bg-white border border-slate-200 rounded-lg"
                         />
                         <input
@@ -657,7 +657,7 @@ export const TemplatesModal = ({
                             next[cIdx] = { ...next[cIdx], duration: e.target.value };
                             setEditingTemplate({ ...editingTemplate, complaints: next });
                           }}
-                          placeholder="Duration (e.g. 3 days)"
+                          placeholder="Duration"
                           className="col-span-4 px-2 py-1 bg-white border border-slate-200 rounded-lg"
                         />
                         <button
@@ -926,7 +926,7 @@ export const TemplatesModal = ({
                       type="text"
                       value={editingTemplate.nextVisit}
                       onChange={(e) => setEditingTemplate({ ...editingTemplate, nextVisit: e.target.value })}
-                      placeholder="e.g. ৭ দিন পর"
+                      placeholder=""
                       className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-medium"
                     />
                   </div>

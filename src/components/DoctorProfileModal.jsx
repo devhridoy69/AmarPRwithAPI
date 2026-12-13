@@ -111,7 +111,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
-                  placeholder="e.g. Dr. Md. Rafiqul Islam"
+                  placeholder=""
                   required
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
@@ -124,7 +124,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="bmdcReg"
                   value={formData.bmdcReg}
                   onChange={handleChange}
-                  placeholder="e.g. A-48920"
+                  placeholder=""
                   required
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
@@ -138,7 +138,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                 name="degrees"
                 value={formData.degrees}
                 onChange={handleChange}
-                placeholder="e.g. MBBS (DMC), BCS (Health), FCPS (Medicine), MD"
+                placeholder=""
                 required
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
               />
@@ -152,7 +152,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="specialty"
                   value={formData.specialty}
                   onChange={handleChange}
-                  placeholder="e.g. Medicine Specialist & Interventional Physician"
+                  placeholder=""
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
               </div>
@@ -163,7 +163,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="workplace"
                   value={formData.workplace}
                   onChange={handleChange}
-                  placeholder="e.g. Associate Professor, Dhaka Medical College"
+                  placeholder=""
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
               </div>
@@ -185,7 +185,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                 name="chamberName"
                 value={formData.chamberName}
                 onChange={handleChange}
-                placeholder="e.g. Ayan Specialized Digital Chamber & Diagnostic Center"
+                placeholder=""
                 required
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
               />
@@ -198,7 +198,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                 name="chamberAddress"
                 value={formData.chamberAddress}
                 onChange={handleChange}
-                placeholder="e.g. House #12, Road #04, Dhanmondi, Dhaka"
+                placeholder=""
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
               />
             </div>
@@ -213,7 +213,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="visitingHours"
                   value={formData.visitingHours}
                   onChange={handleChange}
-                  placeholder="e.g. 5:00 PM - 9:00 PM (Friday Closed)"
+                  placeholder=""
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
               </div>
@@ -226,7 +226,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="serialPhone"
                   value={formData.serialPhone}
                   onChange={handleChange}
-                  placeholder="e.g. +880 1812-998877"
+                  placeholder=""
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
               </div>
@@ -276,7 +276,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  placeholder="e.g. +880 1712-345678"
+                  placeholder=""
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
               </div>
@@ -289,7 +289,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="e.g. dr.rafiqul@gmail.com"
+                  placeholder=""
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
                 />
               </div>
@@ -302,7 +302,7 @@ export const DoctorProfileModal = ({ isOpen, onClose, doctor, onSave, currentUse
                 name="emergencyNote"
                 value={formData.emergencyNote}
                 onChange={handleChange}
-                placeholder="e.g. For emergencies, please contact the hospital emergency ward immediately."
+                placeholder=""
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm"
               />
             </div>

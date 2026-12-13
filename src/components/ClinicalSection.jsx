@@ -500,7 +500,7 @@ export const ClinicalSection = ({
                             setPendingComplaint(null);
                           }
                         }}
-                        placeholder="e.g. 4"
+                        placeholder=""
                         className="w-24 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-rose-500"
                         autoFocus
                       />
@@ -538,7 +538,7 @@ export const ClinicalSection = ({
                 value={customComplaint}
                 onChange={(e) => setCustomComplaint(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && addComplaint(customComplaint)}
-                placeholder="Type specific complaint in English (e.g. Chest tightness)..."
+                placeholder="Type specific complaint in English..."
                 className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-1 focus:ring-rose-500"
               />
               <select
@@ -565,7 +565,7 @@ export const ClinicalSection = ({
                   type="number"
                   min="0"
                   max="365"
-                  placeholder="0"
+                  placeholder=""
                   value={customDays}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -663,7 +663,7 @@ export const ClinicalSection = ({
                   inputMode="text"
                   value={vitals.bp || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, bp: e.target.value })}
-                  placeholder="120/80"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -677,7 +677,7 @@ export const ClinicalSection = ({
                   inputMode="numeric"
                   value={vitals.pulse || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, pulse: e.target.value })}
-                  placeholder="76"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -691,7 +691,7 @@ export const ClinicalSection = ({
                   inputMode="decimal"
                   value={vitals.temp || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, temp: e.target.value })}
-                  placeholder="98.4"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -705,7 +705,7 @@ export const ClinicalSection = ({
                   inputMode="numeric"
                   value={vitals.spo2 || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, spo2: e.target.value })}
-                  placeholder="99%"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -721,7 +721,7 @@ export const ClinicalSection = ({
                   type="text"
                   value={vitals.heart || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, heart: e.target.value })}
-                  placeholder="S1+S2+0"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -734,7 +734,7 @@ export const ClinicalSection = ({
                   type="text"
                   value={vitals.lungs || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, lungs: e.target.value })}
-                  placeholder="Clear"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -747,7 +747,7 @@ export const ClinicalSection = ({
                   type="text"
                   value={vitals.abdomen || ''}
                   onChange={(e) => onUpdateVitals({ ...vitals, abdomen: e.target.value })}
-                  placeholder="N/A"
+                  placeholder=""
                   className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center font-semibold text-slate-800 focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -784,7 +784,7 @@ export const ClinicalSection = ({
                   value={customOeLabel}
                   onChange={(e) => setCustomOeLabel(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddCustomOE())}
-                  placeholder="Custom O/E Label (e.g. CNS, Anemia)"
+                  placeholder="Custom O/E Label"
                   className="flex-1 min-w-[140px] px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-1 focus:ring-teal-500"
                 />
                 <input
@@ -792,7 +792,7 @@ export const ClinicalSection = ({
                   value={customOeValue}
                   onChange={(e) => setCustomOeValue(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddCustomOE())}
-                  placeholder="Finding / Value (e.g. Intact, Nil)"
+                  placeholder="Finding / Value"
                   className="flex-1 min-w-[140px] px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-1 focus:ring-teal-500"
                 />
                 <button
@@ -814,7 +814,7 @@ export const ClinicalSection = ({
                 rows={2}
                 value={vitals.drugHistory || ''}
                 onChange={(e) => onUpdateVitals({ ...vitals, drugHistory: e.target.value })}
-                placeholder="e.g. Tab. Metformin 500mg, Tab. Amlodipine 5mg..."
+                placeholder=""
                 className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:ring-1 focus:ring-teal-500 resize-y"
               />
             </div>
@@ -1044,7 +1044,7 @@ export const ClinicalSection = ({
                       addInvestigation(match || investigationSearch.trim());
                     }
                   }}
-                  placeholder="Search lab test or X-Ray (e.g. CBC, Sugar, Lipid, X-Ray)..."
+                  placeholder="Search lab test or X-Ray..."
                   className="w-full pl-8.5 pr-8 py-2 bg-purple-50/50 hover:bg-purple-50 focus:bg-white border border-purple-200 focus:border-purple-500 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-200 transition-all shadow-2xs"
                 />
                 {investigationSearch && (

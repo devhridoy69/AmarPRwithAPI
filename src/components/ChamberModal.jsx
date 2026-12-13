@@ -125,7 +125,7 @@ export const ChamberModal = ({
               type="text"
               value={formData.chamberName}
               onChange={(e) => setFormData({ ...formData, chamberName: e.target.value })}
-              placeholder="e.g. Popular Diagnostic Centre, Dhanmondi"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold text-slate-800 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-hidden transition-all text-xs"
               required
             />
@@ -141,7 +141,7 @@ export const ChamberModal = ({
               rows={2}
               value={formData.chamberAddress}
               onChange={(e) => setFormData({ ...formData, chamberAddress: e.target.value })}
-              placeholder="e.g. House #16, Road #2, Dhanmondi R/A, Dhaka-1205"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-hidden transition-all text-xs"
             />
           </div>
@@ -157,7 +157,7 @@ export const ChamberModal = ({
                 type="text"
                 value={formData.visitingHours}
                 onChange={(e) => setFormData({ ...formData, visitingHours: e.target.value })}
-                placeholder="e.g. Daily 5:00 PM - 9:00 PM (Friday Closed)"
+                placeholder=""
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-hidden transition-all text-xs"
               />
             </div>
@@ -171,7 +171,7 @@ export const ChamberModal = ({
                 type="text"
                 value={formData.appointmentPhone}
                 onChange={(e) => setFormData({ ...formData, appointmentPhone: e.target.value })}
-                placeholder="e.g. +880 1780-960370, 01912-345678"
+                placeholder=""
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-hidden transition-all text-xs"
               />
             </div>
@@ -220,7 +220,7 @@ export const ChamberModal = ({
               type="text"
               value={formData.emergencyNote}
               onChange={(e) => setFormData({ ...formData, emergencyNote: e.target.value })}
-              placeholder="e.g. Call before 9:00 AM for serial booking"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-hidden transition-all text-xs"
             />
           </div>

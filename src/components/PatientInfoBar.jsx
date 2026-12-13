@@ -140,7 +140,7 @@ export const PatientInfoBar = ({
             inputMode="text"
             value={patient.name}
             onChange={(e) => handleInputChange('name', e.target.value)}
-            placeholder="e.g. John Doe / Md. Karim"
+            placeholder=""
             className="w-full px-3 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors"
           />
         </div>
@@ -157,7 +157,7 @@ export const PatientInfoBar = ({
               pattern="[0-9]*"
               value={patient.age}
               onChange={(e) => handleInputChange('age', e.target.value)}
-              placeholder="35"
+              placeholder=""
               className="w-full px-2.5 py-2 bg-transparent text-slate-900 font-medium text-center focus:outline-hidden"
             />
             <select
@@ -220,7 +220,7 @@ export const PatientInfoBar = ({
             type="text"
             value={patient.rxId}
             onChange={(e) => handleInputChange('rxId', e.target.value)}
-            placeholder="RX-1001"
+            placeholder=""
             className="w-full px-2 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg font-mono text-xs font-semibold focus:ring-2 focus:ring-teal-500"
           />
         </div>
@@ -236,7 +236,7 @@ export const PatientInfoBar = ({
               inputMode="decimal"
               value={patient.weight || ''}
               onChange={(e) => handleInputChange('weight', e.target.value)}
-              placeholder="65"
+              placeholder=""
               className="w-full px-1.5 py-2 bg-transparent text-slate-900 font-medium text-center focus:outline-hidden min-w-0"
             />
             <select
@@ -260,7 +260,7 @@ export const PatientInfoBar = ({
             inputMode="tel"
             value={patient.phone || ''}
             onChange={(e) => handleInputChange('phone', e.target.value)}
-            placeholder="01700-000000"
+            placeholder=""
             className="w-full px-3 py-2 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors"
           />
         </div>
@@ -279,7 +279,7 @@ export const PatientInfoBar = ({
               inputMode="numeric"
               value={patient.paymentStatus === 'free' ? '0' : (patient.visitFee ?? '')}
               onChange={(e) => onChange({ ...patient, paymentStatus: 'paid', visitFee: e.target.value.replace(/[^0-9]/g, '') })}
-              placeholder="500"
+              placeholder=""
               className="w-full px-2 py-2 bg-transparent text-slate-900 font-bold text-xs focus:outline-hidden min-w-0"
               title="রোগী কত টাকা ভিজিট ফি দিয়েছে (ড্যাশবোর্ডে সংরক্ষিত হবে)"
             />

@@ -61,9 +61,8 @@ const ASSISTANT_STRINGS = {
     newPatientEntry: 'New Patient Entry',
     serial: 'Serial',
     list: 'List',
-    tabMobileFriendly: 'Tab & Mobile Friendly',
     patientName: 'Patient Name *',
-    patientNamePh: 'e.g. Md. Karim Uddin',
+    patientNamePh: '',
     age: 'Age',
     yrs: 'Yrs',
     mos: 'Mos',
@@ -77,10 +76,10 @@ const ASSISTANT_STRINGS = {
     paid: 'Paid (৳)',
     free: 'Free',
     freeConsult: '✓ Free Consultation (৳ 0)',
-    feePh: 'e.g. 500',
+    feePh: '',
     mobileOpt: 'Mobile Number (Optional)',
     problemNote: 'Main Problem / Note (Optional)',
-    problemPh: 'e.g. High fever and cough for 3 days',
+    problemPh: '',
     saving: 'Saving...',
     confirmSerial: 'Confirm Serial (Add to Queue)',
     todayQueueTitle: 'Today\'s Chamber Serial List',
@@ -115,10 +114,10 @@ const ASSISTANT_STRINGS = {
     apptDate: 'Appointment Date *',
     patientNamePlain: 'Patient Name',
     enterPatientName: 'Enter patient name',
-    agePh: 'e.g. 28',
+    agePh: '',
     mobile: 'Mobile Number',
     timeSlot: 'Time / Slot (Optional)',
-    timePh: 'e.g. 5:00 PM',
+    timePh: '',
     confirmAppt: 'Confirm Appointment ➔',
     bookingListFor: 'Bookings for {date}',
     noBookingOn: 'No bookings on {date}.',
@@ -224,9 +223,8 @@ const ASSISTANT_STRINGS = {
     newPatientEntry: 'নতুন রোগী এন্ট্রি',
     serial: 'সিরিয়াল',
     list: 'তালিকা',
-    tabMobileFriendly: 'ট্যাব ও মোবাইল ফ্রেন্ডলি',
     patientName: 'রোগীর নাম *',
-    patientNamePh: 'যেমন: মোঃ করিম উদ্দিন',
+    patientNamePh: '',
     age: 'বয়স',
     yrs: 'বছর',
     mos: 'মাস',
@@ -240,10 +238,10 @@ const ASSISTANT_STRINGS = {
     paid: 'পেইড (৳)',
     free: 'ফ্রি',
     freeConsult: '✓ ফ্রি পরামর্শ (৳ ০)',
-    feePh: 'যেমন: 500',
+    feePh: '',
     mobileOpt: 'মোবাইল নম্বর (ঐচ্ছিক)',
     problemNote: 'প্রধান সমস্যা / নোট (ঐচ্ছিক)',
-    problemPh: 'যেমন: ৩ দিন ধরে তীব্র জ্বর ও কাশি',
+    problemPh: '',
     saving: 'সংরক্ষণ হচ্ছে...',
     confirmSerial: 'সিরিয়াল নিশ্চিত করুন (তালিকায় যোগ করুন)',
     todayQueueTitle: 'আজকের চেম্বার সিরিয়াল তালিকা',
@@ -278,10 +276,10 @@ const ASSISTANT_STRINGS = {
     apptDate: 'অ্যাপয়েন্টমেন্ট তারিখ *',
     patientNamePlain: 'রোগীর নাম',
     enterPatientName: 'রোগীর নাম লিখুন',
-    agePh: 'যেমন: 28',
+    agePh: '',
     mobile: 'মোবাইল নম্বর',
     timeSlot: 'সময় / স্লট (ঐচ্ছিক)',
-    timePh: 'যেমন: বিকাল ৫:০০ টা',
+    timePh: '',
     confirmAppt: 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন ➔',
     bookingListFor: '{date}-এর বুকিং তালিকা',
     noBookingOn: '{date} তারিখে কোনো বুকিং নেই।',
@@ -1273,9 +1271,6 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 >
                   {t('list')} ({queueList.length}) ↓
                 </button>
-                <span className="hidden md:inline-block text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-bold">
-                  {t('tabMobileFriendly')}
-                </span>
               </div>
 
               {formError && (
@@ -1315,7 +1310,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         inputMode="numeric"
                         value={patientForm.age}
                         onChange={e => setPatientForm({ ...patientForm, age: e.target.value })}
-                        placeholder="35"
+                        placeholder=""
                         className="w-full px-2.5 py-2 text-center text-sm font-bold text-slate-900 bg-transparent outline-none"
                       />
                       <select
@@ -1374,7 +1369,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         inputMode="decimal"
                         value={patientForm.weight}
                         onChange={e => setPatientForm({ ...patientForm, weight: e.target.value })}
-                        placeholder="65"
+                        placeholder=""
                         className="w-full px-2.5 py-2 text-center text-xs font-bold text-slate-900 bg-transparent outline-none"
                       />
                       <span className="bg-slate-200/80 px-2 py-2 text-[11px] font-bold text-slate-700 flex items-center">
@@ -1391,7 +1386,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       type="text"
                       value={patientForm.bp}
                       onChange={e => setPatientForm({ ...patientForm, bp: e.target.value })}
-                      placeholder="120/80"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 text-center focus:ring-2 focus:ring-teal-500 outline-none"
                     />
                   </div>
@@ -1477,7 +1472,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     inputMode="tel"
                     value={patientForm.phone}
                     onChange={e => setPatientForm({ ...patientForm, phone: e.target.value })}
-                    placeholder="01700-000000"
+                    placeholder=""
                     className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:ring-2 focus:ring-teal-500 outline-none"
                   />
                 </div>
@@ -1883,7 +1878,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       inputMode="tel"
                       value={patientForm.phone}
                       onChange={e => setPatientForm({ ...patientForm, phone: e.target.value })}
-                      placeholder="017XXXXXXXX"
+                      placeholder=""
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs font-medium text-slate-900 outline-none"
                     />
                   </div>

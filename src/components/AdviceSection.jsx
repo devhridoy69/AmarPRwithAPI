@@ -262,7 +262,7 @@ export const AdviceSection = ({
               type="text"
               value={nextVisit}
               onChange={(e) => onUpdateNextVisit(e.target.value)}
-              placeholder="e.g. ৭ দিন পর / টেস্ট রিপোর্ট সহ"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-teal-900 focus:ring-1 focus:ring-teal-500 mb-2"
             />
             <div className="flex flex-wrap gap-1.5 items-center">

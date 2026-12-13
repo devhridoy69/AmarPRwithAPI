@@ -770,7 +770,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                           required
                           value={apptForm.age}
                           onChange={(e) => setApptForm({ ...apptForm, age: e.target.value.replace(/[^0-9]/g, '') })}
-                          placeholder="28"
+                          placeholder=""
                           className="w-full px-3 py-2.5 bg-transparent text-sm font-bold text-slate-900 focus:outline-hidden min-w-0"
                         />
                         <select
@@ -811,7 +811,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                       required
                       value={apptForm.phone}
                       onChange={(e) => setApptForm({ ...apptForm, phone: e.target.value })}
-                      placeholder="017XXXXXXXX"
+                      placeholder=""
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>

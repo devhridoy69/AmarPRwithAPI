@@ -500,7 +500,7 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
               type="text" 
               value={form.strength} 
               onChange={e => setForm(f => ({ ...f, strength: e.target.value }))}
-              placeholder="e.g. 500mg, 20mg, 10ml, 1 puff..."
+              placeholder=""
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all shadow-2xs" 
             />
           </div>
@@ -949,7 +949,7 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
               value={form.instruction}
               onChange={e => setForm(f => ({ ...f, instruction: e.target.value }))}
               onBlur={handleInstructionBlur}
-              placeholder="যেমন: জ্বর থাকলে, খাবার পরে, ভরা পেটে..."
+              placeholder=""
               className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-500 mb-2 transition-all shadow-2xs"
             />
             {/* Custom / preset instruction pills with multiple selection toggle and delete */}
@@ -1121,7 +1121,7 @@ function AddCustomDrugModal({ isOpen, onClose, onSaveAndSelect, onSaveOnly, init
               type="text"
               value={form.brandName}
               onChange={e => setForm({ ...form, brandName: e.target.value })}
-              placeholder="e.g. Napa One, Cefotax"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none"
               autoFocus
             />
@@ -1151,7 +1151,7 @@ function AddCustomDrugModal({ isOpen, onClose, onSaveAndSelect, onSaveOnly, init
                 type="text"
                 value={form.strength}
                 onChange={e => setForm({ ...form, strength: e.target.value })}
-                placeholder="e.g. 500 mg, 10 ml"
+                placeholder=""
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white outline-none"
               />
             </div>
@@ -1165,7 +1165,7 @@ function AddCustomDrugModal({ isOpen, onClose, onSaveAndSelect, onSaveOnly, init
               type="text"
               value={form.genericName}
               onChange={e => setForm({ ...form, genericName: e.target.value })}
-              placeholder="e.g. Paracetamol, Cefuroxime"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white outline-none"
             />
           </div>
@@ -1178,7 +1178,7 @@ function AddCustomDrugModal({ isOpen, onClose, onSaveAndSelect, onSaveOnly, init
               type="text"
               value={form.company}
               onChange={e => setForm({ ...form, company: e.target.value })}
-              placeholder="e.g. Square, Beximco, Incepta"
+              placeholder=""
               className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white outline-none"
             />
           </div>
@@ -2210,7 +2210,7 @@ export const MedicineSection = ({
                   searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }, 50);
               }}
-              placeholder="Type & select medicine (e.g. Napa, Cef-3, Ace, Sergel)..."
+              placeholder="Type & select medicine..."
               className="w-full pl-9 pr-9 py-2.5 bg-slate-50/70 hover:bg-white focus:bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all shadow-2xs"
             />
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
