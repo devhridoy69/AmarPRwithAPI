@@ -32,7 +32,9 @@ export const PrescriptionPreview = ({
   fontPresets = [],
   onPrint = null,
   onSaveOnly = null,
+  onPreviewOnly = null,
   hideToolbar = false,
+  previewOnly = false,
   currentUser = null,
   onOpenPricing = () => {}
 }) => {
@@ -182,7 +184,7 @@ export const PrescriptionPreview = ({
                     <button
                       type="button"
                       onClick={onOpenPricing}
-                      className="no-print group flex flex-col items-center justify-center p-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer shadow-2xs text-center"
+                      className={previewOnly ? 'hidden' : 'no-print group flex flex-col items-center justify-center p-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer shadow-2xs text-center'}
                       title="স্মার্ট কিউআর কোড আনলক করতে ক্লিক করুন"
                     >
                       <div className="w-8 h-8 rounded-lg bg-amber-200/90 text-amber-900 flex items-center justify-center mb-1 group-hover:scale-105 transition-transform shadow-2xs">
@@ -271,7 +273,7 @@ export const PrescriptionPreview = ({
 
             <div className="flex items-center gap-1">
               <span className="text-slate-400">ID / Rx:</span>
-              <span className="font-mono font-bold text-slate-800">{patient.rxId || 'RX-1001'}</span>
+              <span className="font-mono font-bold text-slate-800">{patient.rxId || (previewOnly ? '—' : 'RX-1001')}</span>
             </div>
 
             {patient.weight && (
@@ -476,7 +478,7 @@ export const PrescriptionPreview = ({
                     <button
                       type="button"
                       onClick={onOpenPricing}
-                      className="no-print group flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer shadow-2xs text-center"
+                      className={previewOnly ? 'hidden' : 'no-print group flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer shadow-2xs text-center'}
                       title="স্মার্ট কিউআর কোড আনলক করতে ক্লিক করুন"
                     >
                       <div className="flex items-center gap-1">
@@ -706,7 +708,7 @@ export const PrescriptionPreview = ({
                       <button
                         type="button"
                         onClick={onOpenPricing}
-                        className="no-print group flex flex-col items-center justify-center p-1.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer shadow-2xs text-center"
+                        className={previewOnly ? 'hidden' : 'no-print group flex flex-col items-center justify-center p-1.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-400 transition-all cursor-pointer shadow-2xs text-center'}
                         title="স্মার্ট কিউআর কোড আনলক করতে ক্লিক করুন"
                       >
                         <div className="w-6 h-6 rounded-lg bg-amber-200/90 text-amber-900 flex items-center justify-center mb-0.5 group-hover:scale-105 transition-transform shadow-2xs">
@@ -1069,6 +1071,17 @@ export const PrescriptionPreview = ({
               <span>Pad Settings</span>
               <ChevronDown className={`w-3 h-3 transition-transform ${showConfig ? 'rotate-180' : ''}`} />
             </button>
+
+            {onPreviewOnly && (
+              <button
+                type="button"
+                onClick={onPreviewOnly}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white hover:bg-amber-50 text-amber-700 border border-amber-500 rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
+                title="Preview only in a new tab — does not save (শুধু প্রিভিউ, সেভ হবে না)"
+              >
+                <Eye className="w-4 h-4" /> Preview
+              </button>
+            )}
 
             {onSaveOnly && (
               <button

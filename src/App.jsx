@@ -13,6 +13,7 @@ const DashboardModal = lazy(() => import('./components/DashboardModal'));
 import { sendSmsNotification, computeFollowUpDueDate, triggerAutoFollowupCheck } from './lib/smsClient';
 import { mergeTemplate } from './lib/templateMerge';
 import { generateRxId } from './lib/rxId';
+import { createPreviewTabPayload } from './lib/prescriptionPreviewTab';
 const AdminPanelModal = lazy(() => import('./components/AdminPanelModal'));
 const PublicPrescriptionView = lazy(() => import('./components/PublicPrescriptionView'));
 const PricingModal = lazy(() => import('./components/PricingModal'));
@@ -1405,6 +1406,46 @@ export function App() {
   const handlePrint = () => handleSavePrescription({ print: true });
   const handleSaveOnly = () => handleSavePrescription({ print: false });
 
+  // Preview only: open the current (unsaved) prescription in a NEW TAB.
+  // Nothing is saved, printed, cleared or counted — the form stays exactly
+  // as it is. Data is handed over via localStorage on this device only
+  // (30-minute expiry, rxId stripped so no QR/Rx link is shown for an
+  // unsaved prescription). window.open runs synchronously in the click
+  // handler so tablet/phone Chrome popup blockers allow the tab.
+  const handlePreviewOnly = () => {
+    const token = createPreviewTabPayload(window.localStorage, {
+      doctor,
+      patient,
+      complaints,
+      vitals,
+      diagnosis,
+      investigations,
+      medicines,
+      adviceList,
+      nextVisit,
+      specialNote,
+      printSettings,
+      fontId: selectedFontId,
+      // Only display flags the preview needs — never credentials/session.
+      currentUser: currentUser
+        ? {
+            plan: currentUser.plan,
+            show_qr: false,
+            has_watermark: currentUser.has_watermark,
+            show_footer: currentUser.show_footer,
+          }
+        : null,
+    });
+    if (!token) {
+      alert('প্রিভিউ খোলা যায়নি। আবার চেষ্টা করুন।\nCould not open preview. Please try again.');
+      return;
+    }
+    const previewTab = window.open(`/login?preview=${token}`, '_blank');
+    if (!previewTab) {
+      alert('ব্রাউজার নতুন ট্যাব খুলতে দেয়নি। এই সাইটের জন্য popup/tab allow করে আবার Preview চাপুন।\nYour browser blocked the new tab. Please allow popups/tabs for this site and tap Preview again.');
+    }
+  };
+
   const handleLoginSuccess = (userData, remember = true) => {
     // 1 Month = 30 days validity if remember me checked, else 1 day session
     const validityDurationMs = remember 
@@ -1844,6 +1885,7 @@ export function App() {
                 fontPresets={FONT_PAIR_PRESETS}
                 onPrint={handlePrint}
                 onSaveOnly={handleSaveOnly}
+                onPreviewOnly={handlePreviewOnly}
                 currentUser={currentUser}
                 onOpenPricing={() => setIsPricingModalOpen(true)}
               />

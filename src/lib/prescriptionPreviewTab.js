@@ -1,0 +1,91 @@
+// Preview-only tab handoff.
+//
+// The doctor's unsaved prescription is handed to a new browser tab through
+// localStorage on the SAME device — nothing is sent to the server, nothing
+// is saved as a record, and the entry expires quickly. The patient rxId is
+// stripped so the preview never shows a QR / Rx link for a prescription
+// that has not been saved yet.
+
+export const PREVIEW_TAB_KEY_PREFIX = 'amar_rx_preview_tab_';
+export const PREVIEW_TAB_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+const randomToken = () => {
+  try {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
+  }
+};
+
+// Remove expired preview entries so patient data never lingers on the device.
+export const cleanupPreviewTabs = (storage, now = Date.now()) => {
+  if (!storage) return;
+  try {
+    const stale = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (!key || !key.startsWith(PREVIEW_TAB_KEY_PREFIX)) continue;
+      try {
+        const parsed = JSON.parse(storage.getItem(key) || 'null');
+        if (!parsed || !parsed.createdAt || now - parsed.createdAt > PREVIEW_TAB_TTL_MS) {
+          stale.push(key);
+        }
+      } catch {
+        stale.push(key);
+      }
+    }
+    stale.forEach((key) => storage.removeItem(key));
+  } catch {}
+};
+
+// Store the current (unsaved) prescription for the preview tab.
+// Returns the token to put in /login?preview=<token>, or null on failure.
+export const createPreviewTabPayload = (storage, payload, now = Date.now()) => {
+  if (!storage) return null;
+  cleanupPreviewTabs(storage, now);
+  const token = randomToken();
+  const { rxId: _rxId, ...patientWithoutRxId } = payload?.patient || {};
+  const entry = {
+    createdAt: now,
+    data: {
+      ...payload,
+      patient: patientWithoutRxId,
+    },
+  };
+  try {
+    storage.setItem(`${PREVIEW_TAB_KEY_PREFIX}${token}`, JSON.stringify(entry));
+  } catch {
+    return null;
+  }
+  return token;
+};
+
+// Read a preview payload in the new tab. Expired/unknown tokens return null
+// (and are removed), so an old preview link shows "not found", never stale
+// patient data.
+export const readPreviewTabPayload = (storage, token, now = Date.now()) => {
+  if (!storage || !token) return null;
+  const key = `${PREVIEW_TAB_KEY_PREFIX}${token}`;
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.createdAt || now - parsed.createdAt > PREVIEW_TAB_TTL_MS) {
+      storage.removeItem(key);
+      return null;
+    }
+    return parsed.data || null;
+  } catch {
+    try { storage.removeItem(key); } catch {}
+    return null;
+  }
+};
+
+export const removePreviewTabPayload = (storage, token) => {
+  if (!storage || !token) return;
+  try {
+    storage.removeItem(`${PREVIEW_TAB_KEY_PREFIX}${token}`);
+  } catch {}
+};
