@@ -261,8 +261,8 @@ export const AdminPanelModal = ({
         setLandingCategories(categories);
         setLandingDoctors(normalizeLandingDoctors(data.doctors, categories));
       }
-      // No cloud row yet: keep DEFAULT_LANDING_DOCTORS until the admin
-      // saves a list for the first time.
+      // No cloud row yet: keep the empty DEFAULT_LANDING_DOCTORS until
+      // the admin saves a list for the first time (never seed demo doctors).
     } catch (e) {
       console.warn('Failed to load landing doctors:', e);
     } finally {
@@ -3915,7 +3915,7 @@ export const AdminPanelModal = ({
                   required
                   value={landingDoctorForm.name}
                   onChange={(e) => handleLandingDoctorNameChange(e.target.value)}
-                  placeholder="e.g. Dr. Md. Shahjalal Sohag"
+                  placeholder="e.g. Dr. Md. Rafiqul Islam"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold focus:ring-2 focus:ring-teal-500 focus:bg-white"
                 />
               </div>

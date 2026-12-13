@@ -10,11 +10,11 @@
 // re-renders its Our Doctors section (including the category filter), so an
 // admin add/remove — or a newly added category — shows up on the landing
 // page without a code edit. If the cloud row is missing or the fetch fails,
-// the landing page falls back to the baked-in cards, and the admin panel
-// falls back to DEFAULT_LANDING_DOCTORS / LANDING_DOCTOR_CATEGORIES.
+// the landing page shows a neutral empty state (never demo doctors), and
+// the admin panel starts from the empty DEFAULT_LANDING_DOCTORS list.
 //
 // Doctor shape:
-//   id         — stable string, e.g. 'doc-sohag' (used as the React/DOM key)
+//   id         — stable string, e.g. 'doc_1796989106505' (used as the React/DOM key)
 //   name       — display name, English (shown in both languages)
 //   specialty  — specialty text, English
 //   specialtyBn— specialty text, Bangla
@@ -355,47 +355,11 @@ export function categoryLabel(categories, id, bn = false) {
   return bn ? cat.labelBn || cat.label : cat.label;
 }
 
-export const DEFAULT_LANDING_DOCTORS = [
-  {
-    id: 'doc-sohag',
-    name: 'Dr. Md. Shahjalal Sohag',
-    specialty: 'Child Disease Specialist',
-    specialtyBn: 'শিশুরোগ বিশেষজ্ঞ',
-    category: 'child',
-    hours: 'Friday · 8:00 PM – 12:00 AM',
-    hoursBn: 'শুক্রবার · রাত ৮:০০ – ১২:০০',
-    chamberSessions: [{ day: 'Friday', start: '20:00', end: '00:00' }],
-    fee: 115,
-    photoUrl: '',
-    appointmentLink: '',
-  },
-  {
-    id: 'doc-fatima',
-    name: 'Dr. Fatima Wahida',
-    specialty: 'Skin, Sexual & Allergy Specialist',
-    specialtyBn: 'চর্ম, যৌন ও এলার্জি বিশেষজ্ঞ',
-    category: 'skin',
-    hours: 'Friday · 9:00 PM – 10:00 PM',
-    hoursBn: 'শুক্রবার · রাত ৯:০০ – ১০:০০',
-    chamberSessions: [{ day: 'Friday', start: '21:00', end: '22:00' }],
-    fee: 155,
-    photoUrl: '',
-    appointmentLink: '',
-  },
-  {
-    id: 'doc-kallol',
-    name: 'Dr. Kallol De',
-    specialty: 'General, Laparoscopic Surgeon & Surgical Oncologist (Cancer Surgeon)',
-    specialtyBn: 'জেনারেল, ল্যাপারোস্কোপিক সার্জন ও সার্জিক্যাল অনকোলজিস্ট (ক্যান্সার সার্জন)',
-    category: 'surgery',
-    hours: 'Friday · 9:00 PM – 9:00 AM',
-    hoursBn: 'শুক্রবার · রাত ৯:০০ – সকাল ৯:০০',
-    chamberSessions: [{ day: 'Friday', start: '21:00', end: '09:00' }],
-    fee: 144,
-    photoUrl: '',
-    appointmentLink: '',
-  },
-];
+// No seed/demo doctors: the only doctors who may ever appear are the real
+// ones the admin added. Before the cloud list loads (or if it is missing)
+// the admin panel shows an empty list, so a save can never publish demo
+// doctors to the landing page.
+export const DEFAULT_LANDING_DOCTORS = [];
 
 export const LANDING_DOCTORS_STORAGE_KEY = 'amar_rx_landing_doctors';
 
