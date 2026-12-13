@@ -838,6 +838,15 @@
   .plan .btn{width:100%}
   .pricing-note{margin-top:28px;text-align:center;color:var(--muted)}
   .pricing-note a{font-weight:700;color:var(--teal-deep)}
+  .offer-banner{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;
+    margin:0 0 34px;padding:24px 28px;border-radius:22px;color:#eafff8;
+    background:linear-gradient(140deg,var(--hero-2),#0d5c46);box-shadow:var(--shadow);
+  }
+  .offer-banner h3{color:#fff;font-size:1.45rem;line-height:1.25}
+  .offer-banner p{color:#c9e6dd;margin-top:6px;max-width:38rem;line-height:1.55}
+  .offer-banner .btn{flex:none;background:#fff;color:#0d5c46}
+  @media (max-width:640px){.offer-banner{padding:22px}.offer-banner .btn{width:100%}}
 
   /* ---------- FAQ ---------- */
   .faq{max-width:800px;margin:0 auto;display:grid;gap:12px}
@@ -2091,6 +2100,13 @@
         <h2 data-i18n="price_h">Simple plans for every chamber</h2>
         <p data-i18n="price_p">Pick the plan that matches your practice. Call us and we will set your account up with you, step by step.</p>
       </div>
+      <div class="offer-banner reveal">
+        <div>
+          <h3 data-i18n="offer_h">Special offer: first month completely free — Full VIP</h3>
+          <p data-i18n="offer_p">Use every premium feature free for a full month. Continue with a package from the next month only if it suits your chamber.</p>
+        </div>
+        <a class="btn" data-i18n="offer_cta" href="https://wa.me/8801780960370?text=Hello%2C%20I%20want%20the%20first%20month%20free%20Full%20VIP%20offer%20of%20Amar%20Prescription." target="_blank" rel="noopener">Claim on WhatsApp</a>
+      </div>
       <!-- Pricing plans are data-driven: PRICING_PLANS in the script below
            is the single source, rendered into #pricingPlans. Each card is
            id="plan-<id>" data-plan="<id>" and every field carries a
@@ -2168,7 +2184,7 @@
         </details>
         <details class="reveal">
           <summary data-i18n="q5">How much does it cost?</summary>
-          <p data-i18n="a5">The Starter plan is ৳499 per month for 30 prescriptions per day, and the Premium plan is ৳999 per month for 50 prescriptions per day with all premium features unlocked. For the Clinical Package, please contact us on <a href="tel:+8801780960370" style="font-weight:700;color:var(--teal-deep)">01780-960370</a> for more information.</p>
+          <p data-i18n="a5"><strong>Special offer: your first month is completely free, with all premium features (Full VIP).</strong> After that, the Starter plan is ৳499 per month for 30 prescriptions per day, and the Premium plan is ৳999 per month for 50 prescriptions per day with all premium features unlocked. For the Clinical Package, please contact us on <a href="tel:+8801780960370" style="font-weight:700;color:var(--teal-deep)">01780-960370</a> for more information.</p>
         </details>
         <details class="reveal">
           <summary data-i18n="q6">What if I need help during chamber hours?</summary>
@@ -2365,6 +2381,9 @@
     plan2_li9:"আরও অনেক কিছু",
     clinical_contact:"আরও তথ্যের জন্য অনুগ্রহ করে যোগাযোগ করুন",
     clinical_note:"কল করুন, আমরা ক্লিনিক্যাল প্যাকেজের বিস্তারিত জানিয়ে দেব।",
+    offer_h:"বিশেষ অফার: প্রথম মাস সম্পূর্ণ ফ্রি — Full VIP",
+    offer_p:"সব প্রিমিয়াম ফিচার এক মাস সম্পূর্ণ ফ্রি ব্যবহার করুন। ভালো লাগলে তবেই পরের মাস থেকে প্যাকেজ নেবেন।",
+    offer_cta:"WhatsApp-এ অফারটি নিন",
     pricing_note:"কোন প্ল্যানটি মানাবে বুঝতে পারছেন না? <a href=\"tel:+8801780960370\">01780-960370</a> নম্বরে কল করুন, আপনার চেম্বারের জন্য আমরা পরামর্শ দেব — কোনো বাধ্যবাধকতা নেই।",
     faq_kicker:"সাধারণ প্রশ্ন", faq_h:"ডাক্তাররা আমাদের যা জিজ্ঞেস করেন",
     q1:"আমি কীভাবে অ্যাকাউন্ট তৈরি করব?",
@@ -2376,7 +2395,7 @@
     q4:"প্রেসক্রিপশন প্রিন্ট করা যাবে কি?",
     a4:"হ্যাঁ। প্রতিটি প্রেসক্রিপশন পরিষ্কার, প্রিন্ট-রেডি প্যাড হিসেবে সাজানো থাকে — আপনার নাম, যোগ্যতা, BMDC নম্বর, ডোজ নির্দেশনাসহ ওষুধ এবং আপনার পরামর্শসহ, রোগীর হাতে দেওয়ার জন্য তৈরি।",
     q5:"খরচ কত?",
-    a5:"স্টার্টার প্ল্যান মাসে ৳৪৯৯ — প্রতিদিন ৩০টি প্রেসক্রিপশন। প্রিমিয়াম প্ল্যান মাসে ৳৯৯৯ — প্রতিদিন ৫০টি প্রেসক্রিপশনসহ সব প্রিমিয়াম ফিচার আনলক। ক্লিনিক্যাল প্যাকেজের আরও তথ্যের জন্য অনুগ্রহ করে <a href=\"tel:+8801780960370\" style=\"font-weight:700;color:var(--teal-deep)\">01780-960370</a> নম্বরে যোগাযোগ করুন।",
+    a5:"বিশেষ অফার: প্রথম মাস সম্পূর্ণ ফ্রি — সব প্রিমিয়াম ফিচারসহ (Full VIP)। এরপর স্টার্টার প্ল্যান মাসে ৳৪৯৯ — প্রতিদিন ৩০টি প্রেসক্রিপশন। প্রিমিয়াম প্ল্যান মাসে ৳৯৯৯ — প্রতিদিন ৫০টি প্রেসক্রিপশনসহ সব প্রিমিয়াম ফিচার আনলক। ক্লিনিক্যাল প্যাকেজের আরও তথ্যের জন্য অনুগ্রহ করে <a href=\"tel:+8801780960370\" style=\"font-weight:700;color:var(--teal-deep)\">01780-960370</a> নম্বরে যোগাযোগ করুন।",
     q6:"চেম্বারের সময়ে সাহায্য দরকার হলে?",
     a6:"আমাদের সাপোর্ট লাইনে <a href=\"tel:+8801780960370\" style=\"font-weight:700;color:var(--teal-deep)\">01780-960370</a> নম্বরে কল করুন। সফটওয়্যারটি ভালোভাবে জানেন এমন আসল মানুষের সঙ্গেই কথা হবে, তিনি আপনাকে ধাপে ধাপে বুঝিয়ে দেবেন।",
     q7:"কেনার আগে লাইভ ডেমো দেখতে পারব কি?",
