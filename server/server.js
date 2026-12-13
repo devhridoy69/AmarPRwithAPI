@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
@@ -10,11 +11,49 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distPath = path.resolve(__dirname, '../dist');
 
-// On paid hosting / VPS, serve the built Vite frontend from dist/ alongside /api
+// On paid hosting / VPS / cPanel, serve the built Vite frontend from dist/
+// alongside /api. Routing mirrors vercel.json exactly, so the site behaves
+// the same off Vercel: / = landing, /doctor/* = doctor profile,
+// /blog/* = guide pages, /login = doctor app, /sitemap.xml = dynamic
+// sitemap (registered in app.js, matched before the static handler below).
+// Vercel never runs this file (it uses api/index.js), so live behaviour
+// there is unchanged.
 if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(distPath));
+  // Same security headers Vercel adds via vercel.json.
+  app.use((req, res, next) => {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
+    );
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+    next();
+  });
+
+  const sendDist = (res, rel) => res.sendFile(path.join(distPath, rel));
+
+  app.get('/', (req, res) => sendDist(res, 'landing/index.html'));
+  app.get(/^\/doctor(\/.*)?$/, (req, res) => sendDist(res, 'landing/doctor.html'));
+  app.get('/blog', (req, res) => sendDist(res, 'blog/index.html'));
+  app.get('/blog/:slug', (req, res, next) => {
+    if (!/^[a-z0-9-]+$/.test(req.params.slug)) return next();
+    const file = path.join(distPath, 'blog', `${req.params.slug}.html`);
+    if (!fs.existsSync(file)) return res.status(404).send('Not found');
+    return res.sendFile(file);
+  });
+  app.get(/^\/login(\/.*)?$/, (req, res) => sendDist(res, 'index.html'));
+
+  // Real files (assets, images, robots.txt, manifest, landing/blog files).
+  // index:false so / is the landing page above, never the app shell.
+  app.use(express.static(distPath, { index: false }));
+
   app.get(/^(?!\/api).*/, (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+    // A missing file (with extension) is a real 404, not the app shell.
+    if (path.extname(req.path)) return res.status(404).send('Not found');
+    return sendDist(res, 'index.html');
   });
 }
 
