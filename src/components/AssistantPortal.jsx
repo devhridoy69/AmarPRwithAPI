@@ -30,6 +30,337 @@ import {
   getTodayDateString 
 } from '../lib/assistantSync';
 
+// Assistant portal UI language (EN default, BN optional, persisted)
+const ASSISTANT_LANG_KEY = 'amar_rx_assistant_lang';
+const ASSISTANT_STRINGS = {
+  en: {
+    portalTitle: 'Chamber Assistant Portal',
+    portalSub: 'Patient Entry & Live Queue System',
+    doctorMobile: 'Doctor\'s Mobile Number *',
+    assistantPin: 'Assistant PIN Code *',
+    yourNameOpt: 'Your Name (Optional)',
+    verifying: 'Verifying...',
+    enterChamber: 'Enter Chamber (Login)',
+    doctorLogin: '← Doctor Login',
+    assistantPortal: 'Assistant Portal',
+    chamberSerialMgmt: 'Chamber Serial Management',
+    assistant: 'Assistant',
+    refresh: 'Refresh',
+    refreshData: 'Refresh Data',
+    doctorMode: 'Doctor Mode',
+    logout: 'Logout',
+    today: 'Today',
+    total: 'Total',
+    waiting: 'Waiting',
+    inChamber: 'In Chamber',
+    completed: 'Completed',
+    todaySerial: 'Today\'s Serial',
+    advanceOnline: 'Advance & Online Serial',
+    followupSms: 'Follow-up SMS',
+    adsOffers: 'Ads & Offers',
+    newPatientEntry: 'New Patient Entry',
+    serial: 'Serial',
+    list: 'List',
+    tabMobileFriendly: 'Tab & Mobile Friendly',
+    patientName: 'Patient Name *',
+    patientNamePh: 'e.g. Md. Karim Uddin',
+    age: 'Age',
+    yrs: 'Yrs',
+    mos: 'Mos',
+    days: 'Days',
+    gender: 'Gender',
+    male: 'Male',
+    female: 'Female',
+    weight: 'Weight',
+    bp: 'Blood Pressure (BP)',
+    visitFee: 'Visit Fee / Payment',
+    paid: 'Paid (৳)',
+    free: 'Free',
+    freeConsult: '✓ Free Consultation (৳ 0)',
+    feePh: 'e.g. 500',
+    mobileOpt: 'Mobile Number (Optional)',
+    problemNote: 'Main Problem / Note (Optional)',
+    problemPh: 'e.g. High fever and cough for 3 days',
+    saving: 'Saving...',
+    confirmSerial: 'Confirm Serial (Add to Queue)',
+    todayQueueTitle: 'Today\'s Chamber Serial List',
+    todayQueueSub: 'The doctor can call patients from this list in one click from the chamber',
+    entryUp: '+ Entry ↑',
+    searchPh: 'Search name, phone or serial...',
+    noSerialToday: 'No serial found for today. Add a new patient from the form.',
+    online: 'Online',
+    pending: 'Pending',
+    pendingTitle: 'Pending (waiting for doctor)',
+    prescribing: 'Prescribing',
+    prescribingTitle: 'Doctor is prescribing this patient',
+    completedBadge: '✓ Completed',
+    note: 'Note',
+    editPatientTitle: 'Edit patient info',
+    printTokenTitle: 'Print serial token',
+    cancelSerialTitle: 'Cancel / delete serial',
+    apptByDate: 'Total Appointments by Date',
+    apptByDateSub: 'Advance patient booking and list for any specific date',
+    selectDate: 'Select Date:',
+    totalBooking: 'Total Bookings',
+    patients: 'patients',
+    onlineLinkTitle: 'Patient Online Serial Booking Link & List',
+    onlineLinkSub: 'Patients who book a serial by scanning the prescription QR code or opening the link below will automatically be added to that date\'s serial list.',
+    linkCopied: 'Link copied!',
+    copyOnlineLink: 'Copy Online Serial Link',
+    noOnlineBooking: 'There are no online serial bookings right now.',
+    collectVisit: 'Collect Visit',
+    viewTodaySerial: 'View in today\'s serial',
+    viewDateList: 'View in {date} list',
+    advanceForm: 'Advance Patient Booking Form',
+    apptDate: 'Appointment Date *',
+    patientNamePlain: 'Patient Name',
+    enterPatientName: 'Enter patient name',
+    agePh: 'e.g. 28',
+    mobile: 'Mobile Number',
+    timeSlot: 'Time / Slot (Optional)',
+    timePh: 'e.g. 5:00 PM',
+    confirmAppt: 'Confirm Appointment ➔',
+    bookingListFor: 'Bookings for {date}',
+    noBookingOn: 'No bookings on {date}.',
+    sponsored: 'Sponsored Partnership & Digital Service',
+    adTitle: 'AmarPrescription • Complete Digital Chamber Automation',
+    adSub: 'Assistant Queue Management, Instant QR Code Prescription Download, Unlimited Cloud Records, and Premium Branding Solutions for Doctors.',
+    helpdesk: 'Helpdesk',
+    learnMore: 'Learn More',
+    followupTitle: 'Follow-up Patient List & SMS Sending',
+    followupSub: 'Select a date or range and send follow-up reminder SMS together (you can SMS tomorrow\'s patients 1 day ahead).',
+    refreshTitle: 'Refresh',
+    tomorrow: 'Tomorrow (1 day before)',
+    todayBtn: 'Today',
+    next7: 'Next 7 Days',
+    allDates: 'All Dates',
+    from: 'From:',
+    to: 'To:',
+    followupSearchPh: 'Name, phone or Rx ID...',
+    selectAll: 'Select All',
+    selected: 'Selected:',
+    sendFollowupSms: 'Send Follow-up SMS',
+    followupLoading: 'Loading follow-up list...',
+    noFollowup: 'No follow-up patients found for the selected date.',
+    unnamedPatient: 'Unnamed Patient',
+    followup: 'Follow-up',
+    smsSent: 'SMS Sent ✓',
+    noMobile: 'No mobile number',
+    consultation: 'Consultation',
+    officialAds: 'Official Ads & Support',
+    digitalRxAutomation: 'Digital Prescription & Chamber Automation',
+    poweredBy: 'Powered by',
+    adTagline: 'The fastest prescription and serial software for modern doctors in Bangladesh.',
+    smartSerial: 'Smart Serial',
+    smartSerialSub: 'When the assistant enters a patient outside, it appears automatically on the doctor\'s screen.',
+    qrRx: 'QR Code Prescription',
+    qrRxSub: 'Patients can download the original colour prescription by scanning the QR code on their phone.',
+    liveCloud: 'Live Cloud Backup',
+    liveCloudSub: 'Real-time data sync in moments on any device — laptop, tablet or mobile.',
+    emergencyHelpdesk: 'Emergency Helpdesk & Customer Care:',
+    editPatientInfo: 'Edit Patient Info',
+    updateDetails: 'Update details & payment status',
+    mobileShort: 'Mobile',
+    weightKg: 'Weight (kg)',
+    cancel: 'Cancel',
+    saveChanges: 'Save Changes',
+    tokenSlip: 'Serial Token Slip (Thermal Receipt)',
+    serialNo: 'Serial Number',
+    visitFeeShort: 'Visit Fee',
+    date: 'Date',
+    bookingTime: 'Booking Time',
+    receiptFont: 'Receipt Font:',
+    back: 'Back',
+    print: 'Print',
+    download: 'Download',
+    printThermalTitle: 'Print on thermal printer (58mm/80mm)',
+    downloadTokenTitle: 'Download token',
+    gram: 'g',
+    kgUnit: 'kg',
+    freePlain: 'Free',
+    errDoctorMobile: 'Please enter the doctor\'s mobile number.',
+    errPin: 'Please enter the Assistant PIN code.',
+    errLoginFailed: 'Login failed. Please check the information.',
+    errServer: 'Could not connect to the server.',
+    errPatientName: 'Patient name is required.',
+    serialAdded: 'Serial #{no} added successfully!',
+    errSave: 'Save failed. Please try again.',
+    confirmDelete: 'Do you want to cancel and delete this serial?',
+    patientUpdated: 'Patient info updated successfully!',
+    smsSentCount: 'Follow-up SMS sent successfully to {sent} patients!{failed}',
+    smsFailedCount: ' ({n} failed)',
+    smsNoneSent: 'No SMS could be sent. Check patient mobile numbers and the doctor\'s SMS API settings.',
+    smsFailed: 'SMS could not be sent.',
+    errNoDoctorProfile: 'No doctor profile found for this phone number.',
+    errWrongPin: 'Wrong Assistant PIN! Please get the correct PIN from the doctor.',
+    autoSmsOn: 'Auto SMS: ON',
+    autoSmsOff: 'Auto SMS: OFF',
+  },
+  bn: {
+    portalTitle: 'চেম্বার সহকারী পোর্টাল',
+    portalSub: 'রোগী এন্ট্রি ও লাইভ সিরিয়াল ব্যবস্থা',
+    doctorMobile: 'ডাক্তারের মোবাইল নম্বর *',
+    assistantPin: 'সহকারী পিন কোড *',
+    yourNameOpt: 'আপনার নাম (ঐচ্ছিক)',
+    verifying: 'যাচাই করা হচ্ছে...',
+    enterChamber: 'চেম্বারে প্রবেশ করুন (লগইন)',
+    doctorLogin: '← ডাক্তার লগইন',
+    assistantPortal: 'সহকারী পোর্টাল',
+    chamberSerialMgmt: 'চেম্বার সিরিয়াল ম্যানেজমেন্ট',
+    assistant: 'সহকারী',
+    refresh: 'রিফ্রেশ',
+    refreshData: 'তথ্য রিফ্রেশ করুন',
+    doctorMode: 'ডাক্তার মোড',
+    logout: 'লগআউট',
+    today: 'আজ',
+    total: 'মোট',
+    waiting: 'অপেক্ষমান',
+    inChamber: 'চেম্বারে',
+    completed: 'সম্পন্ন',
+    todaySerial: 'আজকের সিরিয়াল',
+    advanceOnline: 'অগ্রিম ও অনলাইন সিরিয়াল',
+    followupSms: 'ফলো-আপ SMS',
+    adsOffers: 'বিজ্ঞাপন ও অফার',
+    newPatientEntry: 'নতুন রোগী এন্ট্রি',
+    serial: 'সিরিয়াল',
+    list: 'তালিকা',
+    tabMobileFriendly: 'ট্যাব ও মোবাইল ফ্রেন্ডলি',
+    patientName: 'রোগীর নাম *',
+    patientNamePh: 'যেমন: মোঃ করিম উদ্দিন',
+    age: 'বয়স',
+    yrs: 'বছর',
+    mos: 'মাস',
+    days: 'দিন',
+    gender: 'লিঙ্গ',
+    male: 'পুরুষ',
+    female: 'মহিলা',
+    weight: 'ওজন',
+    bp: 'রক্তচাপ (BP)',
+    visitFee: 'ভিজিট ফি / পেমেন্ট',
+    paid: 'পেইড (৳)',
+    free: 'ফ্রি',
+    freeConsult: '✓ ফ্রি পরামর্শ (৳ ০)',
+    feePh: 'যেমন: 500',
+    mobileOpt: 'মোবাইল নম্বর (ঐচ্ছিক)',
+    problemNote: 'প্রধান সমস্যা / নোট (ঐচ্ছিক)',
+    problemPh: 'যেমন: ৩ দিন ধরে তীব্র জ্বর ও কাশি',
+    saving: 'সংরক্ষণ হচ্ছে...',
+    confirmSerial: 'সিরিয়াল নিশ্চিত করুন (তালিকায় যোগ করুন)',
+    todayQueueTitle: 'আজকের চেম্বার সিরিয়াল তালিকা',
+    todayQueueSub: 'ডাক্তার চেম্বারে বসে এই তালিকা থেকে ১-ক্লিকে রোগী কল করতে পারবেন',
+    entryUp: '+ এন্ট্রি ↑',
+    searchPh: 'নাম, ফোন বা সিরিয়াল খুঁজুন...',
+    noSerialToday: 'আজকের কোনো সিরিয়াল পাওয়া যায়নি। ফর্ম থেকে নতুন রোগী যুক্ত করুন।',
+    online: 'অনলাইন',
+    pending: 'অপেক্ষমান',
+    pendingTitle: 'অপেক্ষমান (ডাক্তারের জন্য অপেক্ষা)',
+    prescribing: 'প্রেসক্রিপশন চলছে',
+    prescribingTitle: 'ডাক্তার এই রোগীর প্রেসক্রিপশন লিখছেন',
+    completedBadge: '✓ সম্পন্ন',
+    note: 'নোট',
+    editPatientTitle: 'রোগীর তথ্য এডিট করুন',
+    printTokenTitle: 'সিরিয়াল টোকেন প্রিন্ট করুন',
+    cancelSerialTitle: 'সিরিয়াল বাতিল / ডিলিট',
+    apptByDate: 'তারিখ অনুযায়ী মোট অ্যাপয়েন্টমেন্ট',
+    apptByDateSub: 'যেকোনো নির্দিষ্ট তারিখের অগ্রিম রোগী বুকিং ও তালিকা',
+    selectDate: 'তারিখ নির্বাচন:',
+    totalBooking: 'মোট বুকিং',
+    patients: 'জন',
+    onlineLinkTitle: 'রোগীর অনলাইন সিরিয়াল বুকিং লিংক ও তালিকা',
+    onlineLinkSub: 'প্রেসক্রিপশনের QR কোড স্ক্যান করে অথবা নিচের লিংকে ঢুকে রোগীরা যে তারিখে সিরিয়াল নেবে, সেই তারিখে অটোমেটিক আজকের সিরিয়ালে যুক্ত হয়ে যাবে।',
+    linkCopied: 'লিংক কপি হয়েছে!',
+    copyOnlineLink: 'অনলাইন সিরিয়াল লিংক কপি করুন',
+    noOnlineBooking: 'বর্তমানে কোনো অনলাইন সিরিয়াল বুকিং নেই।',
+    collectVisit: 'ভিজিট ফি নিন',
+    viewTodaySerial: 'আজকের সিরিয়ালে দেখুন',
+    viewDateList: '{date} তারিখের তালিকায় দেখুন',
+    advanceForm: 'অগ্রিম রোগী বুকিং ফর্ম',
+    apptDate: 'অ্যাপয়েন্টমেন্ট তারিখ *',
+    patientNamePlain: 'রোগীর নাম',
+    enterPatientName: 'রোগীর নাম লিখুন',
+    agePh: 'যেমন: 28',
+    mobile: 'মোবাইল নম্বর',
+    timeSlot: 'সময় / স্লট (ঐচ্ছিক)',
+    timePh: 'যেমন: বিকাল ৫:০০ টা',
+    confirmAppt: 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন ➔',
+    bookingListFor: '{date}-এর বুকিং তালিকা',
+    noBookingOn: '{date} তারিখে কোনো বুকিং নেই।',
+    sponsored: 'স্পন্সরড পার্টনারশিপ ও ডিজিটাল সার্ভিস',
+    adTitle: 'আমার প্রেসক্রিপশন • সম্পূর্ণ ডিজিটাল চেম্বার অটোমেশন',
+    adSub: 'সহকারী সিরিয়াল ব্যবস্থাপনা, QR কোড স্ক্যানে তাৎক্ষণিক প্রেসক্রিপশন ডাউনলোড, সীমাহীন ক্লাউড রেকর্ড এবং ডাক্তারদের জন্য প্রিমিয়াম ব্র্যান্ডিং সলিউশন।',
+    helpdesk: 'হেল্পডেস্ক',
+    learnMore: 'আরও জানুন',
+    followupTitle: 'ফলো-আপ রোগীর তালিকা ও SMS পাঠানো',
+    followupSub: 'তারিখ বা রেঞ্জ সিলেক্ট করে একসাথে ফলো-আপ রিমাইন্ডার SMS পাঠান (আগামীকালের রোগীদের ১ দিন আগেই SMS দিতে পারবেন)।',
+    refreshTitle: 'রিফ্রেশ করুন',
+    tomorrow: 'আগামীকাল (১ দিন আগে)',
+    todayBtn: 'আজকে',
+    next7: 'পরবর্তী ৭ দিন',
+    allDates: 'সব তারিখ',
+    from: 'থেকে:',
+    to: 'পর্যন্ত:',
+    followupSearchPh: 'নাম, ফোন বা Rx ID...',
+    selectAll: 'সব সিলেক্ট করুন',
+    selected: 'সিলেক্টেড:',
+    sendFollowupSms: 'ফলো-আপ SMS পাঠান',
+    followupLoading: 'ফলো-আপ তালিকা লোড হচ্ছে...',
+    noFollowup: 'নির্বাচিত তারিখে কোনো ফলো-আপ রোগী পাওয়া যায়নি।',
+    unnamedPatient: 'নামহীন রোগী',
+    followup: 'ফলো-আপ',
+    smsSent: 'SMS পাঠানো হয়েছে ✓',
+    noMobile: 'মোবাইল নম্বর নেই',
+    consultation: 'পরামর্শ',
+    officialAds: 'অফিশিয়াল বিজ্ঞাপন ও সাপোর্ট',
+    digitalRxAutomation: 'ডিজিটাল প্রেসক্রিপশন ও চেম্বার অটোমেশন',
+    poweredBy: 'পরিচালনায়',
+    adTagline: 'বাংলাদেশের আধুনিক ডাক্তারদের জন্য সবচেয়ে দ্রুতগতির প্রেসক্রিপশন ও সিরিয়াল সফটওয়্যার।',
+    smartSerial: 'স্মার্ট সিরিয়াল',
+    smartSerialSub: 'বাইরে সহকারী রোগী এন্ট্রি করলেই ডাক্তারের স্ক্রিনে স্বয়ংক্রিয়ভাবে ভেসে উঠবে।',
+    qrRx: 'কিউআর কোড প্রেসক্রিপশন',
+    qrRxSub: 'রোগী মোবাইলে কিউআর কোড স্ক্যান করলেই অরিজিনাল কালার প্রেসক্রিপশন ডাউনলোড হবে।',
+    liveCloud: 'লাইভ ক্লাউড ব্যাকআপ',
+    liveCloudSub: 'ল্যাপটপ, ট্যাবলেট বা মোবাইল—যেকোনো ডিভাইসে মুহূর্তের মধ্যে রিয়েল-টাইম ডেটা সিঙ্ক।',
+    emergencyHelpdesk: 'জরুরী হেল্পডেস্ক ও কাস্টমার কেয়ার:',
+    editPatientInfo: 'রোগীর তথ্য এডিট করুন',
+    updateDetails: 'তথ্য ও পেমেন্টের অবস্থা আপডেট করুন',
+    mobileShort: 'মোবাইল',
+    weightKg: 'ওজন (kg)',
+    cancel: 'বাতিল',
+    saveChanges: 'পরিবর্তন সংরক্ষণ করুন',
+    tokenSlip: 'সিরিয়াল টোকেন স্লিপ (থার্মাল রিসিপ্ট)',
+    serialNo: 'সিরিয়াল নম্বর',
+    visitFeeShort: 'ভিজিট ফি',
+    date: 'তারিখ',
+    bookingTime: 'বুকিংয়ের সময়',
+    receiptFont: 'রিসিপ্ট ফন্ট:',
+    back: 'ফিরে যান',
+    print: 'প্রিন্ট',
+    download: 'ডাউনলোড',
+    printThermalTitle: 'থার্মাল প্রিন্টারে প্রিন্ট করুন (58mm/80mm)',
+    downloadTokenTitle: 'টোকেন ডাউনলোড করুন',
+    gram: 'গ্রাম',
+    kgUnit: 'কেজি',
+    freePlain: 'ফ্রি',
+    errDoctorMobile: 'ডাক্তারের মোবাইল নম্বর প্রদান করুন।',
+    errPin: 'সহকারী পিন (PIN) কোড দিন।',
+    errLoginFailed: 'লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করুন।',
+    errServer: 'সার্ভারে সংযোগ করা সম্ভব হয়নি।',
+    errPatientName: 'রোগীর নাম অবশ্যই লিখুন।',
+    serialAdded: 'সিরিয়াল #{no} সফলভাবে যুক্ত হয়েছে!',
+    errSave: 'সংরক্ষণ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
+    confirmDelete: 'আপনি কি এই সিরিয়ালটি বাতিল ও মুছে ফেলতে চান?',
+    patientUpdated: 'রোগীর তথ্য সফলভাবে আপডেট হয়েছে!',
+    smsSentCount: 'সফলভাবে {sent} জন রোগীর ফোনে ফলো-আপ SMS পাঠানো হয়েছে!{failed}',
+    smsFailedCount: ' ({n}টি ব্যর্থ)',
+    smsNoneSent: 'কোনো SMS পাঠানো যায়নি। রোগীর মোবাইল নম্বর ও ডাক্তারের SMS API সেটিংস দেখুন।',
+    smsFailed: 'SMS পাঠানো সম্ভব হয়নি।',
+    errNoDoctorProfile: 'এই ফোন নম্বরে কোনো ডাক্তার প্রোফাইল পাওয়া যায়নি।',
+    errWrongPin: 'ভুল সহকারী পিন (PIN)! ডাক্তারের কাছ থেকে সঠিক পিন জেনে নিন।',
+    autoSmsOn: 'অটো SMS: চালু',
+    autoSmsOff: 'অটো SMS: বন্ধ',
+  },
+};
+
 const THERMAL_FONT_STORAGE_KEY = 'amar_rx_thermal_font';
 
 const THERMAL_FONT_PRESETS = [
@@ -47,14 +378,6 @@ const toBengaliDigits = (val) => {
   if (val === null || val === undefined) return '';
   const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
   return String(val).replace(/[0-9]/g, d => bn[d]);
-};
-
-// Helper: Format age unit cleanly in Bengali for Token Slip
-const formatTokenAgeUnit = (unit) => {
-  const u = String(unit || 'Y').trim().toUpperCase();
-  if (u === 'M' || u === 'MO' || u === 'MOS' || u === 'MONTH' || u === 'MONTHS') return 'মাস';
-  if (u === 'D' || u === 'DAY' || u === 'DAYS') return 'দিন';
-  return 'বছর';
 };
 
 // Helper: Format date to English DD/MM/YYYY
@@ -124,6 +447,42 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
       return null;
     }
   });
+
+  const [lang, setLangState] = useState(() => {
+    try { return localStorage.getItem(ASSISTANT_LANG_KEY) === 'bn' ? 'bn' : 'en'; } catch { return 'en'; }
+  });
+  const setLang = (next) => {
+    setLangState(next);
+    try { localStorage.setItem(ASSISTANT_LANG_KEY, next); } catch {}
+  };
+  const t = (key, vars) => {
+    let str = (ASSISTANT_STRINGS[lang] && ASSISTANT_STRINGS[lang][key]) || ASSISTANT_STRINGS.en[key] || key;
+    if (vars) Object.entries(vars).forEach(([k, v]) => { str = str.split(`{${k}}`).join(String(v)); });
+    return str;
+  };
+  const digits = (v) => (lang === 'bn' ? toBengaliDigits(v) : String(v ?? ''));
+  const ageUnitLabel = (unit) => {
+    const u = String(unit || 'Y').trim().toUpperCase();
+    if (u === 'M' || u === 'MO' || u === 'MOS' || u === 'MONTH' || u === 'MONTHS') return t('mos');
+    if (u === 'D' || u === 'DAY' || u === 'DAYS') return t('days');
+    return t('yrs');
+  };
+  const translateAssistantError = (msg) => {
+    if (!msg) return '';
+    const map = {
+      'ডাক্তারের মোবাইল নম্বর দিন।': 'errDoctorMobile',
+      'সহকারী পিন (PIN) কোড প্রদান করুন।': 'errPin',
+      'এই ফোন নম্বরে কোনো ডাক্তার প্রোফাইল পাওয়া যায়নি।': 'errNoDoctorProfile',
+      'ভুল সহকারী পিন (PIN)! ডাক্তারের কাছ থেকে সঠিক পিন জেনে নিন।': 'errWrongPin',
+    };
+    return map[msg] ? t(map[msg]) : msg;
+  };
+  const langSwitch = (
+    <div className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-full p-0.5 text-[11px] font-bold shrink-0" role="group" aria-label="Language">
+      <button type="button" onClick={() => setLang('en')} className={`px-2.5 py-1 rounded-full cursor-pointer ${lang === 'en' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>English</button>
+      <button type="button" onClick={() => setLang('bn')} className={`px-2.5 py-1 rounded-full cursor-pointer ${lang === 'bn' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>বাংলা</button>
+    </div>
+  );
 
   // Login form state
   const [loginPhone, setLoginPhone] = useState(() => {
@@ -258,11 +617,11 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     e.preventDefault();
     setLoginError('');
     if (!loginPhone.trim()) {
-      setLoginError('ডাক্তারের মোবাইল নম্বর প্রদান করুন।');
+      setLoginError(t('errDoctorMobile'));
       return;
     }
     if (!loginPin.trim()) {
-      setLoginError('সহকারী পিন (PIN) কোড দিন।');
+      setLoginError(t('errPin'));
       return;
     }
 
@@ -280,7 +639,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
           chamberName: res.doctor.chamberName || '',
           chamberAddress: res.doctor.chamberAddress || '',
           chamberPhone: res.doctor.chamberPhone || res.doctor.phone || '',
-          assistantName: assistantName.trim() || 'সহকারী',
+          assistantName: assistantName.trim() || t('assistant'),
           loginAt: Date.now()
         };
         setSession(newSession);
@@ -289,10 +648,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
         } catch {}
         loadQueueData(newSession.doctorPhone, todayStr);
       } else {
-        setLoginError(res.error || 'লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করুন।');
+        setLoginError(translateAssistantError(res.error) || t('errLoginFailed'));
       }
     } catch (err) {
-      setLoginError('সার্ভারে সংযোগ করা সম্ভব হয়নি।');
+      setLoginError(t('errServer'));
     } finally {
       setLoginLoading(false);
     }
@@ -367,7 +726,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     e.preventDefault();
     setFormError('');
     if (!patientForm.name.trim()) {
-      setFormError('রোগীর নাম অবশ্যই লিখুন।');
+      setFormError(t('errPatientName'));
       return;
     }
 
@@ -416,7 +775,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
       } catch {}
 
       // Show toast
-      setSuccessToast(`সিরিয়াল #${newRecord.serialNo} সফলভাবে যুক্ত হয়েছে!`);
+      setSuccessToast(t('serialAdded', { no: newRecord.serialNo }));
       setTimeout(() => setSuccessToast(''), 4000);
 
       // Offer token slip print
@@ -441,7 +800,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
       loadQueueData(session.doctorPhone, targetDate);
     } catch (err) {
-      setFormError('সংরক্ষণ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।');
+      setFormError(t('errSave'));
     } finally {
       setIsSubmitting(false);
     }
@@ -456,7 +815,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
   // Delete Patient from queue
   const handleDelete = async (id) => {
-    if (!window.confirm('আপনি কি এই সিরিয়ালটি বাতিল ও মুছে ফেলতে চান?')) return;
+    if (!window.confirm(t('confirmDelete'))) return;
     const targetDate = activeTab === 'appointments' ? selectedApptDate : todayStr;
     await deleteAppointmentFromCloud(id, session.doctorPhone, targetDate);
     loadQueueData(session.doctorPhone, targetDate);
@@ -482,7 +841,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
         notes: String(editingPatient.notes || '').trim()
       }, session.doctorPhone, targetDate);
       setEditingPatient(null);
-      setSuccessToast('রোগীর তথ্য সফলভাবে আপডেট হয়েছে!');
+      setSuccessToast(t('patientUpdated'));
       setTimeout(() => setSuccessToast(''), 3500);
       loadQueueData(session.doctorPhone, targetDate);
     } finally {
@@ -578,14 +937,14 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
         type: res.sent > 0 ? 'ok' : 'error',
         text:
           res.sent > 0
-            ? `সফলভাবে ${res.sent} জন রোগীর ফোনে ফলো-আপ SMS পাঠানো হয়েছে!${res.failed ? ` (${res.failed}টি ব্যর্থ)` : ''}`
-            : 'কোনো SMS পাঠানো যায়নি। রোগীর মোবাইল নম্বর ও ডাক্তারের SMS API সেটিংস দেখুন।'
+            ? t('smsSentCount', { sent: res.sent, failed: res.failed ? t('smsFailedCount', { n: res.failed }) : '' })
+            : t('smsNoneSent')
       });
       if (res.sent > 0) setSelectedFollowUpIds([]);
     } catch (err) {
       setBulkSmsNotice({
         type: 'error',
-        text: err.message || 'SMS পাঠানো সম্ভব হয়নি।'
+        text: err.message || t('smsFailed')
       });
     } finally {
       setSendingBulkSms(false);
@@ -600,16 +959,17 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 flex items-center justify-center p-3 sm:p-6 text-slate-100">
         <div className="w-full max-w-md bg-white/95 backdrop-blur-xl text-slate-900 rounded-3xl shadow-2xl border border-white/20 p-6 sm:p-8">
           
+          <div className="flex justify-end mb-2">{langSwitch}</div>
           {/* Logo & Header */}
           <div className="text-center mb-6">
             <div className="inline-flex items-center justify-center p-2.5 bg-teal-50 border border-teal-200/80 rounded-2xl mb-3 shadow-xs">
               <img src="/logo.png" alt="Amar Prescription" className="h-10 w-auto object-contain" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              চেম্বার সহকারী পোর্টাল
+              {t('portalTitle')}
             </h1>
             <p className="text-xs text-slate-500 mt-1 font-medium">
-              Assistant Portal • Patient Entry & Live Queue System
+              {t('portalSub')}
             </p>
           </div>
 
@@ -623,7 +983,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
           <form onSubmit={handleLogin} className="space-y-4 text-left">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                ডাক্তারের মোবাইল নম্বর *
+                {t('doctorMobile')}
               </label>
               <div className="relative">
                 <input
@@ -640,7 +1000,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                সহকারী পিন কোড (Assistant PIN) *
+                {t('assistantPin')}
               </label>
               <div className="relative">
                 <input
@@ -657,7 +1017,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                আপনার নাম (ঐচ্ছিক)
+                {t('yourNameOpt')}
               </label>
               <div className="relative">
                 <input
@@ -678,11 +1038,11 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               {loginLoading ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>যাচাই করা হচ্ছে...</span>
+                  <span>{t('verifying')}</span>
                 </>
               ) : (
                 <>
-                  <span>চেম্বারে প্রবেশ করুন (Login)</span>
+                  <span>{t('enterChamber')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -697,7 +1057,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 onClick={onBackToDoctor}
                 className="text-teal-700 hover:text-teal-900 font-semibold cursor-pointer underline"
               >
-                ← ডাক্তার লগইন (Doctor Portal)
+                {t('doctorLogin')}
               </button>
             )}
             <span className="text-[11px] font-mono text-slate-400">v2.5 • Ayan Tech</span>
@@ -737,25 +1097,26 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   {session.doctorName}
                 </h1>
                 <span className="hidden sm:inline-block text-[10px] bg-teal-100 text-teal-800 font-bold px-2 py-0.5 rounded-full">
-                  সহকারী পোর্টাল
+                  {t('assistantPortal')}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 truncate max-w-[200px] sm:max-w-md">
-                {session.chamberName || 'চেম্বার সিরিয়াল ম্যানেজমেন্ট'} • সহকারী: <span className="font-semibold text-slate-700">{session.assistantName}</span>
+                {session.chamberName || t('chamberSerialMgmt')} • {t('assistant')}: <span className="font-semibold text-slate-700">{['সহকারী','Assistant'].includes(session.assistantName) ? t('assistant') : session.assistantName}</span>
               </p>
             </div>
           </div>
 
           {/* Action pills & Logout */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {langSwitch}
             <button
               type="button"
               onClick={() => loadQueueData(session.doctorPhone, activeTab === 'appointments' ? selectedApptDate : todayStr)}
               className="p-2 text-slate-600 hover:text-teal-700 hover:bg-slate-100 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-200"
-              title="তাজা করুন (Refresh Data)"
+              title={t('refreshData')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingQueue ? 'animate-spin text-teal-600' : ''}`} />
-              <span className="hidden sm:inline">রিফ্রেশ</span>
+              <span className="hidden sm:inline">{t('refresh')}</span>
             </button>
 
             {onBackToDoctor && (
@@ -764,7 +1125,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 onClick={onBackToDoctor}
                 className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
               >
-                ডাক্তার মোড
+                {t('doctorMode')}
               </button>
             )}
 
@@ -772,7 +1133,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               type="button"
               onClick={handleLogout}
               className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-bold transition-colors cursor-pointer border border-rose-100"
-              title="লগআউট"
+              title={t('logout')}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -785,23 +1146,23 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
           <div className="flex items-center gap-2 shrink-0">
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              আজ: {todayStr}
+              {t('today')}: {todayStr}
             </span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 font-bold text-[11px]">
             <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded-lg">
-              মোট: {stats.total}
+              {t('total')}: {stats.total}
             </span>
             <span className="px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-              অপেক্ষমান: {stats.waiting}
+              {t('waiting')}: {stats.waiting}
             </span>
             <span className="px-2 py-0.5 bg-teal-50 text-teal-800 border border-teal-200 rounded-lg">
-              চেম্বারে: {stats.inChamber}
+              {t('inChamber')}: {stats.inChamber}
             </span>
             <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg">
-              সম্পন্ন: {stats.completed}
+              {t('completed')}: {stats.completed}
             </span>
           </div>
         </div>
@@ -820,7 +1181,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
             }`}
           >
             <ListOrdered className="w-4 h-4 text-teal-600" />
-            <span>আজকের সিরিয়াল ({todayQueue.length})</span>
+            <span>{t('todaySerial')} ({todayQueue.length})</span>
           </button>
 
           <button
@@ -833,7 +1194,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
             }`}
           >
             <CalendarPlus className="w-4 h-4 text-indigo-600" />
-            <span>অগ্রিম ও অনলাইন সিরিয়াল</span>
+            <span>{t('advanceOnline')}</span>
             {upcomingOnlineList.length > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
                 🌐 {upcomingOnlineList.length}
@@ -854,7 +1215,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
             }`}
           >
             <MessageSquare className="w-4 h-4 text-teal-600" />
-            <span>ফলো-আপ SMS</span>
+            <span>{t('followupSms')}</span>
             {tomorrowFollowUpCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-teal-700 text-white text-[10px] font-bold">
                 {tomorrowFollowUpCount}
@@ -872,7 +1233,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
             }`}
           >
             <Megaphone className="w-4 h-4 text-amber-600" />
-            <span>বিজ্ঞাপন ও অফার</span>
+            <span>{t('adsOffers')}</span>
             <span className="text-[9px] bg-amber-400 text-slate-950 px-1 py-0.2 rounded font-black">AD</span>
           </button>
         </div>
@@ -897,10 +1258,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 leading-tight">
-                      নতুন রোগী এন্ট্রি
+                      {t('newPatientEntry')}
                     </h2>
                     <span className="text-[10px] text-slate-500">
-                      সিরিয়াল: <span className="font-bold text-teal-700">#{nextSerial}</span> • আজ
+                      {t('serial')}: <span className="font-bold text-teal-700">#{nextSerial}</span> • {t('today')}
                     </span>
                   </div>
                 </div>
@@ -910,10 +1271,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   onClick={() => document.getElementById('assistant-queue-card')?.scrollIntoView({ behavior: 'smooth' })}
                   className="md:hidden text-[11px] bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer shrink-0"
                 >
-                  তালিকা ({queueList.length}) ↓
+                  {t('list')} ({queueList.length}) ↓
                 </button>
                 <span className="hidden md:inline-block text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-bold">
-                  ট্যাব ও মোবাইল ফ্রেন্ডলি
+                  {t('tabMobileFriendly')}
                 </span>
               </div>
 
@@ -928,13 +1289,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* Patient Name */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    রোগীর নাম (Patient Name) *
+                    {t('patientName')}
                   </label>
                   <input
                     type="text"
                     value={patientForm.name}
                     onChange={e => setPatientForm({ ...patientForm, name: e.target.value })}
-                    placeholder="যেমন: মোঃ করিম উদ্দিন"
+                    placeholder={t('patientNamePh')}
                     className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-teal-500 outline-none"
                     autoFocus
                     required
@@ -946,7 +1307,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   {/* Age */}
                   <div className="col-span-6">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      বয়স (Age)
+                      {t('age')}
                     </label>
                     <div className="flex rounded-xl border border-slate-300 bg-slate-50 overflow-hidden focus-within:ring-2 focus-within:ring-teal-500">
                       <input
@@ -962,9 +1323,9 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         onChange={e => setPatientForm({ ...patientForm, ageUnit: e.target.value })}
                         className="bg-slate-200/80 px-2 text-xs font-bold text-slate-700 outline-none cursor-pointer"
                       >
-                        <option value="Y">Yrs</option>
-                        <option value="M">Mos</option>
-                        <option value="D">Days</option>
+                        <option value="Y">{t('yrs')}</option>
+                        <option value="M">{t('mos')}</option>
+                        <option value="D">{t('days')}</option>
                       </select>
                     </div>
                   </div>
@@ -972,7 +1333,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   {/* Gender Big 1-tap buttons */}
                   <div className="col-span-6">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      লিঙ্গ (Gender)
+                      {t('gender')}
                     </label>
                     <div className="grid grid-cols-2 gap-1 h-[42px] p-0.5 bg-slate-100 rounded-xl border border-slate-300">
                       <button
@@ -984,7 +1345,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        পুরুষ (M)
+                        {t('male')}
                       </button>
                       <button
                         type="button"
@@ -995,7 +1356,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        মহিলা (F)
+                        {t('female')}
                       </button>
                     </div>
                   </div>
@@ -1005,7 +1366,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      ওজন (Weight)
+                      {t('weight')}
                     </label>
                     <div className="flex rounded-xl border border-slate-300 bg-slate-50 overflow-hidden focus-within:ring-2 focus-within:ring-teal-500">
                       <input
@@ -1024,7 +1385,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      রক্তচাপ (BP)
+                      {t('bp')}
                     </label>
                     <input
                       type="text"
@@ -1040,7 +1401,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-semibold text-slate-700">
-                      ফি / পেমেন্ট (Visit Fee)
+                      {t('visitFee')}
                     </label>
                     <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
                       <button
@@ -1052,7 +1413,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Paid (৳)
+                        {t('paid')}
                       </button>
                       <button
                         type="button"
@@ -1063,7 +1424,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Free
+                        {t('free')}
                       </button>
                     </div>
                   </div>
@@ -1078,7 +1439,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                           inputMode="numeric"
                           value={patientForm.visitFee}
                           onChange={e => setPatientForm({ ...patientForm, visitFee: e.target.value })}
-                          placeholder="e.g. 500"
+                          placeholder={t('feePh')}
                           className="w-full px-3 py-2.5 text-base sm:text-xs font-bold text-slate-900 bg-transparent outline-none"
                         />
                       </div>
@@ -1101,7 +1462,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     </div>
                   ) : (
                     <div className="px-3 py-2 bg-sky-50 border border-sky-200 rounded-xl text-xs font-bold text-sky-800 text-center">
-                      ✓ Free Consultation (৳ 0)
+                      {t('freeConsult')}
                     </div>
                   )}
                 </div>
@@ -1109,7 +1470,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* Patient Phone */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    মোবাইল নম্বর (ঐচ্ছিক)
+                    {t('mobileOpt')}
                   </label>
                   <input
                     type="text"
@@ -1124,13 +1485,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* Problem / Symptoms / Notes */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    প্রধান সমস্যা / নোট (ঐচ্ছিক)
+                    {t('problemNote')}
                   </label>
                   <input
                     type="text"
                     value={patientForm.notes}
                     onChange={e => setPatientForm({ ...patientForm, notes: e.target.value })}
-                    placeholder="যেমন: ৩ দিন ধরে তীব্র জ্বর ও কাশি"
+                    placeholder={t('problemPh')}
                     className="w-full px-3 py-2 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:ring-2 focus:ring-teal-500 outline-none"
                   />
                 </div>
@@ -1144,12 +1505,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   {isSubmitting ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>সংরক্ষণ হচ্ছে...</span>
+                      <span>{t('saving')}</span>
                     </>
                   ) : (
                     <>
                       <Plus className="w-4 h-4" />
-                      <span>সিরিয়াল নিশ্চিত করুন (Add to Queue)</span>
+                      <span>{t('confirmSerial')}</span>
                     </>
                   )}
                 </button>
@@ -1165,10 +1526,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <div className="flex items-center justify-between w-full sm:w-auto gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 leading-tight">
-                      আজকের চেম্বার সিরিয়াল তালিকা
+                      {t('todayQueueTitle')}
                     </h2>
                     <p className="text-[11px] text-slate-500">
-                      ডাক্তার চেম্বারে বসে এই তালিকা থেকে ১-ক্লিকে রোগী কল করতে পারবেন
+                      {t('todayQueueSub')}
                     </p>
                   </div>
                   <button
@@ -1176,7 +1537,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     onClick={() => document.getElementById('assistant-entry-card')?.scrollIntoView({ behavior: 'smooth' })}
                     className="md:hidden text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer shrink-0"
                   >
-                    + এন্ট্রি ↑
+                    {t('entryUp')}
                   </button>
                 </div>
 
@@ -1185,7 +1546,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     type="text"
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
-                    placeholder="নাম, ফোন বা সিরিয়াল খুঁজুন..."
+                    placeholder={t('searchPh')}
                     className="w-full pl-8 pr-3 py-2 sm:py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-xs font-medium text-slate-900 focus:bg-white outline-none"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3 sm:top-2.5" />
@@ -1195,7 +1556,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               {/* Patient Queue Cards */}
               {filteredList.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 italic text-xs">
-                  আজকের কোনো সিরিয়াল পাওয়া যায়নি। বাঁ পাশের ফর্ম থেকে নতুন রোগী যুক্ত করুন।
+                  {t('noSerialToday')}
                 </div>
               ) : (
                 <div className="space-y-2.5 md:max-h-[calc(100vh-220px)] md:overflow-y-auto md:pr-1">
@@ -1240,7 +1601,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                               </span>
                               {(item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')) && (
                                 <span className="text-[10px] bg-indigo-100 text-indigo-800 border border-indigo-200 px-1.5 py-0.2 rounded font-bold flex items-center gap-0.5">
-                                  <Globe className="w-2.5 h-2.5" /> Online
+                                  <Globe className="w-2.5 h-2.5" /> {t('online')}
                                 </span>
                               )}
                             </div>
@@ -1252,18 +1613,18 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                               {item.bp && <span className="font-semibold text-rose-700">BP: {item.bp}</span>}
                               {item.paymentStatus === 'free' ? (
                                 <span className="px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 border border-sky-200 font-bold text-[10px]">
-                                  Free
+                                  {t('free')}
                                 </span>
                               ) : Number(item.visitFee) > 0 ? (
                                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">
-                                  Paid ৳{item.visitFee}
+                                  {t('paid').replace(' (৳)','')} ৳{item.visitFee}
                                 </span>
                               ) : null}
                             </div>
 
                             {item.notes && (
                               <p className="text-[10px] text-slate-600 italic mt-0.5 line-clamp-1">
-                                নোট: {item.notes}
+                                {t('note')}: {item.notes}
                               </p>
                             )}
                           </div>
@@ -1272,12 +1633,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         {/* Status & Actions (Touch-friendly sizing for Tablet & Mobile) */}
                         <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-2.5 sm:pt-0">
                           
-                          {/* Edit Patient Info Button */}
+                          {/* {t('editPatientInfo')} Button */}
                           <button
                             type="button"
                             onClick={() => setEditingPatient({ ...item, paymentStatus: item.paymentStatus || 'paid', visitFee: item.visitFee || '' })}
                             className="p-2 sm:p-1.5 text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-xl sm:rounded-lg text-xs font-semibold transition-colors cursor-pointer border border-slate-200"
-                            title="রোগীর তথ্য এডিট করুন"
+                            title={t('editPatientTitle')}
                           >
                             <Edit3 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>
@@ -1287,7 +1648,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             type="button"
                             onClick={() => setTokenSlipPatient(item)}
                             className="p-2 sm:p-1.5 text-slate-600 hover:text-teal-700 hover:bg-teal-50 rounded-xl sm:rounded-lg text-xs font-semibold transition-colors cursor-pointer border border-slate-200"
-                            title="সিরিয়াল টোকেন প্রিন্ট করুন"
+                            title={t('printTokenTitle')}
                           >
                             <Printer className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>
@@ -1298,9 +1659,9 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                               type="button"
                               onClick={() => handleStatusChange(item.id, 'in_consultation')}
                               className="px-2.5 py-1 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-900 border border-slate-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-                              title="Pending (waiting for doctor)"
+                              title={t('pendingTitle')}
                             >
-                              Pending
+                              {t('pending')}
                             </button>
                           )}
 
@@ -1309,16 +1670,16 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                               type="button"
                               onClick={() => handleStatusChange(item.id, 'completed')}
                               className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-                              title="Doctor is prescribing this patient"
+                              title={t('prescribingTitle')}
                             >
                               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                              <span>Prescribing</span>
+                              <span>{t('prescribing')}</span>
                             </button>
                           )}
 
                           {isCompleted && (
                             <span className="text-[11px] text-emerald-700 font-bold px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg">
-                              ✓ Completed
+                              {t('completedBadge')}
                             </span>
                           )}
 
@@ -1327,7 +1688,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             type="button"
                             onClick={() => handleDelete(item.id)}
                             className="p-1 text-slate-300 hover:text-rose-600 rounded-lg transition-colors cursor-pointer"
-                            title="সিরিয়াল বাতিল / ডিলিট"
+                            title={t('cancelSerialTitle')}
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -1355,17 +1716,17 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <CalendarPlus className="w-5 h-5 text-indigo-600 shrink-0" />
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 leading-tight">
-                    তারিখ অনুযায়ী মোট অ্যাপয়েন্টমেন্ট
+                    {t('apptByDate')}
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    যেকোনো নির্দিষ্ট তারিখের অগ্রিম রোগী বুকিং ও তালিকা
+                    {t('apptByDateSub')}
                   </p>
                 </div>
               </div>
 
               {/* Date Input */}
               <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-slate-700">তারিখ নির্বাচন:</label>
+                <label className="text-xs font-semibold text-slate-700">{t('selectDate')}</label>
                 <input
                   type="date"
                   value={selectedApptDate}
@@ -1373,7 +1734,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <span className="text-xs font-bold px-2.5 py-1 bg-indigo-50 text-indigo-900 border border-indigo-200 rounded-xl">
-                  মোট বুকিং: {apptList.length} জন
+                  {t('totalBooking')}: {apptList.length} {t('patients')}
                 </span>
               </div>
             </div>
@@ -1384,10 +1745,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <div>
                   <h3 className="text-xs sm:text-sm font-black text-indigo-950 flex items-center gap-1.5">
                     <Globe className="w-4 h-4 text-indigo-600" />
-                    <span>রোগীর অনলাইন সিরিয়াল বুকিং লিংক ও তালিকা (Online Appointments)</span>
+                    <span>{t('onlineLinkTitle')}</span>
                   </h3>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    প্রেসক্রিপশনের QR কোড স্ক্যান করে অথবা নিচের লিংকে ঢুকে রোগীরা যে তারিখে সিরিয়াল নেবে, সেই তারিখে অটোমেটিক আজকের সিরিয়ালে যুক্ত হয়ে যাবে।
+                    {t('onlineLinkSub')}
                   </p>
                 </div>
                 <button
@@ -1403,13 +1764,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   className="px-3 py-2 bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
                 >
                   {copiedOnlineLink ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedOnlineLink ? 'লিংক কপি হয়েছে!' : 'Copy Online Serial Link'}</span>
+                  <span>{copiedOnlineLink ? t('linkCopied') : t('copyOnlineLink')}</span>
                 </button>
               </div>
 
               {upcomingOnlineList.length === 0 ? (
                 <p className="text-xs text-slate-500 italic py-1">
-                  বর্তমানে কোনো অনলাইন সিরিয়াল বুকিং নেই।
+                  {t('noOnlineBooking')}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
@@ -1428,7 +1789,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                           }
                         }}
                         className="p-2.5 bg-white hover:bg-indigo-50/60 rounded-xl border border-indigo-200/80 flex items-center justify-between gap-2 cursor-pointer transition-colors text-xs"
-                        title={isTodayItem ? 'আজকের সিরিয়ালে দেখুন' : `${item.appointmentDate} তারিখের তালিকায় দেখুন`}
+                        title={isTodayItem ? t('viewTodaySerial') : t('viewDateList', { date: item.appointmentDate })}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black flex items-center justify-center shrink-0">
@@ -1446,7 +1807,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                             : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
                         }`}>
-                          {isPendingOnline(item) ? 'Collect Visit' : (isTodayItem ? 'আজকে (Today)' : item.appointmentDate)}
+                          {isPendingOnline(item) ? t('collectVisit') : (isTodayItem ? t('todayBtn') : item.appointmentDate)}
                         </span>
                       </div>
                     );
@@ -1461,13 +1822,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               {/* Left: Quick Booking Form */}
               <div className="md:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3 pb-2 border-b border-slate-100 flex items-center justify-between">
-                  <span>অগ্রিম রোগী বুকিং ফর্ম</span>
+                  <span>{t('advanceForm')}</span>
                   <span className="text-indigo-600 font-mono text-[11px]">{selectedApptDate}</span>
                 </h3>
 
                 <form onSubmit={handleAddPatient} className="space-y-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">অ্যাপয়েন্টমেন্ট তারিখ (Date) *</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('apptDate')}</label>
                     <input
                       type="date"
                       value={selectedApptDate}
@@ -1479,12 +1840,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">রোগীর নাম *</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{t('patientName')}</label>
                     <input
                       type="text"
                       value={patientForm.name}
                       onChange={e => setPatientForm({ ...patientForm, name: e.target.value })}
-                      placeholder="রোগীর নাম লিখুন"
+                      placeholder={t('enterPatientName')}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500"
                       required
                     />
@@ -1492,31 +1853,31 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">বয়স</label>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">{t('age')}</label>
                       <input
                         type="text"
                         inputMode="numeric"
                         value={patientForm.age}
                         onChange={e => setPatientForm({ ...patientForm, age: e.target.value })}
-                        placeholder="যেমন: 28"
+                        placeholder={t('agePh')}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs font-bold text-slate-900 outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">লিঙ্গ</label>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">{t('gender')}</label>
                       <select
                         value={patientForm.gender}
                         onChange={e => setPatientForm({ ...patientForm, gender: e.target.value })}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs font-bold text-slate-900 outline-none"
                       >
-                        <option value="Male">পুরুষ (Male)</option>
-                        <option value="Female">মহিলা (Female)</option>
+                        <option value="Male">{t('male')}</option>
+                        <option value="Female">{t('female')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">মোবাইল নম্বর</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">{t('mobile')}</label>
                     <input
                       type="text"
                       inputMode="tel"
@@ -1528,12 +1889,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">সময় / স্লট (ঐচ্ছিক)</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">{t('timeSlot')}</label>
                     <input
                       type="text"
                       value={patientForm.appointmentTime}
                       onChange={e => setPatientForm({ ...patientForm, appointmentTime: e.target.value })}
-                      placeholder="যেমন: বিকাল ৫:০০ টা"
+                      placeholder={t('timePh')}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-xs font-medium text-slate-900 outline-none"
                     />
                   </div>
@@ -1543,7 +1904,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     disabled={isSubmitting}
                     className="w-full py-3 sm:py-2.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl text-sm sm:text-xs shadow-md transition-all cursor-pointer"
                   >
-                    অ্যাপয়েন্টমেন্ট নিশ্চিত করুন ➔
+                    {t('confirmAppt')}
                   </button>
                 </form>
               </div>
@@ -1552,13 +1913,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               <div className="md:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
                 <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                   <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    {selectedApptDate}-এর বুকিং তালিকা ({apptList.length})
+                    {t('bookingListFor', { date: selectedApptDate })} ({apptList.length})
                   </h3>
                 </div>
 
                 {apptList.length === 0 ? (
                   <div className="py-12 text-center text-slate-400 italic text-xs">
-                    {selectedApptDate} তারিখে কোনো বুকিং নেই।
+                    {t('noBookingOn', { date: selectedApptDate })}
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-[500px] overflow-y-auto">
@@ -1606,16 +1967,16 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <div className="space-y-1.5 max-w-xl">
                   <div className="inline-flex items-center gap-1.5 bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider">
                     <Sparkles className="w-3 h-3 fill-slate-950" />
-                    <span>Sponsored Partnership & Digital Service</span>
+                    <span>{t('sponsored')}</span>
                   </div>
                   <h3 className="text-base sm:text-xl font-black tracking-tight text-white">
-                    AmarPrescription • Complete Digital Chamber Automation
+                    {t('adTitle')}
                   </h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Assistant Queue Management, Instant QR Code Prescription Download, Unlimited Cloud Records, and Premium Branding Solutions for Doctors.
+                    {t('adSub')}
                   </p>
                   <div className="flex items-center gap-4 text-xs font-semibold text-teal-300 pt-1">
-                    <span>📞 Helpdesk: 01780-960370</span>
+                    <span>📞 {t('helpdesk')}: 01780-960370</span>
                     <span>🌐 www.amarprescription.top</span>
                   </div>
                 </div>
@@ -1627,7 +1988,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-2xl text-xs shadow-lg transition-transform hover:scale-105 cursor-pointer"
                   >
-                    <span>Learn More</span>
+                    <span>{t('learnMore')}</span>
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 </div>
@@ -1647,10 +2008,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                     <MessageSquare className="w-4 h-4 text-teal-700" />
-                    <span>ফলো-আপ রোগীর তালিকা ও SMS পাঠানো</span>
+                    <span>{t('followupTitle')}</span>
                   </h2>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    তারিখ বা রেঞ্জ সিলেক্ট করে একসাথে ফলো-আপ রিমাইন্ডার SMS পাঠান (আগামীকালের রোগীদের ১ দিন আগেই SMS দিতে পারবেন)।
+                    {t('followupSub')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1660,14 +2021,14 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       : 'bg-slate-100 text-slate-600 border-slate-200'
                   }`}>
                     {followupSmsStatus.autoEnabled
-                      ? `Auto SMS: ON (${followupSmsStatus.sendHour < 12 ? `${followupSmsStatus.sendHour}:00 AM` : followupSmsStatus.sendHour === 12 ? '12:00 PM' : `${followupSmsStatus.sendHour - 12}:00 PM`})`
-                      : 'Auto SMS: OFF'}
+                      ? `${t('autoSmsOn')} (${followupSmsStatus.sendHour < 12 ? `${followupSmsStatus.sendHour}:00 AM` : followupSmsStatus.sendHour === 12 ? '12:00 PM' : `${followupSmsStatus.sendHour - 12}:00 PM`})`
+                      : t('autoSmsOff')}
                   </span>
                   <button
                     type="button"
                     onClick={() => loadFollowUpData(session.doctorPhone)}
                     className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 cursor-pointer"
-                    title="রিফ্রেশ করুন"
+                    title={t('refreshTitle')}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${loadingFollowUps ? 'animate-spin' : ''}`} />
                   </button>
@@ -1686,7 +2047,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
                     }`}
                   >
-                    আগামীকাল (১ দিন আগে)
+                    {t('tomorrow')}
                   </button>
                   <button
                     type="button"
@@ -1697,7 +2058,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
-                    আজকে
+                    {t('todayBtn')}
                   </button>
                   <button
                     type="button"
@@ -1708,7 +2069,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
-                    পরবর্তী ৭ দিন
+                    {t('next7')}
                   </button>
                   <button
                     type="button"
@@ -1719,12 +2080,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
-                    সব তারিখ
+                    {t('allDates')}
                   </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold text-slate-600">From:</span>
+                  <span className="text-[11px] font-semibold text-slate-600">{t('from')}</span>
                   <input
                     type="date"
                     value={followUpFromDate}
@@ -1740,7 +2101,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     }}
                     className="px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none"
                   />
-                  <span className="text-[11px] font-semibold text-slate-600">To:</span>
+                  <span className="text-[11px] font-semibold text-slate-600">{t('to')}</span>
                   <input
                     type="date"
                     value={followUpToDate}
@@ -1754,7 +2115,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     type="text"
                     value={followUpSearch}
                     onChange={(e) => setFollowUpSearch(e.target.value)}
-                    placeholder="নাম, ফোন বা Rx ID..."
+                    placeholder={t('followupSearchPh')}
                     className="px-3 py-1 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none w-44"
                   />
                 </div>
@@ -1779,10 +2140,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       }}
                       className="w-4 h-4 rounded border-slate-300 text-teal-700 cursor-pointer"
                     />
-                    <span>সব সিলেক্ট করুন ({selectableFollowUps.length})</span>
+                    <span>{t('selectAll')} ({selectableFollowUps.length})</span>
                   </label>
                   <span className="text-[11px] text-slate-500">
-                    সিলেক্টেড: <strong className="text-slate-800">{selectedFollowUpIds.length}</strong> জন
+                    {t('selected')} <strong className="text-slate-800">{selectedFollowUpIds.length}</strong> {t('patients')}
                   </span>
                 </div>
 
@@ -1793,7 +2154,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   className="px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-45 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   {sendingBulkSms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                  <span>ফলো-আপ SMS পাঠান ({selectedFollowUpIds.length})</span>
+                  <span>{t('sendFollowupSms')} ({selectedFollowUpIds.length})</span>
                 </button>
               </div>
 
@@ -1814,11 +2175,11 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               {loadingFollowUps ? (
                 <div className="py-12 text-center text-slate-500 text-xs flex items-center justify-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
-                  <span>ফলো-আপ তালিকা লোড হচ্ছে...</span>
+                  <span>{t('followupLoading')}</span>
                 </div>
               ) : filteredFollowUps.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 italic text-xs">
-                  নির্বাচিত তারিখে কোনো ফলো-আপ রোগী পাওয়া যায়নি।
+                  {t('noFollowup')}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1847,23 +2208,23 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                           />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-slate-900">{item.patient?.name || 'নামহীন রোগী'}</span>
+                              <span className="font-bold text-slate-900">{item.patient?.name || t('unnamedPatient')}</span>
                               <span className="font-mono text-[10px] text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
                                 {item.patient?.rxId || item.rxId}
                               </span>
                               {item.dueDate && (
                                 <span className="font-mono text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-bold">
-                                  ফলো-আপ: {formatDateDdMmYyyy(item.dueDate)}
+                                  {t('followup')}: {formatDateDdMmYyyy(item.dueDate)}
                                 </span>
                               )}
                               {isSmsSent && (
                                 <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">
-                                  SMS Sent ✓
+                                  {t('smsSent')}
                                 </span>
                               )}
                             </div>
                             <p className="text-[11px] text-slate-500 mt-0.5">
-                              📞 {hasPhone ? item.patient.phone : 'মোবাইল নম্বর নেই'} • পরামর্শ: <strong className="text-slate-700">{item.nextVisit}</strong>
+                              📞 {hasPhone ? item.patient.phone : t('noMobile')} • {t('consultation')}: <strong className="text-slate-700">{item.nextVisit}</strong>
                             </p>
                           </div>
                         </div>
@@ -1884,37 +2245,37 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
             <div className="bg-white rounded-3xl border border-slate-200 shadow-md overflow-hidden">
               <div className="bg-gradient-to-r from-teal-800 via-teal-900 to-slate-900 text-white p-6 sm:p-8">
                 <div className="inline-flex items-center gap-1.5 bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full uppercase tracking-wider mb-3">
-                  <span>অফিশিয়াল বিজ্ঞাপন ও সাপোর্ট</span>
+                  <span>{t('officialAds')}</span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-                  ডিজিটাল প্রেসক্রিপশন ও চেম্বার অটোমেশন
+                  {t('digitalRxAutomation')}
                 </h2>
                 <p className="text-xs sm:text-sm text-teal-100 mt-1.5 leading-relaxed max-w-2xl">
-                  Powered by <span className="font-bold text-white">Ayan Technology</span> • বাংলাদেশের আধুনিক ডাক্তারদের জন্য সবচেয়ে দ্রুতগতির প্রেসক্রিপশন ও সিরিয়াল সফটওয়্যার।
+                  {t('poweredBy')} <span className="font-bold text-white">Ayan Technology</span> • {t('adTagline')}
                 </p>
               </div>
 
               <div className="p-6 sm:p-8 space-y-4 text-xs text-slate-700">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-4 bg-teal-50/70 border border-teal-100 rounded-2xl">
-                    <h4 className="font-bold text-teal-950 text-sm mb-1">স্মার্ট সিরিয়াল</h4>
-                    <p className="text-[11px] text-slate-600">বাইরে সহকারী রোগী এন্ট্রি করলেই ডাক্তারের স্ক্রিনে স্বয়ংক্রিয়ভাবে ভেসে উঠবে।</p>
+                    <h4 className="font-bold text-teal-950 text-sm mb-1">{t('smartSerial')}</h4>
+                    <p className="text-[11px] text-slate-600">{t('smartSerialSub')}</p>
                   </div>
 
                   <div className="p-4 bg-indigo-50/70 border border-indigo-100 rounded-2xl">
-                    <h4 className="font-bold text-indigo-950 text-sm mb-1">কিউআর কোড প্রেসক্রিপশন</h4>
-                    <p className="text-[11px] text-slate-600">রোগী মোবাইলে কিউআর কোড স্ক্যান করলেই অরিজিনাল কালার প্রেসক্রিপশন ডাউনলোড হবে।</p>
+                    <h4 className="font-bold text-indigo-950 text-sm mb-1">{t('qrRx')}</h4>
+                    <p className="text-[11px] text-slate-600">{t('qrRxSub')}</p>
                   </div>
 
                   <div className="p-4 bg-amber-50/70 border border-amber-100 rounded-2xl">
-                    <h4 className="font-bold text-amber-950 text-sm mb-1">লাইভ ক্লাউড ব্যাকআপ</h4>
-                    <p className="text-[11px] text-slate-600">ল্যাপটপ, ট্যাবলেট বা মোবাইল—যেকোনো ডিভাইসে মুহূর্তের মধ্যে রিয়েল-টাইম ডেটা সিঙ্ক।</p>
+                    <h4 className="font-bold text-amber-950 text-sm mb-1">{t('liveCloud')}</h4>
+                    <p className="text-[11px] text-slate-600">{t('liveCloudSub')}</p>
                   </div>
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-slate-600">
-                    <span className="font-bold text-slate-900">জরুরী হেল্পডেস্ক ও কাস্টমার কেয়ার:</span> 01780-960370
+                    <span className="font-bold text-slate-900">{t('emergencyHelpdesk')}</span> 01780-960370
                   </div>
                   <a
                     href="https://www.amarprescription.top"
@@ -1945,8 +2306,8 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   #{editingPatient.serialNo}
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Edit Patient Info</h3>
-                  <p className="text-[11px] text-slate-500">Update details & payment status</p>
+                  <h3 className="text-sm font-bold text-slate-900">{t('editPatientInfo')}</h3>
+                  <p className="text-[11px] text-slate-500">{t('updateDetails')}</p>
                 </div>
               </div>
               <button
@@ -1960,7 +2321,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
             <form onSubmit={handleSaveEditPatient} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">রোগীর নাম *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{t('patientName')}</label>
                 <input
                   type="text"
                   value={editingPatient.patientName || ''}
@@ -1972,7 +2333,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
               <div className="grid grid-cols-12 gap-2">
                 <div className="col-span-6">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">বয়স</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('age')}</label>
                   <div className="flex rounded-xl border border-slate-300 bg-slate-50 overflow-hidden">
                     <input
                       type="text"
@@ -1986,29 +2347,29 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       onChange={e => setEditingPatient({ ...editingPatient, ageUnit: e.target.value })}
                       className="bg-slate-200/80 px-2 text-xs font-bold text-slate-700 outline-none"
                     >
-                      <option value="Y">Yrs</option>
-                      <option value="M">Mos</option>
-                      <option value="D">Days</option>
+                      <option value="Y">{t('yrs')}</option>
+                      <option value="M">{t('mos')}</option>
+                      <option value="D">{t('days')}</option>
                     </select>
                   </div>
                 </div>
 
                 <div className="col-span-6">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">লিঙ্গ</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('gender')}</label>
                   <div className="grid grid-cols-2 gap-1 h-[36px] p-0.5 bg-slate-100 rounded-xl border border-slate-300">
                     <button
                       type="button"
                       onClick={() => setEditingPatient({ ...editingPatient, gender: 'Male' })}
                       className={`text-xs font-bold rounded-lg cursor-pointer ${editingPatient.gender !== 'Female' ? 'bg-teal-700 text-white' : 'text-slate-600'}`}
                     >
-                      M
+                      {t('male')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingPatient({ ...editingPatient, gender: 'Female' })}
                       className={`text-xs font-bold rounded-lg cursor-pointer ${editingPatient.gender === 'Female' ? 'bg-teal-700 text-white' : 'text-slate-600'}`}
                     >
-                      F
+                      {t('female')}
                     </button>
                   </div>
                 </div>
@@ -2016,7 +2377,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">মোবাইল</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('mobileShort')}</label>
                   <input
                     type="tel"
                     value={editingPatient.phone || ''}
@@ -2025,7 +2386,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">ওজন (kg)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('weightKg')}</label>
                   <input
                     type="text"
                     value={editingPatient.weight || ''}
@@ -2046,21 +2407,21 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700">ফি / পেমেন্ট (Visit Fee)</label>
+                  <label className="block text-xs font-bold text-slate-700">{t('visitFee')}</label>
                   <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setEditingPatient({ ...editingPatient, paymentStatus: 'paid' })}
                       className={`px-2.5 py-0.5 rounded-md font-bold cursor-pointer ${editingPatient.paymentStatus !== 'free' ? 'bg-emerald-600 text-white' : 'text-slate-600'}`}
                     >
-                      Paid (৳)
+                      {t('paid')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingPatient({ ...editingPatient, paymentStatus: 'free', visitFee: '0' })}
                       className={`px-2.5 py-0.5 rounded-md font-bold cursor-pointer ${editingPatient.paymentStatus === 'free' ? 'bg-sky-600 text-white' : 'text-slate-600'}`}
                     >
-                      Free
+                      {t('free')}
                     </button>
                   </div>
                 </div>
@@ -2072,13 +2433,13 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                       inputMode="numeric"
                       value={editingPatient.visitFee || ''}
                       onChange={e => setEditingPatient({ ...editingPatient, visitFee: e.target.value })}
-                      placeholder="e.g. 500"
+                      placeholder={t('feePh')}
                       className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-transparent outline-none"
                     />
                   </div>
                 ) : (
                   <div className="px-3 py-2 bg-sky-50 border border-sky-200 rounded-xl text-xs font-bold text-sky-800 text-center">
-                    ✓ Free Consultation (৳ 0)
+                    {t('freeConsult')}
                   </div>
                 )}
               </div>
@@ -2089,14 +2450,14 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   onClick={() => setEditingPatient(null)}
                   className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs cursor-pointer"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingEdit}
                   className="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl text-xs cursor-pointer disabled:opacity-50"
                 >
-                  {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                  {isSavingEdit ? t('saving') : t('saveChanges')}
                 </button>
               </div>
             </form>
@@ -2192,7 +2553,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               <div className="no-print flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-teal-800">
                   <Printer className="w-4 h-4 text-teal-600" />
-                  <span>সিরিয়াল টোকেন স্লিপ (Thermal Receipt)</span>
+                  <span>{t('tokenSlip')}</span>
                 </div>
                 <button
                   type="button"
@@ -2226,7 +2587,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* 2. Doctor Header (Centered) */}
                 <div className="space-y-0.5">
                   <h2 className="text-base font-extrabold text-black tracking-tight leading-tight">
-                    {session.doctorName || 'ডাঃ আহমেদুর রহমান শুভ'}
+                    {session.doctorName || ''}
                   </h2>
                   {session.doctorDegrees && (
                     <p className="text-[11px] text-black font-medium leading-tight">
@@ -2256,10 +2617,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* 3. Serial Number */}
                 <div className="text-center py-1">
                   <span className="block text-[11px] font-bold text-black">
-                    সিরিয়াল নম্বর
+                    {t('serialNo')}
                   </span>
                   <span className="block text-4xl sm:text-5xl font-black text-black tracking-widest leading-none my-1">
-                    {toBengaliDigits(String(tokenSlipPatient.serialNo || 1).padStart(3, '0'))}
+                    {digits(String(tokenSlipPatient.serialNo || 1).padStart(3, '0'))}
                   </span>
                 </div>
 
@@ -2269,47 +2630,47 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* 4. Patient Information Table */}
                 <div className="text-xs text-black font-medium space-y-1.5 px-0.5 text-left">
                   <div className="flex justify-between items-baseline border-b border-dotted border-black/30 pb-0.5">
-                    <span className="text-[11px] font-bold">রোগীর নাম</span>
+                    <span className="text-[11px] font-bold">{t('patientNamePlain')}</span>
                     <span className="font-bold text-right text-xs truncate max-w-[190px]">
                       {tokenSlipPatient.patientName}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline border-b border-dotted border-black/30 pb-0.5">
-                    <span className="text-[11px] font-bold">বয়স</span>
+                    <span className="text-[11px] font-bold">{t('age')}</span>
                     <span className="text-right">
-                      {tokenSlipPatient.age ? `${toBengaliDigits(tokenSlipPatient.age)} ${formatTokenAgeUnit(tokenSlipPatient.ageUnit)}` : '—'}
+                      {tokenSlipPatient.age ? `${digits(tokenSlipPatient.age)} ${ageUnitLabel(tokenSlipPatient.ageUnit)}` : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline border-b border-dotted border-black/30 pb-0.5">
-                    <span className="text-[11px] font-bold">ওজন</span>
+                    <span className="text-[11px] font-bold">{t('weight')}</span>
                     <span className="text-right">
-                      {tokenSlipPatient.weight ? `${toBengaliDigits(tokenSlipPatient.weight)} ${tokenSlipPatient.weightUnit === 'gm' ? 'গ্রাম' : 'কেজি'}` : '—'}
+                      {tokenSlipPatient.weight ? `${digits(tokenSlipPatient.weight)} ${tokenSlipPatient.weightUnit === 'gm' ? t('gram') : t('kgUnit')}` : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline border-b border-dotted border-black/30 pb-0.5">
-                    <span className="text-[11px] font-bold">মোবাইল</span>
+                    <span className="text-[11px] font-bold">{t('mobileShort')}</span>
                     <span className="text-right font-mono text-[11px]">
                       {tokenSlipPatient.phone || '—'}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline border-b border-dotted border-black/30 pb-0.5">
-                    <span className="text-[11px] font-bold">ভিজিট ফি</span>
+                    <span className="text-[11px] font-bold">{t('visitFeeShort')}</span>
                     <span className="text-right font-bold text-[11px]">
                       {tokenSlipPatient.paymentStatus === 'free'
-                        ? 'ফ্রি (Free)'
+                        ? t('freePlain')
                         : Number(tokenSlipPatient.visitFee) > 0
-                          ? `৳ ${toBengaliDigits(tokenSlipPatient.visitFee)}`
+                          ? `৳ ${digits(tokenSlipPatient.visitFee)}`
                           : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline border-b border-dotted border-black/30 pb-0.5">
-                    <span className="text-[11px] font-bold">তারিখ</span>
+                    <span className="text-[11px] font-bold">{t('date')}</span>
                     <span className="text-right">
                       {formatTokenDate(tokenSlipPatient.appointmentDate || todayStr)}
                     </span>
                   </div>
                   <div className="flex justify-between items-baseline">
-                    <span className="text-[11px] font-bold">বুকিংয়ের সময়</span>
+                    <span className="text-[11px] font-bold">{t('bookingTime')}</span>
                     <span className="text-right text-[11px]">
                       {formatTokenTime(tokenSlipPatient.createdAt || tokenSlipPatient.timestamp)}
                     </span>
@@ -2322,10 +2683,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 {/* 5. Footer Branding */}
                 <div className="text-center pt-0.5 space-y-0.5">
                   <p className="text-[10px] text-black font-semibold tracking-tight">
-                    Powered by AmarPrescription.top
+                    {t('poweredBy')} AmarPrescription.top
                   </p>
                   <p className="text-[9.5px] text-black font-medium tracking-tight">
-                    হেল্পডেস্ক: <span className="font-bold">01780-960370</span>
+                    {t('helpdesk')}: <span className="font-bold">01780-960370</span>
                   </p>
                 </div>
               </div>
@@ -2334,7 +2695,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               <div className="no-print mt-3 px-2.5 py-2 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-2">
                 <label htmlFor="thermal-font-select" className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 shrink-0">
                   <Type className="w-3.5 h-3.5 text-teal-700" />
-                  <span>Receipt Font:</span>
+                  <span>{t('receiptFont')}</span>
                 </label>
                 <select
                   id="thermal-font-select"
@@ -2357,16 +2718,16 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   onClick={() => setTokenSlipPatient(null)}
                   className="px-4 py-2 bg-white hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors cursor-pointer"
                 >
-                  Back
+                  {t('back')}
                 </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
                   className="flex-1 py-2 bg-teal-800 hover:bg-teal-900 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition-all"
-                  title="থার্মাল প্রিন্টারে প্রিন্ট করুন (58mm/80mm)"
+                  title={t('printThermalTitle')}
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print</span>
+                  <span>{t('print')}</span>
                 </button>
                 <button
                   type="button"
@@ -2375,22 +2736,22 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 ========================================
        ${session.chamberName || ''}
 ----------------------------------------
-       ${session.doctorName || 'ডাঃ আহমেদুর রহমান শুভ'}
+       ${session.doctorName || ''}
        ${session.doctorDegrees || ''}
        ${session.doctorSpecialty || ''}
 ----------------------------------------
-       সিরিয়াল নম্বর: #${String(tokenSlipPatient.serialNo || 1).padStart(3, '0')} (${toBengaliDigits(String(tokenSlipPatient.serialNo || 1).padStart(3, '0'))})
+       ${t('serialNo')}: #${digits(String(tokenSlipPatient.serialNo || 1).padStart(3, '0'))}
 ----------------------------------------
-রোগীর নাম: ${tokenSlipPatient.patientName}
-বয়স: ${tokenSlipPatient.age ? `${tokenSlipPatient.age} ${formatTokenAgeUnit(tokenSlipPatient.ageUnit)}` : '—'}
-ওজন: ${tokenSlipPatient.weight ? `${tokenSlipPatient.weight} ${tokenSlipPatient.weightUnit || 'kg'}` : '—'}
-মোবাইল: ${tokenSlipPatient.phone || '—'}
-ভিজিট ফি: ${tokenSlipPatient.paymentStatus === 'free' ? 'ফ্রি (Free)' : Number(tokenSlipPatient.visitFee) > 0 ? `৳ ${tokenSlipPatient.visitFee}` : '—'}
-তারিখ: ${tokenSlipPatient.appointmentDate || todayStr}
-বুকিংয়ের সময়: ${formatTokenTime(tokenSlipPatient.createdAt || tokenSlipPatient.timestamp)}
+${t('patientNamePlain')}: ${tokenSlipPatient.patientName}
+${t('age')}: ${tokenSlipPatient.age ? `${digits(tokenSlipPatient.age)} ${ageUnitLabel(tokenSlipPatient.ageUnit)}` : '—'}
+${t('weight')}: ${tokenSlipPatient.weight ? `${digits(tokenSlipPatient.weight)} ${tokenSlipPatient.weightUnit === 'gm' ? t('gram') : t('kgUnit')}` : '—'}
+${t('mobileShort')}: ${tokenSlipPatient.phone || '—'}
+${t('visitFeeShort')}: ${tokenSlipPatient.paymentStatus === 'free' ? t('freePlain') : Number(tokenSlipPatient.visitFee) > 0 ? `৳ ${digits(tokenSlipPatient.visitFee)}` : '—'}
+${t('date')}: ${tokenSlipPatient.appointmentDate || todayStr}
+${t('bookingTime')}: ${formatTokenTime(tokenSlipPatient.createdAt || tokenSlipPatient.timestamp)}
 ----------------------------------------
-       Powered by AmarPrescription.top
-       হেল্পডেস্ক: 01780-960370
+       {t('poweredBy')} AmarPrescription.top
+       ${t('helpdesk')}: 01780-960370
 ========================================
                     `.trim();
 
@@ -2403,10 +2764,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                     URL.revokeObjectURL(url);
                   }}
                   className="px-3.5 py-2 bg-white hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"
-                  title="টোকেন ডাউনলোড করুন"
+                  title={t('downloadTokenTitle')}
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Download</span>
+                  <span>{t('download')}</span>
                 </button>
               </div>
 
