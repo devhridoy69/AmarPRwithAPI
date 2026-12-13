@@ -71,12 +71,9 @@ export const PrescriptionPreviewTab = () => {
 
   return (
     <div className="min-h-screen bg-slate-100/70">
-      {/* Preview banner + actions — never printed */}
-      <div className="no-print sticky top-0 z-10 bg-amber-50 border-b border-amber-200 px-3 sm:px-4 py-2.5">
-        <div className="max-w-[210mm] mx-auto flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs sm:text-sm font-bold text-amber-900">
-            Preview — not saved yet · প্রিভিউ — এখনো সেভ হয়নি
-          </p>
+      {/* Preview actions toolbar — never printed */}
+      <div className="no-print sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200 px-3 sm:px-4 py-2">
+        <div className="max-w-[210mm] mx-auto flex items-center justify-end">
           <div className="flex items-center gap-2">
             <button
               type="button"
