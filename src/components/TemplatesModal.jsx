@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  X, Sparkles, Check, ArrowRight, Plus, Trash2, BookmarkPlus, 
+  X, Check, ArrowRight, Plus, Trash2, BookmarkPlus, 
   Layers, Search, FileText, Pill, AlertCircle, Edit3
 } from 'lucide-react';
 import { PRESCRIPTION_TEMPLATES } from '../data/templatesData';
@@ -167,17 +167,9 @@ export const TemplatesModal = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/80">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-teal-600 text-white rounded-xl shadow-xs">
-              <Sparkles className="w-5 h-5" />
-            </div>
             <div>
               <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
                 <span>Prescription Templates & Protocols</span>
-                {customTemplates.length > 0 && (
-                  <span className="text-[10px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">
-                    {customTemplates.length} কাস্টম
-                  </span>
-                )}
               </h2>
               <p className="text-xs text-slate-500">
                 Create and save your own custom templates or use ready made ones.
@@ -390,13 +382,11 @@ export const TemplatesModal = ({
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        tpl.isCustom 
-                          ? 'bg-amber-100 text-amber-800 border border-amber-200' 
-                          : 'bg-teal-100 text-teal-800'
-                      }`}>
-                        {tpl.isCustom ? '★ কাস্টম' : tpl.category}
-                      </span>
+                      {!tpl.isCustom && tpl.category && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">
+                          {tpl.category}
+                        </span>
+                      )}
                       {tpl.isCustom && tpl.category && (
                         <span className="text-[10px] text-slate-400 font-semibold">
                           ({tpl.category})
