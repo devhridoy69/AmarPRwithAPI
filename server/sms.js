@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { FailureLockout } from './security.js';
 import { getTokenClaims, isEnforceMode, verifyPassword } from './auth.js';
+import { loadTeamMembers, expandPermissions } from './team.js';
 
 // ------------------------------------------------------------------
 // Doctor SMS settings + permanent public booking codes + follow-up SMS.
@@ -371,15 +372,27 @@ export function registerSmsRoutes(app, getDb) {
   // endpoints. In dual-mode legacy flows still work; with AUTH_ENFORCE=1 a
   // matching token is required (appointment SMS from the public booking
   // page stays public + rate-limited, or patient booking would break).
-  function smsTokenOk(req, phone) {
+  // Granular SMS permission per endpoint: sms.view_settings /
+  // sms.edit_settings / sms.send. Team member is re-checked against the
+  // account row so disabling / permission changes apply immediately.
+  async function smsTokenOk(req, phone, permission = 'sms.send') {
     const claims = getTokenClaims(req);
     if (!claims) return false;
     if (claims.role === 'admin') return true;
-    if (claims.role === 'team') return Array.isArray(claims.permissions) && claims.permissions.includes('sms_settings');
+    if (claims.role === 'team') {
+      try {
+        const members = await loadTeamMembers(getDb());
+        const member = members.find((m) => m.id === claims.sub);
+        if (!member || member.active === false) return false;
+        return expandPermissions(member.permissions).includes(permission);
+      } catch {
+        return false;
+      }
+    }
     return cleanPhone(claims.phone) === cleanPhone(phone);
   }
-  function smsEnforceBlock(req, res, phone) {
-    if (isEnforceMode() && !smsTokenOk(req, phone)) {
+  async function smsEnforceBlock(req, res, phone, permission = 'sms.send') {
+    if (isEnforceMode() && !(await smsTokenOk(req, phone, permission))) {
       res.status(401).json({ ok: false, error: 'Unauthorized' });
       return true;
     }
@@ -409,7 +422,7 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const phone = cleanPhone(req.body?.phone);
       if (!phone) return res.status(400).json({ error: 'phone required' });
-      if (smsEnforceBlock(req, res, phone)) return;
+      if (await smsEnforceBlock(req, res, phone, 'sms.edit_settings')) return;
       if (rateLimited(`code:${req.ip}`, 20, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
       const { data: doc } = await getDb().from('doctor_users').select('phone,full_name').eq('phone', phone).maybeSingle();
       if (!doc) return res.status(404).json({ error: 'Doctor not found' });
@@ -440,7 +453,7 @@ export function registerSmsRoutes(app, getDb) {
   // Doctor reads own SMS settings (API key is never returned).
   app.post('/api/sms/settings/get', async (req, res) => {
     try {
-      if (smsTokenOk(req, req.body?.phone)) {
+      if (await smsTokenOk(req, req.body?.phone, 'sms.view_settings')) {
         const { data: tokenDoc } = await getDb().from('doctor_users').select('*').eq('phone', cleanPhone(req.body?.phone)).maybeSingle();
         if (tokenDoc) req._tokenDoc = tokenDoc;
       } else if (isEnforceMode()) {
@@ -474,7 +487,7 @@ export function registerSmsRoutes(app, getDb) {
   // Doctor saves own SMS settings.
   app.post('/api/sms/settings/save', async (req, res) => {
     try {
-      if (smsTokenOk(req, req.body?.phone)) {
+      if (await smsTokenOk(req, req.body?.phone, 'sms.edit_settings')) {
         const { data: tokenDoc } = await getDb().from('doctor_users').select('*').eq('phone', cleanPhone(req.body?.phone)).maybeSingle();
         if (tokenDoc) req._tokenDoc = tokenDoc;
       } else if (isEnforceMode()) {
@@ -541,7 +554,7 @@ export function registerSmsRoutes(app, getDb) {
       if (!phone || !number || !['prescription', 'appointment', 'followup'].includes(type)) {
         return res.json({ ok: false, skipped: 'invalid' });
       }
-      if (type !== 'appointment' && smsEnforceBlock(req, res, phone)) return;
+      if (type !== 'appointment' && await smsEnforceBlock(req, res, phone, 'sms.send')) return;
       if (rateLimited(`to:${phone}:${number}:${type}`, 2, 60 * 60 * 1000) ||
           rateLimited(`doc:${phone}`, 300, 24 * 60 * 60 * 1000) ||
           rateLimited(`ip:${req.ip}`, 30, 60 * 60 * 1000)) {
@@ -595,7 +608,7 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const phone = cleanPhone(req.body?.doctorPhone);
       if (!phone) return res.status(400).json({ error: 'doctorPhone required' });
-      if (smsEnforceBlock(req, res, phone)) return;
+      if (await smsEnforceBlock(req, res, phone, 'sms.view_settings')) return;
       if (rateLimited(`status:${req.ip}`, 120, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests' });
       const { data: row } = await getDb().from(TABLE).select('*').eq('doctor_phone', phone).maybeSingle();
       const sentMap = row?.sent_followup_keys || {};
@@ -622,7 +635,7 @@ export function registerSmsRoutes(app, getDb) {
       const doctorUserId = String(req.body?.doctorUserId || '').trim();
       const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
 
-      if (phone && smsEnforceBlock(req, res, phone)) return;
+      if (phone && await smsEnforceBlock(req, res, phone, 'sms.send')) return;
       if (!phone || items.length === 0) {
         return res.status(400).json({ ok: false, error: 'অনুগ্রহ করে অন্তত একজন রোগী সিলেক্ট করুন।' });
       }
@@ -763,7 +776,7 @@ export function registerSmsRoutes(app, getDb) {
     try {
       const phone = cleanPhone(req.body?.doctorPhone);
       if (!phone) return res.json({ ok: false, skipped: 'no-phone' });
-      if (smsEnforceBlock(req, res, phone)) return;
+      if (await smsEnforceBlock(req, res, phone, 'sms.send')) return;
       if (rateLimited(`autocheck:${phone}`, 20, 60 * 60 * 1000) ||
           rateLimited(`autocheck-ip:${req.ip}`, 60, 60 * 60 * 1000)) {
         return res.json({ ok: true, throttled: true });

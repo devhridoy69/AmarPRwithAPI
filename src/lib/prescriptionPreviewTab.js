@@ -3,8 +3,10 @@
 // The doctor's unsaved prescription is handed to a new browser tab through
 // localStorage on the SAME device — nothing is sent to the server, nothing
 // is saved as a record, and the entry expires quickly. The patient rxId is
-// stripped so the preview never shows a QR / Rx link for a prescription
-// that has not been saved yet.
+// KEPT (Hridoy, 2026-12-16: QR must show in preview): the workspace
+// generates the Rx ID when the form starts and the save path reuses that
+// same ID, so the preview QR is exactly the QR that works after saving.
+// If the prescription is never saved, scanning it shows "not found".
 
 export const PREVIEW_TAB_KEY_PREFIX = 'amar_rx_preview_tab_';
 export const PREVIEW_TAB_TTL_MS = 30 * 60 * 1000; // 30 minutes
@@ -85,13 +87,9 @@ export const createPreviewTabPayload = (storage, payload, now = Date.now()) => {
   if (!storage) return null;
   cleanupPreviewTabs(storage, now);
   const token = randomToken();
-  const { rxId: _rxId, ...patientWithoutRxId } = payload?.patient || {};
   const entry = {
     createdAt: now,
-    data: {
-      ...payload,
-      patient: patientWithoutRxId,
-    },
+    data: { ...payload },
   };
   try {
     storage.setItem(`${PREVIEW_TAB_KEY_PREFIX}${token}`, JSON.stringify(entry));

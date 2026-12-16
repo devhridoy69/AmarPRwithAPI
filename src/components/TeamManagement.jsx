@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { X, UserPlus, Trash2, Key, Activity, Users, Search } from 'lucide-react';
 import { authHeaders } from '../lib/authToken';
 import {
-  TEAM_PERMISSION_LABELS,
+  TEAM_PERMISSION_GROUPS,
   TEAM_ROLE_PRESETS,
-  TEAM_ROLE_LABELS
+  TEAM_ROLE_LABELS,
+  expandPermissions
 } from '../lib/teamPermissions';
 
 // Team management — main admin only. Create sub admin / marketing officer
@@ -67,7 +68,7 @@ export const TeamManagementModal = ({ isOpen, onClose, showToast }) => {
       loginId: member.login_id,
       role: member.role,
       password: '',
-      permissions: [...(member.permissions || [])],
+      permissions: expandPermissions(member.permissions),
       active: member.active !== false
     });
     setEditing(member);
@@ -83,6 +84,15 @@ export const TeamManagementModal = ({ isOpen, onClose, showToast }) => {
       permissions: f.permissions.includes(perm)
         ? f.permissions.filter((p) => p !== perm)
         : [...f.permissions, perm]
+    }));
+  };
+
+  const setGroupPermissions = (groupPerms, on) => {
+    setForm((f) => ({
+      ...f,
+      permissions: on
+        ? [...new Set([...f.permissions, ...groupPerms])]
+        : f.permissions.filter((p) => !groupPerms.includes(p))
     }));
   };
 
@@ -241,14 +251,31 @@ export const TeamManagementModal = ({ isOpen, onClose, showToast }) => {
               )}
             </div>
             <div>
-              <p className={labelCls}>Permissions — what this ID can do</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {TEAM_PERMISSION_LABELS.map(([perm, label]) => (
-                  <label key={perm} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-200 cursor-pointer">
-                    <input type="checkbox" checked={form.permissions.includes(perm)} onChange={() => togglePermission(perm)} className="accent-emerald-500" />
-                    {label}
-                  </label>
-                ))}
+              <p className={labelCls}>Permissions — prottek action alada kore select koro ({form.permissions.length} selected)</p>
+              <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
+                {TEAM_PERMISSION_GROUPS.map(({ group, permissions }) => {
+                  const groupKeys = permissions.map(([key]) => key);
+                  const selectedCount = groupKeys.filter((k) => form.permissions.includes(k)).length;
+                  return (
+                    <div key={group} className="rounded-xl bg-white/5 border border-white/5 p-2.5">
+                      <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
+                        <span className="text-xs font-bold text-teal-200">{group} <span className="text-slate-500 font-medium">({selectedCount}/{groupKeys.length})</span></span>
+                        <span className="flex gap-1">
+                          <button type="button" onClick={() => setGroupPermissions(groupKeys, true)} className="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-200 text-[10px] font-semibold cursor-pointer">Select All</button>
+                          <button type="button" onClick={() => setGroupPermissions(groupKeys, false)} className="px-2 py-0.5 rounded-md bg-white/10 text-slate-300 text-[10px] font-semibold cursor-pointer">None</button>
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        {permissions.map(([perm, label]) => (
+                          <label key={perm} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/5 text-xs text-slate-200 cursor-pointer">
+                            <input type="checkbox" checked={form.permissions.includes(perm)} onChange={() => togglePermission(perm)} className="accent-emerald-500" />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <p className="text-[11px] text-slate-500 mt-2">Team management always stays with the main admin only.</p>
             </div>

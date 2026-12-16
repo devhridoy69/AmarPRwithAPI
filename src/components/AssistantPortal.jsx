@@ -1599,11 +1599,21 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                                   <Globe className="w-2.5 h-2.5" /> {t('online')}
                                 </span>
                               )}
+                              {item.chamberName && (
+                                <span className="text-[10px] bg-teal-50 text-teal-800 border border-teal-200 px-1.5 py-0.2 rounded font-bold">
+                                  🏥 {item.chamberName}
+                                </span>
+                              )}
                             </div>
 
                             {/* Vitals, Phone & Payment info */}
                             <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5 flex-wrap">
                               {item.phone && <span>📞 {item.phone}</span>}
+                              {item.chamberFee && !(Number(item.visitFee) > 0) && item.paymentStatus !== 'free' && (
+                                <span className="px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px]">
+                                  {t('visitFee')}: ৳{item.chamberFee}
+                                </span>
+                              )}
                               {item.weight && <span>⚖️ {item.weight} kg</span>}
                               {item.bp && <span className="font-semibold text-rose-700">BP: {item.bp}</span>}
                               {item.paymentStatus === 'free' ? (

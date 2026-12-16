@@ -108,6 +108,7 @@ export const PatientInfoBar = ({
                   #{p.serialNo}
                 </span>
                 <span>{p.patientName}</span>
+                {p.chamberName && <span className="opacity-70 text-[10px]">🏥 {p.chamberName}</span>}
                 {p.age && <span className="opacity-70 text-[10px]">({p.age}{p.ageUnit})</span>}
                 {p.bp && <span className="text-rose-600 text-[10px]">BP:{p.bp}</span>}
               </button>

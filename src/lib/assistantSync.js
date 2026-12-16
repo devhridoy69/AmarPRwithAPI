@@ -369,6 +369,14 @@ export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getToday
           appointmentTime: item.appointment_time || '',
           status: item.status || 'waiting',
           notes: item.notes || '',
+          // Chamber the patient booked (multi-chamber doctors). The
+          // dedicated table has no chamber columns, so the full record
+          // in prescriptions.full_data (merged after this) carries
+          // chamberId/chamberName; older online bookings only have the
+          // chamber name inside notes — recover it from there.
+          chamberId: item.chamber_id || '',
+          chamberName: item.chamber_name
+            || (String(item.notes || '').match(/Online Booking \((.+)\)$/)?.[1] || ''),
           createdAt: item.created_at
         });
       });
@@ -496,6 +504,9 @@ export async function saveAppointmentToCloud(doctorPhone, apptData) {
     visitFee,
     paymentStatus,
     bookingSource,
+    chamberId: apptData.chamberId || '',
+    chamberName: apptData.chamberName || '',
+    chamberFee: String(apptData.chamberFee ?? '').trim(),
     appointmentDate: dateStr,
     appointmentTime: apptData.appointmentTime || '',
     status: apptData.status || 'waiting',
@@ -796,6 +807,14 @@ export async function fetchUpcomingAppointmentsFromCloud(doctorPhone) {
           appointmentTime: item.appointment_time || '',
           status: item.status || 'waiting',
           notes: item.notes || '',
+          // Chamber the patient booked (multi-chamber doctors). The
+          // dedicated table has no chamber columns, so the full record
+          // in prescriptions.full_data (merged after this) carries
+          // chamberId/chamberName; older online bookings only have the
+          // chamber name inside notes — recover it from there.
+          chamberId: item.chamber_id || '',
+          chamberName: item.chamber_name
+            || (String(item.notes || '').match(/Online Booking \((.+)\)$/)?.[1] || ''),
           createdAt: item.created_at
         });
       });

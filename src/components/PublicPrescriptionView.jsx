@@ -17,41 +17,11 @@ import {
 import { PrescriptionPreview } from './PrescriptionPreview';
 import { resolveBookingParam, sendSmsNotification } from '../lib/smsClient';
 import {
-  getNextChamberDate,
+  getChamberDateOptions,
+  normalizeChamberList,
   normalizeVisitingDays,
   formatVisitingDaysLabelBn
 } from '../lib/chamberSchedule';
-
-/**
- * Normalize a chamber list (cloud row sys_doctor_chambers / local cache
- * amar_rx_chambers_<phone>) into { id, chamberName, chamberAddress,
- * visitingHours, visitingDays, appointmentPhone }. Chambers saved by the
- * app (ChamberModal) carry chamberName/chamberAddress/visitingHours/
- * visitingDays; older records may use snake_case keys. Entries without a
- * name are dropped, duplicate ids are dropped.
- */
-function normalizeChamberList(list) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  const seenIds = new Set();
-  list.forEach((c, i) => {
-    if (!c || typeof c !== 'object') return;
-    const chamberName = String(c.chamberName || c.chamber_name || c.name || '').trim();
-    if (!chamberName) return;
-    const id = String(c.id || `chamber_${i}`);
-    if (seenIds.has(id)) return;
-    seenIds.add(id);
-    out.push({
-      id,
-      chamberName,
-      chamberAddress: String(c.chamberAddress || c.chamber_address || c.address || '').trim(),
-      visitingHours: String(c.visitingHours || c.visiting_hours || '').trim(),
-      visitingDays: normalizeVisitingDays(c.visitingDays || c.visiting_days || []),
-      appointmentPhone: String(c.appointmentPhone || c.appointment_phone || c.chamberPhone || '').trim()
-    });
-  });
-  return out;
-}
 
 export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, onBackToApp = null }) => {
   const [prescription, setPrescription] = useState(null);
@@ -88,6 +58,9 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
   // breaks the form.
   const [chambers, setChambers] = useState([]);
   const [selectedChamberId, setSelectedChamberId] = useState('');
+  // Patient's chosen booking date (one of the chamber date options).
+  // '' = not chosen yet -> first option (today/next chamber day) is used.
+  const [selectedDateStr, setSelectedDateStr] = useState('');
 
   useEffect(() => {
     async function loadData() {
@@ -343,11 +316,18 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
     plan: rawDoctor.plan || 'enterprise'
   };
 
-  // Next available chamber visiting day (locked so patient can ONLY book the next chamber day)
-  const nextChamberSlot = getNextChamberDate(doctor.visitingDays);
+  // Bookable dates for the selected chamber: today (if it is a chamber
+  // day) + the next chamber day; if today is not a chamber day, the next
+  // chamber day + the one after. The patient picks one of the two cards.
+  // Switching chamber re-derives the options from that chamber's days,
+  // and a stale selection from another chamber falls back to option 1.
+  const chamberDateOptions = getChamberDateOptions(doctor.visitingDays);
+  const selectedSlot = chamberDateOptions.find((o) => o.dateStr === selectedDateStr)
+    || chamberDateOptions[0]
+    || null;
   const visitingDaysLabel = formatVisitingDaysLabelBn(doctor.visitingDays);
-  const effectiveAppointmentDate = nextChamberSlot
-    ? nextChamberSlot.dateStr
+  const effectiveAppointmentDate = selectedSlot
+    ? selectedSlot.dateStr
     : (apptForm.appointmentDate || todayStr);
 
   // Submit Online Appointment Booking
@@ -382,9 +362,16 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
         phone: apptForm.phone.trim(),
         appointmentDate: effectiveAppointmentDate,
         bookingSource: 'online',
+        chamberId: selectedChamber?.id || '',
+        chamberName: doctor.chamberName || '',
         notes: doctor.chamberName ? `Online Booking (${doctor.chamberName})` : 'Online Booking',
         paymentStatus: 'paid',
-        visitFee: ''
+        // visitFee stays '' until the assistant collects it at the
+        // chamber (fee > 0 is the "collected" signal that moves an
+        // online booking into the live queue). The chamber's expected
+        // fee rides along separately for display.
+        visitFee: '',
+        chamberFee: selectedChamber?.visitFee || ''
       });
       setBookedToken(saved);
       sendSmsNotification({
@@ -394,7 +381,9 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
         vars: {
           patient_name: apptForm.patientName.trim(),
           serial: saved?.serialNo,
-          date: effectiveAppointmentDate,
+          date: selectedSlot
+            ? `${effectiveAppointmentDate} (${selectedSlot.dayInfo.fullBn})`
+            : effectiveAppointmentDate,
           chamber: doctor.chamberName || ''
         }
       });
@@ -577,7 +566,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                   >
                     {chambers.map((c) => (
                       <option key={c.id} value={c.id} className="text-slate-900">
-                        {c.chamberName}{c.chamberAddress ? ` — ${c.chamberAddress}` : ''}
+                        {c.chamberName}{c.chamberAddress ? ` — ${c.chamberAddress}` : ''}{c.visitingDays.length > 0 ? ` (${formatVisitingDaysLabelBn(c.visitingDays)})` : ''}{c.visitFee ? ` • ৳${c.visitFee}` : ''}
                       </option>
                     ))}
                   </select>
@@ -645,7 +634,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 font-semibold">তারিখ:</span>
-                    <span className="font-bold font-mono text-indigo-700">{bookedToken.appointmentDate}</span>
+                    <span className="font-bold font-mono text-indigo-700">{bookedToken.appointmentDate}{selectedSlot && bookedToken.appointmentDate === selectedSlot.dateStr ? ` (${selectedSlot.dayInfo.fullBn})` : ''}</span>
                   </div>
                   {doctor.chamberName && (
                     <div className="flex justify-between gap-2">
@@ -703,32 +692,52 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                       <Calendar className="w-3.5 h-3.5 text-indigo-600" />
                       <span>অ্যাপয়েন্টমেন্ট তারিখ (Date) *</span>
                     </label>
-                    {nextChamberSlot ? (
-                      <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-black text-indigo-950 font-mono">
-                              {nextChamberSlot.dateStr}
-                            </span>
-                            <span className="text-xs font-bold text-indigo-800">
-                              ({nextChamberSlot.dayInfo.fullBn} / {nextChamberSlot.dayInfo.fullEn})
-                            </span>
-                          </div>
-                          <span className="px-2 py-0.5 bg-indigo-600 text-white rounded-md text-[10px] font-bold">
-                            {nextChamberSlot.isToday
-                              ? 'আজকের চেম্বার'
-                              : nextChamberSlot.isTomorrow
-                                ? 'আগামীকালের চেম্বার'
-                                : 'পরবর্তী চেম্বার দিন'}
-                          </span>
+                    {chamberDateOptions.length > 0 ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="অ্যাপয়েন্টমেন্ট তারিখ">
+                          {chamberDateOptions.map((slot) => {
+                            const isSelected = selectedSlot?.dateStr === slot.dateStr;
+                            return (
+                              <button
+                                key={slot.dateStr}
+                                type="button"
+                                role="radio"
+                                aria-checked={isSelected}
+                                onClick={() => setSelectedDateStr(slot.dateStr)}
+                                className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-indigo-50 border-indigo-600 shadow-sm'
+                                    : 'bg-white border-slate-200 hover:border-indigo-300'
+                                }`}
+                              >
+                                <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold mb-1.5 ${
+                                  isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                                }`}>
+                                  {slot.labelBn}
+                                </span>
+                                <span className="block text-sm font-black text-indigo-950 font-mono">
+                                  {slot.dateStr}
+                                </span>
+                                <span className="block text-xs font-bold text-indigo-800">
+                                  {slot.dayInfo.fullBn} / {slot.dayInfo.fullEn}
+                                </span>
+                                {doctor.visitingHours && (
+                                  <span className="block text-[11px] text-slate-500 font-semibold mt-0.5">
+                                    🕒 {doctor.visitingHours}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
                         </div>
                         {visitingDaysLabel && (
                           <p className="text-[11px] text-indigo-900/90 font-semibold">
                             {doctor.chamberName ? `${doctor.chamberName} — ` : ''}রোগী দেখার বার: {visitingDaysLabel}
+                            {selectedChamber?.visitFee ? ` • ভিজিট ফি: ৳${selectedChamber.visitFee}` : ''}
                           </p>
                         )}
                         <p className="text-[10.5px] text-slate-600">
-                          এই চেম্বারের শুধুমাত্র পরবর্তী চেম্বার দিনের সিরিয়াল নেওয়া যাবে। এর বেশি তারিখ সিলেক্ট করা যাবে না।
+                          আজকের চেম্বার অথবা পরবর্তী চেম্বার দিন — যেকোনো একটি তারিখ সিলেক্ট করে সিরিয়াল নিন।
                         </p>
                       </div>
                     ) : (

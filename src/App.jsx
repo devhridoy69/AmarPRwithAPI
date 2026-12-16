@@ -1415,8 +1415,9 @@ export function App() {
   // Preview only: open the current (unsaved) prescription in a NEW TAB.
   // Nothing is saved, printed, cleared or counted — the form stays exactly
   // as it is. Data is handed over via localStorage on this device only
-  // (30-minute expiry, rxId stripped so no QR/Rx link is shown for an
-  // unsaved prescription). window.open runs synchronously in the click
+  // (30-minute expiry). The form's Rx ID is kept so the preview shows the
+  // QR code; saving reuses that same ID, so the QR works after save.
+  // window.open runs synchronously in the click
   // handler so tablet/phone Chrome popup blockers allow the tab.
   // Preview tabs opened from this workspace: token -> form fingerprint +
   // saved Rx ID once Print and Save has run for that preview.
@@ -1440,7 +1441,7 @@ export function App() {
       currentUser: currentUser
         ? {
             plan: currentUser.plan,
-            show_qr: false,
+            show_qr: currentUser.show_qr,
             has_watermark: currentUser.has_watermark,
             show_footer: currentUser.show_footer,
           }

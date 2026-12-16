@@ -50,12 +50,13 @@ export const PrescriptionPreview = ({
 
   // Smart Header QR Code logic:
   // If in public preview (hideToolbar=true) or admin/doctor has show_qr enabled or plan includes QR
+  // An explicit admin show_qr=false hides the QR everywhere (workspace,
+  // preview tab, public view, print); otherwise preview/public views
+  // (hideToolbar) always show it and the workspace follows plan/admin.
   const canShowQr = Boolean(
-    patient.rxId && (
-      hideToolbar || 
-      adminShowQr === true || 
-      (perms.canUseQrCode && adminShowQr !== false)
-    )
+    patient.rxId &&
+    adminShowQr !== false &&
+    (hideToolbar || adminShowQr === true || perms.canUseQrCode)
   );
 
   // Watermark is always kept on every prescription pad

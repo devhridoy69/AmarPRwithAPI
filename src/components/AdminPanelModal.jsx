@@ -295,15 +295,15 @@ export const AdminPanelModal = ({
 
   useEffect(() => {
     if (isOpen) {
-      if (adminCan(adminUser, 'view_dashboard') || adminCan(adminUser, 'manage_doctors') || adminCan(adminUser, 'view_reports')) loadUsers();
-      if (adminCan(adminUser, 'view_reports') || adminCan(adminUser, 'view_dashboard')) loadPrescriptionsStats();
-      if (adminCan(adminUser, 'update_alerts') || adminCan(adminUser, 'view_dashboard')) {
+      if (adminCan(adminUser, 'doctors.view') || adminCan(adminUser, 'dashboard.view') || adminCan(adminUser, 'reports.view')) loadUsers();
+      if (adminCan(adminUser, 'reports.view') || adminCan(adminUser, 'dashboard.view') || adminCan(adminUser, 'doctors.view_prescriptions')) loadPrescriptionsStats();
+      if (adminCan(adminUser, 'updates.view') || adminCan(adminUser, 'dashboard.view')) {
         fetchAppUpdatesFromCloud().then(list => {
           if (Array.isArray(list)) setAppUpdates(list);
         });
       }
-      if (adminCan(adminUser, 'landing_doctors') || adminCan(adminUser, 'categories') || adminCan(adminUser, 'view_dashboard')) loadLandingDoctors();
-      if (adminCan(adminUser, 'pricing_plans') || adminCan(adminUser, 'view_dashboard')) loadLandingPricing();
+      if (adminCan(adminUser, 'landing_doctors.view') || adminCan(adminUser, 'categories.view') || adminCan(adminUser, 'dashboard.view')) loadLandingDoctors();
+      if (adminCan(adminUser, 'pricing.view') || adminCan(adminUser, 'dashboard.view')) loadLandingPricing();
     }
   }, [isOpen, adminUser]);
 
@@ -1256,7 +1256,7 @@ export const AdminPanelModal = ({
 
             {/* Navigation — grouped by category */}
             <div className="space-y-4">
-{(can('manage_doctors') || can('view_dashboard')) && (<>
+{(can('doctors.view') || can('dashboard.view')) && (<>
               {/* Doctors */}
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
@@ -1305,7 +1305,7 @@ export const AdminPanelModal = ({
               </div>
 
 </>)}
-{(can('landing_doctors') || can('categories') || can('pricing_plans')) && (<>
+{(can('landing_doctors.view') || can('categories.view') || can('pricing.view')) && (<>
               {/* Website / Landing Page */}
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
@@ -1348,14 +1348,14 @@ export const AdminPanelModal = ({
               </div>
 
 </>)}
-{(can('update_alerts') || mainAdmin) && (<>
+{(can('updates.view') || mainAdmin) && (<>
               {/* System */}
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
                   System
                 </div>
 
-                {can('update_alerts') && (
+                {can('updates.view') && (
 <button
                   type="button"
                   onClick={() => { setIsUpdateModalOpen(true); setIsMobileSidebarOpen(false); }}
@@ -1386,13 +1386,14 @@ export const AdminPanelModal = ({
 </>)}
             </div>
 
-{(can('doctor_plans') || can('view_dashboard')) && (<>
+{(can('doctor_plans.view') || can('dashboard.view')) && (<>
             {/* Plans Breakdown Section (Like Ember Plans list) */}
             <div className="pt-3 border-t border-white/5 space-y-1">
               <div className="flex items-center justify-between px-2 mb-2">
                 <span className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase">
                   Plans
                 </span>
+                {can('doctor_plans.edit_plan_config') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1403,6 +1404,7 @@ export const AdminPanelModal = ({
                 >
                   Manage
                 </button>
+                )}
               </div>
 
               {(() => {
@@ -1495,7 +1497,7 @@ export const AdminPanelModal = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {(can('system_settings')) && (
+              {(can('system.import_database')) && (
 <button
                 type="button"
                 onClick={() => {
@@ -1512,7 +1514,7 @@ export const AdminPanelModal = ({
               </button>
               )}
 
-              {(can('system_settings')) && (
+              {(can('system.export_database') || can('system.import_database')) && (
 <button
                 type="button"
                 onClick={() => {
@@ -1528,7 +1530,7 @@ export const AdminPanelModal = ({
               </button>
               )}
 
-              {(can('manage_doctors')) && (
+              {(can('doctors.create')) && (
 <button
                 onClick={() => {
                   setCreateUserError('');
@@ -1597,6 +1599,7 @@ export const AdminPanelModal = ({
           </div>
 
           {/* Ember-style Top Stat Cards Row */}
+          {can('dashboard.view') && (
           <div className="admin-fade-in grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-5 border-b border-white/5">
             
             {/* Card 1: Total Doctors with Card Graphics */}
@@ -1669,6 +1672,7 @@ export const AdminPanelModal = ({
             </div>
 
           </div>
+          )}
 
           {/* Toast Notification */}
           {notification && (
@@ -1682,7 +1686,7 @@ export const AdminPanelModal = ({
 
           {/* Doctor Accounts Ledger List */}
           <div className="admin-fade-in md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
-{(can('landing_doctors') || can('categories')) && (<>
+{(can('landing_doctors.view') || can('categories.view')) && (<>
             {/* ================= Our Doctors — Landing Page ================= */}
             <div id="landing-doctors-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1710,7 +1714,7 @@ export const AdminPanelModal = ({
                       return (
                         <span key={c.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold bg-teal-500/10 text-teal-200 border border-teal-500/25">
                           {c.label} ({count})
-                          {!isBuiltin && (
+                          {!isBuiltin && can('categories.delete') && (
                             <button
                               type="button"
                               onClick={() => handleDeleteLandingCategory(c)}
@@ -1726,6 +1730,7 @@ export const AdminPanelModal = ({
                     })}
                   </div>
                 </div>
+                {can('landing_doctors.create') && (
                 <button
                   type="button"
                   onClick={() => handleOpenLandingDoctorModal(null)}
@@ -1734,6 +1739,7 @@ export const AdminPanelModal = ({
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Doctor</span>
                 </button>
+                )}
               </div>
 
               {landingDoctors.length === 0 ? (
@@ -1790,6 +1796,7 @@ export const AdminPanelModal = ({
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {(can('landing_doctors.edit') || can('landing_doctors.edit_appointment_link')) && (
                         <button
                           type="button"
                           onClick={() => handleOpenLandingDoctorModal(doc)}
@@ -1798,6 +1805,8 @@ export const AdminPanelModal = ({
                           <Edit3 className="w-3 h-3 text-slate-400" />
                           <span>Edit</span>
                         </button>
+                        )}
+                        {can('landing_doctors.delete') && (
                         <button
                           type="button"
                           onClick={() => handleRemoveLandingDoctor(doc)}
@@ -1806,6 +1815,7 @@ export const AdminPanelModal = ({
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Remove</span>
                         </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1814,7 +1824,7 @@ export const AdminPanelModal = ({
             </div>
 
 </>)}
-{(can('pricing_plans')) && (<>
+{(can('pricing.view')) && (<>
             {/* ================= Pricing Plans — Landing Page ================= */}
             <div id="landing-pricing-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1834,6 +1844,7 @@ export const AdminPanelModal = ({
                     ⚠️ এটা শুধু ল্যান্ডিং পেজের প্রাইসিং — ডাক্তারদের অ্যাপের সাবস্ক্রিপশন প্ল্যান (Enterprise / Standard / Free) এখানে বদলাবে না, সেটা আলাদা "Manage" প্ল্যান সেটিংসে থাকে।
                   </p>
                 </div>
+                {can('pricing.create') && (
                 <button
                   type="button"
                   onClick={() => handleOpenLandingPlanModal(null)}
@@ -1842,6 +1853,7 @@ export const AdminPanelModal = ({
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Plan</span>
                 </button>
+                )}
               </div>
 
               {landingPricing.length === 0 ? (
@@ -1887,6 +1899,7 @@ export const AdminPanelModal = ({
                       ) : null}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {can('pricing.edit') && (
                       <button
                         type="button"
                         onClick={() => handleOpenLandingPlanModal(plan)}
@@ -1895,6 +1908,8 @@ export const AdminPanelModal = ({
                         <Edit3 className="w-3 h-3 text-slate-400" />
                         <span>Edit</span>
                       </button>
+                      )}
+                      {can('pricing.delete') && (
                       <button
                         type="button"
                         onClick={() => handleRemoveLandingPlan(plan)}
@@ -1903,6 +1918,7 @@ export const AdminPanelModal = ({
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Remove</span>
                       </button>
+                      )}
                     </div>
                   </div>
                 ))
@@ -1910,7 +1926,7 @@ export const AdminPanelModal = ({
             </div>
 
 </>)}
-{(can('manage_doctors') || can('view_dashboard') || can('view_reports')) && (<>
+{(can('doctors.view') || can('dashboard.view') || can('reports.view')) && (<>
             {filteredUsers.length === 0 ? (
               <div className="py-16 text-center text-slate-500 text-xs border border-dashed border-white/5 rounded-2xl">
                 {searchTerm 
@@ -1949,6 +1965,7 @@ export const AdminPanelModal = ({
                         {/* Prescriptions Saved Badge with Click-to-view */}
                         <button
                           type="button"
+                          disabled={!can('doctors.view_prescriptions')}
                           onClick={() => setSelectedDoctorRxModal(user)}
                           className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 transition-all flex items-center gap-1 cursor-pointer"
                           title="Click to view all prescriptions created by this doctor"
@@ -1963,13 +1980,13 @@ export const AdminPanelModal = ({
                             Pending Review
                           </span>
                         )}
-                        {isApproved && (
+                        {isApproved && can('doctors.suspend') && (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-400/10 text-emerald-300 border border-emerald-400/20 flex items-center gap-1">
                             <CheckCircle2 className="w-2.5 h-2.5" />
                             Approved
                           </span>
                         )}
-                        {isSuspended && (
+                        {isSuspended && can('doctors.suspend') && (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-400/10 text-rose-300 border border-rose-400/20">
                             Suspended
                           </span>
@@ -1988,6 +2005,7 @@ export const AdminPanelModal = ({
                         {/* Watermark Toggle */}
                         <button
                           type="button"
+                          disabled={!can('doctor_plans.edit_features')}
                           onClick={() => handleToggleWatermark(user)}
                           className={"px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors cursor-pointer flex items-center gap-1 " + (hasWatermark ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10' : 'bg-teal-500/10 text-teal-300 border-teal-500/20 hover:bg-teal-500/20')}
                           title="Toggle watermark print visibility"
@@ -1998,6 +2016,7 @@ export const AdminPanelModal = ({
                         {/* Footer Toggle */}
                         <button
                           type="button"
+                          disabled={!can('doctor_plans.edit_features')}
                           onClick={() => handleToggleFooter(user)}
                           className={"px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors cursor-pointer flex items-center gap-1 " + (showFooter ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10' : 'bg-rose-500/10 text-rose-300 border-rose-500/20 hover:bg-rose-500/20')}
                           title="Toggle prescription footer visibility (Remove Footer)"
@@ -2008,6 +2027,7 @@ export const AdminPanelModal = ({
                         {/* QR Code Toggle */}
                         <button
                           type="button"
+                          disabled={!can('doctor_plans.edit_features')}
                           onClick={() => handleToggleQrCode(user)}
                           className={"px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors cursor-pointer flex items-center gap-1 " + (showQr ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10' : 'bg-rose-500/10 text-rose-300 border-rose-500/20 hover:bg-rose-500/20')}
                           title="Toggle QR code visibility"
@@ -2024,7 +2044,8 @@ export const AdminPanelModal = ({
                           return (
                             <button
                               type="button"
-                              onClick={() => handleToggleChambers(user)}
+                              disabled={!can('doctor_plans.edit_features')}
+                          onClick={() => handleToggleChambers(user)}
                               className={"px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors cursor-pointer flex items-center gap-1 " + (canManageChambers ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25' : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10')}
                               title="Toggle Chamber Management (Multiple Chambers) for this doctor"
                             >
@@ -2039,6 +2060,7 @@ export const AdminPanelModal = ({
                         <div className="flex items-center gap-1 bg-[#155263] px-2 py-0.5 rounded-md border border-white/10">
                           <Crown className="w-2.5 h-2.5 text-amber-400" />
                           <select
+                            disabled={!can('doctor_plans.assign')}
                             value={normalizePlanId(user.plan)}
                             onChange={(e) => handleUpdateDoctorPlan(user, e.target.value)}
                             className="bg-transparent text-[10px] font-semibold text-slate-200 border-none outline-hidden cursor-pointer"
@@ -2071,6 +2093,7 @@ export const AdminPanelModal = ({
                                 {isCustom && (
                                   <span className="text-[9px] px-1 bg-amber-400/20 text-amber-300 rounded font-semibold">Custom</span>
                                 )}
+                                {can('doctor_plans.edit_rx_limit') && (
                                 <div className="flex items-center ml-1 border-l border-white/10 pl-1 gap-0.5">
                                   <button
                                     type="button"
@@ -2089,12 +2112,14 @@ export const AdminPanelModal = ({
                                     +
                                   </button>
                                 </div>
+                                )}
                               </div>
 
                               {/* Usage Used Counter & Reset Button */}
                               <div className="flex items-center gap-1 bg-[#1a1b20] px-2 py-0.5 rounded-md border border-white/10" title={`বর্তমান ব্যবহার: ${currentUsed} টি প্রেসক্রিপশন সংরক্ষিত`}>
                                 <span className="text-[10px] text-slate-400">Used:</span>
                                 <span className="text-[10px] font-bold font-mono text-amber-300">{currentUsed}</span>
+                                {can('doctor_plans.reset_usage') && (
                                 <button
                                   type="button"
                                   onClick={() => handleResetDoctorUsage(user)}
@@ -2104,6 +2129,7 @@ export const AdminPanelModal = ({
                                   <RotateCcw className="w-2.5 h-2.5" />
                                   <span>Reset</span>
                                 </button>
+                                )}
                               </div>
                             </div>
                           );
@@ -2154,6 +2180,7 @@ export const AdminPanelModal = ({
 
                     {/* Right: Actions */}
                     <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                      {(can('doctors.edit') || can('doctors.reset_password') || can('doctor_plans.assign') || can('doctor_plans.extend_validity') || can('doctor_plans.edit_features') || can('doctor_plans.edit_rx_limit')) && (
                       <button
                         onClick={() => handleOpenEditModal(user)}
                         className="px-2.5 py-1.5 bg-[#1a5c6e] hover:bg-[#1e6a80] text-slate-200 border border-white/5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer"
@@ -2162,9 +2189,11 @@ export const AdminPanelModal = ({
                         <Edit3 className="w-3 h-3 text-slate-400" />
                         <span>Edit</span>
                       </button>
+                      )}
 
-                      {isPending && (
+                      {isPending && (can('doctors.approve') || can('doctors.reject')) && (
                         <div className="flex items-center gap-1">
+                          {can('doctors.approve') && (<>
                           <button
                             onClick={() => handleApprove(user, 30, true)}
                             className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-all shadow-xs flex items-center gap-1 cursor-pointer"
@@ -2179,7 +2208,8 @@ export const AdminPanelModal = ({
                           >
                             1 Year (Clean)
                           </button>
-
+                          </>)}
+                          {can('doctors.reject') && (
                           <button
                             onClick={() => handleReject(user)}
                             className="p-1.5 text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
@@ -2187,6 +2217,7 @@ export const AdminPanelModal = ({
                           >
                             <XCircle className="w-3.5 h-3.5" />
                           </button>
+                          )}
                         </div>
                       )}
 
@@ -2209,6 +2240,7 @@ export const AdminPanelModal = ({
                         </button>
                       )}
 
+                      {can('doctors.delete') && (
                       <button
                         onClick={() => handleDelete(user)}
                         className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer ml-1"
@@ -2216,6 +2248,7 @@ export const AdminPanelModal = ({
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                      )}
                     </div>
 
                   </div>
@@ -2289,6 +2322,7 @@ export const AdminPanelModal = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {can('doctors.reset_password') && (
                 <div>
                   <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1">
                     <Key className="w-3.5 h-3.5 text-teal-600" />
@@ -2303,6 +2337,7 @@ export const AdminPanelModal = ({
                   />
                   <span className="text-[10px] text-slate-400 mt-0.5 block">এডমিন চাইলে এখান থেকে সরাসরি ইউজারের পাসওয়ার্ড পরিবর্তন করতে পারবেন।</span>
                 </div>
+                )}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">BMDC Reg. No.</label>
                   <input
@@ -3484,6 +3519,7 @@ export const AdminPanelModal = ({
             </div>
 
             <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+              {can('updates.publish') && (
               <form onSubmit={handlePublishUpdate} className="space-y-3 bg-[#124a5a] p-4 rounded-xl border border-white/5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
@@ -3531,6 +3567,7 @@ export const AdminPanelModal = ({
                   </button>
                 </div>
               </form>
+              )}
 
               <div className="space-y-2">
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
@@ -3553,6 +3590,7 @@ export const AdminPanelModal = ({
                           {item.message}
                         </p>
                       </div>
+                      {can('updates.delete') && (
                       <button
                         type="button"
                         onClick={() => handleDeleteUpdate(item.id)}
@@ -3561,6 +3599,7 @@ export const AdminPanelModal = ({
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                      )}
                     </div>
                   ))
                 )}

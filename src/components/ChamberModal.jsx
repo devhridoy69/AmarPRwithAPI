@@ -17,6 +17,7 @@ export const ChamberModal = ({
     chamberAddress: '',
     visitingHours: '',
     visitingDays: [],
+    visitFee: '',
     appointmentPhone: '',
     emergencyNote: '',
     setAsActive: true
@@ -32,6 +33,7 @@ export const ChamberModal = ({
           chamberAddress: editingChamber.chamberAddress || '',
           visitingHours: editingChamber.visitingHours || '',
           visitingDays: normalizeVisitingDays(editingChamber.visitingDays),
+          visitFee: editingChamber.visitFee ?? editingChamber.visit_fee ?? editingChamber.fee ?? '',
           appointmentPhone: editingChamber.appointmentPhone || '',
           emergencyNote: editingChamber.emergencyNote || '',
           setAsActive: true
@@ -42,6 +44,7 @@ export const ChamberModal = ({
           chamberAddress: '',
           visitingHours: baseDoctor.visitingHours || 'Daily 5:00 PM - 9:00 PM (Friday Closed)',
           visitingDays: [],
+          visitFee: '',
           appointmentPhone: baseDoctor.appointmentPhone || baseDoctor.phone || '',
           emergencyNote: baseDoctor.emergencyNote || '',
           setAsActive: true
@@ -71,6 +74,7 @@ export const ChamberModal = ({
       chamberAddress: formData.chamberAddress.trim(),
       visitingHours: formData.visitingHours.trim(),
       visitingDays: normalizeVisitingDays(formData.visitingDays),
+      visitFee: String(formData.visitFee || '').replace(/[^0-9]/g, ''),
       appointmentPhone: formData.appointmentPhone.trim(),
       emergencyNote: formData.emergencyNote.trim()
     };
@@ -177,6 +181,24 @@ export const ChamberModal = ({
             </div>
           </div>
 
+          {/* Visit Fee for this chamber (shown on online booking) */}
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">
+              Visit Fee (ভিজিট ফি, ৳) — optional
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={formData.visitFee}
+              onChange={(e) => setFormData({ ...formData, visitFee: e.target.value.replace(/[^0-9]/g, '') })}
+              placeholder=""
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold text-slate-800 focus:bg-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-hidden transition-all text-xs"
+            />
+            <p className="text-[10.5px] text-slate-500 mt-1">
+              একাধিক চেম্বারে ফি আলাদা হলে এখানে দিন — অনলাইন সিরিয়ালের পেজে রোগী এই চেম্বারের ফি দেখতে পাবে।
+            </p>
+          </div>
+
           {/* Chamber Visiting Days (Online Appointment Schedule) */}
           <div className="p-3 bg-teal-50/60 border border-teal-200 rounded-xl space-y-2">
             <label className="block font-bold text-teal-900 flex items-center gap-1.5">
@@ -184,7 +206,7 @@ export const ChamberModal = ({
               <span>Chamber Visiting Days (অনলাইন সিরিয়ালের দিন)</span>
             </label>
             <p className="text-[10.5px] text-teal-800/80 leading-snug">
-              এই চেম্বারের রোগী দেখার বার সিলেক্ট করুন। রোগী QR কোড স্ক্যান করলে শুধুমাত্র পরবর্তী চেম্বার দিনের সিরিয়াল নিতে পারবে।
+              এই চেম্বারের রোগী দেখার বার সিলেক্ট করুন। রোগী QR কোড স্ক্যান করলে আজকের চেম্বার অথবা পরবর্তী চেম্বার দিন সিলেক্ট করে সিরিয়াল নিতে পারবে।
             </p>
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {CHAMBER_WEEKDAYS.map((day) => {

@@ -21,6 +21,7 @@ import {
   saveTeamMembers,
   appendTeamActivity,
   hasPermission,
+  expandPermissions,
   TEAM_ACCOUNTS_ROW,
   TEAM_ACTIVITY_ROW
 } from './team.js';
@@ -420,28 +421,58 @@ function authorizeDoctorLike(table, operations, claims) {
 }
 
 
-// Team member (sub admin / marketing officer): permission-gated admin lane.
+// Team member (sub admin / marketing officer): granular permission lane.
 // Permissions in claims are refreshed from the account row by the gateway
 // handler on every request, so disabling / permission changes apply at once.
+// This predicate checks the coarse lane; the gateway handler then diffs
+// doctor_users updates and sys_* blob writes against the current row and
+// enforces the exact per-action permission (create vs edit vs delete).
 function authorizeTeam(table, operations, claims) {
   const mutation = isMutation(operations);
   const can = (perm) => hasPermission(claims, perm);
+  const canAny = (...perms) => perms.some(can);
 
-  if (CATALOG_TABLES.has(table)) return mutation ? (can('system_settings') ? allow() : deny('permission_system_settings')) : allow();
-  if (table === 'app_settings') return can('system_settings') ? allow() : deny('permission_system_settings');
+  if (CATALOG_TABLES.has(table)) {
+    return mutation
+      ? (canAny('system.edit_catalog', 'system.import_database') ? allow() : deny('permission_system.edit_catalog'))
+      : allow();
+  }
+  if (table === 'app_settings') {
+    return mutation
+      ? (can('system.import_database') ? allow() : deny('permission_system.import_database'))
+      : (canAny('system.export_database', 'system.import_database') ? allow() : deny('permission_system.export_database'));
+  }
 
   if (table === 'doctor_users') {
     if (!mutation) {
-      return can('view_dashboard') || can('manage_doctors') || can('view_reports')
+      return canAny('doctors.view', 'dashboard.view', 'reports.view', 'system.export_database')
         ? allow()
-        : deny('permission_view_dashboard');
+        : deny('permission_doctors.view');
     }
-    return can('manage_doctors') ? allow() : deny('permission_manage_doctors');
+    if (opsOf(operations, 'delete').length) {
+      return canAny('doctors.delete', 'system.import_database') ? allow() : deny('permission_doctors.delete');
+    }
+    if (opsOf(operations, 'insert').length && !opsOf(operations, 'update').length && !opsOf(operations, 'upsert').length) {
+      return canAny('doctors.create', 'system.import_database') ? allow() : deny('permission_doctors.create');
+    }
+    // Update/upsert: exact field-level check happens in the gateway diff.
+    return canAny(
+      'doctors.edit', 'doctors.approve', 'doctors.reject', 'doctors.suspend',
+      'doctors.reset_password', 'doctors.create', 'doctor_plans.assign',
+      'doctor_plans.extend_validity', 'doctor_plans.edit_features',
+      'doctor_plans.edit_rx_limit', 'system.import_database'
+    )
+      ? allow()
+      : deny('permission_doctors.edit');
   }
 
   if (table === 'chamber_appointments') {
-    if (!mutation) return can('view_reports') || can('view_dashboard') ? allow() : deny('permission_view_reports');
-    return deny('team_appointment_write');
+    if (!mutation) {
+      return canAny('reports.view', 'dashboard.view', 'system.export_database')
+        ? allow()
+        : deny('permission_reports.view');
+    }
+    return can('system.import_database') ? allow() : deny('permission_system.import_database');
   }
 
   if (table === 'prescriptions') {
@@ -453,26 +484,49 @@ function authorizeTeam(table, operations, claims) {
     if (targetIds.some((id) => [TEAM_ACCOUNTS_ROW, TEAM_ACTIVITY_ROW, 'sys_admin_auth'].includes(id))) {
       return deny('team_admin_only');
     }
-    const sysPerm = (id) => {
-      if (id === 'sys_landing_doctors') return can('landing_doctors') || can('categories');
-      if (id === 'sys_landing_pricing') return can('pricing_plans');
-      if (id === 'sys_app_updates') return can('update_alerts');
-      if (id === 'sys_plans_config' || id === 'sys_doctor_plans') return can('doctor_plans');
+    const sysReadPerm = (id) => {
+      if (id === 'sys_landing_doctors') return canAny('landing_doctors.view', 'categories.view', 'dashboard.view');
+      if (id === 'sys_landing_pricing') return canAny('pricing.view', 'dashboard.view');
+      if (id === 'sys_app_updates') return canAny('updates.view', 'dashboard.view');
+      if (id === 'sys_plans_config' || id === 'sys_doctor_plans' || id === 'sys_doctor_usage') {
+        return canAny('doctor_plans.view', 'dashboard.view', 'reports.view', 'doctors.view');
+      }
       if (PUBLIC_SYS_ROWS.has(id) || DOCTOR_READ_SYS_ROWS.has(id)) return true;
-      return can('system_settings');
+      return canAny('system.export_database', 'system.import_database');
+    };
+    const sysWriteLane = (id) => {
+      if (id === 'sys_landing_doctors') {
+        return canAny('landing_doctors.create', 'landing_doctors.edit', 'landing_doctors.delete',
+          'landing_doctors.edit_appointment_link', 'categories.create', 'categories.delete');
+      }
+      if (id === 'sys_landing_pricing') return canAny('pricing.create', 'pricing.edit', 'pricing.delete');
+      if (id === 'sys_app_updates') return canAny('updates.publish', 'updates.delete');
+      if (id === 'sys_plans_config') return can('doctor_plans.edit_plan_config');
+      if (id === 'sys_doctor_usage') return can('doctor_plans.reset_usage');
+      if (id === 'sys_doctor_plans') {
+        return canAny('doctor_plans.assign', 'doctor_plans.extend_validity',
+          'doctor_plans.edit_features', 'doctor_plans.edit_rx_limit');
+      }
+      return can('system.import_database');
     };
     if (!mutation) {
       if (targetIds.length && targetIds.every((id) => id.startsWith('sys_'))) {
-        return targetIds.every(sysPerm) ? allow() : deny('permission_sys_read');
+        return targetIds.every(sysReadPerm) ? allow() : deny('permission_sys_read');
       }
-      // Prescription stats / reports list.
-      return can('view_reports') || can('view_dashboard') ? allow() : deny('permission_view_reports');
+      // Prescription stats / reports / doctor prescription ledger.
+      return canAny('reports.view', 'dashboard.view', 'doctors.view_prescriptions', 'system.export_database')
+        ? allow()
+        : deny('permission_reports.view');
     }
     if (targetIds.length && targetIds.every((id) => id.startsWith('sys_'))) {
-      return targetIds.every(sysPerm) ? allow() : deny('permission_sys_write');
+      return targetIds.every(sysWriteLane) ? allow() : deny('permission_sys_write');
     }
-    // Team never edits patient prescriptions / appointments directly.
-    return deny('team_prescription_write');
+    // Deleting a doctor also deletes their prescriptions (one UI action).
+    if (opsOf(operations, 'delete').length && !rows.length) {
+      return canAny('doctors.delete', 'system.import_database') ? allow() : deny('permission_doctors.delete');
+    }
+    // Team never edits patient prescriptions directly (restore/import only).
+    return can('system.import_database') ? allow() : deny('team_prescription_write');
   }
 
   return deny('unknown_table');
@@ -602,7 +656,7 @@ export function registerAuthRoutes(app, getDb) {
             role: 'team',
             teamRole: member.role,
             name: member.name,
-            permissions: member.permissions || []
+            permissions: expandPermissions(member.permissions)
           },
           g.secret,
           ttl
@@ -617,7 +671,7 @@ export function registerAuthRoutes(app, getDb) {
             phone: member.login_id,
             role: 'team',
             teamRole: member.role,
-            permissions: member.permissions || [],
+            permissions: expandPermissions(member.permissions),
             specialty: member.role === 'sub_admin' ? 'Sub Admin' : 'Marketing Officer'
           }
         });

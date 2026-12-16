@@ -31,25 +31,79 @@ export function formatLocalDateYMD(date) {
  * Returns null if visitingDays is empty.
  */
 export function getNextChamberDate(visitingDays, now = new Date()) {
-  const validDays = normalizeVisitingDays(visitingDays);
-  if (validDays.length === 0) return null;
+  return getChamberDateOptions(visitingDays, now, 1)[0] || null;
+}
 
-  for (let offset = 0; offset <= 7; offset++) {
+/**
+ * The bookable date choices for a chamber: the next `count` chamber days
+ * starting from today. If today is a chamber day it is the first option
+ * (আজকের চেম্বার) and the following chamber day is the second
+ * (পরবর্তী চেম্বার); if today is NOT a chamber day, the next chamber day
+ * and the one after it are offered, so the patient always has two real
+ * chamber dates to choose from (fewer only if visitingDays is empty).
+ * Each option: { dateStr, dayId, dayInfo, isToday, isTomorrow, offset,
+ * labelBn } where labelBn is আজকের চেম্বার / আগামীকালের চেম্বার /
+ * পরবর্তী চেম্বার.
+ */
+export function getChamberDateOptions(visitingDays, now = new Date(), count = 2) {
+  const validDays = normalizeVisitingDays(visitingDays);
+  if (validDays.length === 0 || count < 1) return [];
+
+  const options = [];
+  // 14 days always covers 2 occurrences of any single weekday.
+  for (let offset = 0; offset <= 14 && options.length < count; offset++) {
     const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     const dayId = candidate.getDay();
-    if (validDays.includes(dayId)) {
-      const dayInfo = CHAMBER_WEEKDAYS.find((w) => w.id === dayId) || CHAMBER_WEEKDAYS[0];
-      return {
-        dateStr: formatLocalDateYMD(candidate),
-        dayId,
-        dayInfo,
-        isToday: offset === 0,
-        isTomorrow: offset === 1,
-        offset
-      };
-    }
+    if (!validDays.includes(dayId)) continue;
+    const dayInfo = CHAMBER_WEEKDAYS.find((w) => w.id === dayId) || CHAMBER_WEEKDAYS[0];
+    options.push({
+      dateStr: formatLocalDateYMD(candidate),
+      dayId,
+      dayInfo,
+      isToday: offset === 0,
+      isTomorrow: offset === 1,
+      offset,
+      labelBn: offset === 0
+        ? 'আজকের চেম্বার'
+        : offset === 1
+          ? 'আগামীকালের চেম্বার'
+          : 'পরবর্তী চেম্বার'
+    });
   }
-  return null;
+  return options;
+}
+
+/**
+ * Normalize a chamber list (cloud row sys_doctor_chambers / local cache
+ * amar_rx_chambers_<phone>) into { id, chamberName, chamberAddress,
+ * visitingHours, visitingDays, appointmentPhone, visitFee }. Chambers
+ * saved by the app (ChamberModal) carry camelCase keys; older records
+ * may use snake_case. Entries without a name and duplicate ids are
+ * dropped. visitFee is '' when the chamber has no fee set.
+ */
+export function normalizeChamberList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seenIds = new Set();
+  list.forEach((c, i) => {
+    if (!c || typeof c !== 'object') return;
+    const chamberName = String(c.chamberName || c.chamber_name || c.name || '').trim();
+    if (!chamberName) return;
+    const id = String(c.id || `chamber_${i}`);
+    if (seenIds.has(id)) return;
+    seenIds.add(id);
+    const rawFee = c.visitFee ?? c.visit_fee ?? c.fee ?? '';
+    out.push({
+      id,
+      chamberName,
+      chamberAddress: String(c.chamberAddress || c.chamber_address || c.address || '').trim(),
+      visitingHours: String(c.visitingHours || c.visiting_hours || '').trim(),
+      visitingDays: normalizeVisitingDays(c.visitingDays || c.visiting_days || []),
+      appointmentPhone: String(c.appointmentPhone || c.appointment_phone || c.chamberPhone || '').trim(),
+      visitFee: String(rawFee).trim()
+    });
+  });
+  return out;
 }
 
 export function formatVisitingDaysLabelBn(visitingDays) {

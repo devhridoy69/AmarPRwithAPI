@@ -21,7 +21,11 @@ import {
   registerTeamRoutes,
   loadTeamMembers,
   appendTeamActivity,
-  describeGatewayMutation
+  describeGatewayMutation,
+  expandPermissions,
+  hasPermission,
+  requiredDoctorUpdatePermissions,
+  requiredSysWritePermissions
 } from './team.js';
 
 const app = express();
@@ -172,7 +176,7 @@ app.post('/api/db/query', async (req, res) => {
             error: { message: 'Team account is disabled.', code: 'team_disabled' }
           });
         }
-        claims = { ...claims, teamRole: member.role, name: member.name, permissions: member.permissions || [] };
+        claims = { ...claims, teamRole: member.role, name: member.name, permissions: expandPermissions(member.permissions) };
       } catch {
         return res.status(503).json({ data: null, error: { message: 'Team account check failed.' } });
       }
@@ -245,6 +249,67 @@ app.post('/api/db/query', async (req, res) => {
         }
       }
     }
+    // Granular team enforcement: diff the incoming write against the
+    // current row so each individual action (create/edit/delete/approve/
+    // plan change...) needs its own permission. Unchanged fields in an
+    // edit-form save require nothing extra.
+    let teamRequiredPermissions = null;
+    if (claims?.role === 'team' && isMutation && !hasPermission(claims, 'system.import_database')) {
+      const payloadRows = operations
+        .filter((op) => ['insert', 'upsert', 'update'].includes(op?.method))
+        .flatMap((op) => (Array.isArray(op.args?.[0]) ? op.args[0] : [op.args?.[0]]))
+        .filter((r) => r && typeof r === 'object');
+      const idEq = operations.find((op) => op?.method === 'eq' && op.args?.[0] === 'id')?.args?.[1];
+      if (table === 'prescriptions' && payloadRows.length &&
+          payloadRows.every((r) => String(r.id || '').startsWith('sys_'))) {
+        teamRequiredPermissions = [];
+        for (const row of payloadRows) {
+          const { data: current } = await db
+            .from('prescriptions').select('full_data').eq('id', String(row.id)).maybeSingle();
+          teamRequiredPermissions.push(
+            ...requiredSysWritePermissions(String(row.id), current?.full_data, row.full_data)
+          );
+        }
+      } else if (table === 'doctor_users' && payloadRows.length &&
+                 operations.some((op) => op?.method === 'update' || op?.method === 'upsert')) {
+        const phoneEq = operations.find((op) => op?.method === 'eq' && op.args?.[0] === 'phone')?.args?.[1];
+        const phone = String(phoneEq || payloadRows[0]?.phone || '').trim().replace(/\s+/g, '');
+        let current = null;
+        if (phone) {
+          const { data } = await db.from('doctor_users').select('*').eq('phone', phone).maybeSingle();
+          current = data;
+        }
+        if (!current && idEq !== undefined) {
+          const { data } = await db.from('doctor_users').select('*').eq('id', idEq).maybeSingle();
+          current = data;
+        }
+        if (current) {
+          const payload = payloadRows[0];
+          const changedFields = Object.keys(payload).filter(
+            (f) => JSON.stringify(current[f] ?? null) !== JSON.stringify(payload[f] ?? null)
+          );
+          teamRequiredPermissions = requiredDoctorUpdatePermissions(changedFields, payload);
+        } else {
+          // No existing row: upsert would create the doctor.
+          teamRequiredPermissions = ['doctors.create'];
+        }
+      } else if (table === 'doctor_users' && operations.some((op) => op?.method === 'insert')) {
+        teamRequiredPermissions = ['doctors.create'];
+      } else if (operations.some((op) => op?.method === 'delete')) {
+        teamRequiredPermissions = ['doctors.delete'];
+      }
+      if (teamRequiredPermissions) {
+        teamRequiredPermissions = [...new Set(teamRequiredPermissions)];
+        const missing = teamRequiredPermissions.filter((perm) => !hasPermission(claims, perm));
+        if (missing.length) {
+          return res.status(403).json({
+            data: null,
+            error: { message: `Not authorized: missing permission ${missing.join(', ')}`, code: `permission_${missing[0]}` }
+          });
+        }
+      }
+    }
+
     let query = db.from(table);
 
     for (const op of operations) {
@@ -263,7 +328,7 @@ app.post('/api/db/query', async (req, res) => {
 
     const result = await query;
     if (claims?.role === 'team' && isMutation && !result.error) {
-      const { action, target } = describeGatewayMutation(table, operations);
+      const { action, target } = describeGatewayMutation(table, operations, teamRequiredPermissions);
       await appendTeamActivity(getServerSupabase(), {
         actor_id: claims.sub,
         actor_name: claims.name || claims.phone,

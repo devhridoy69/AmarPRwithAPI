@@ -33,18 +33,18 @@ const sample = () => ({
   nextVisit: '2026-12-20',
 });
 
-test('preview payload round-trips and strips rxId (no fake QR/Rx link)', () => {
+test('preview payload round-trips and KEEPS rxId so the QR shows in preview', () => {
+  // The workspace generates the Rx ID when the form starts and the save
+  // path reuses it, so the preview QR is the same QR that works after
+  // saving (Hridoy 2026-12-16: QR was missing in preview).
   const storage = fakeStorage();
   const token = createPreviewTabPayload(storage, sample(), 1_000_000);
   assert.ok(token);
   const data = readPreviewTabPayload(storage, token, 1_000_100);
   assert.equal(data.patient.name, 'Patient A');
-  assert.equal(data.patient.rxId, undefined);
+  assert.equal(data.patient.rxId, 'RX-SECRET-1');
   assert.equal(data.medicines[0].name, 'Napa');
   assert.equal(data.nextVisit, '2026-12-20');
-  // Stored JSON must not contain the rxId anywhere.
-  const raw = [...storage._map.values()].join('');
-  assert.equal(raw.includes('RX-SECRET-1'), false);
 });
 
 test('expired or unknown preview token returns null and is removed', () => {
