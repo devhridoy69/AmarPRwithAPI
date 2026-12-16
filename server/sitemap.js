@@ -46,6 +46,10 @@ function xmlEscape(s) {
 }
 
 // Static content pages (Bangla SEO guides under public/blog/).
+// Their lastmod is the guides' real dateModified, not today: claiming
+// every page changed daily teaches Google to ignore lastmod entirely.
+// Bump this date when a guide's content actually changes.
+export const BLOG_LASTMOD = '2026-12-14';
 export const BLOG_PAGES = [
   '/blog',
   '/blog/digital-prescription-software-bangladesh',
@@ -60,7 +64,7 @@ export function buildSitemapXml(doctors, today) {
     { loc: SITE + '/', lastmod: date, changefreq: 'daily', priority: '1.0' },
     ...BLOG_PAGES.map((path) => ({
       loc: SITE + path,
-      lastmod: date,
+      lastmod: BLOG_LASTMOD,
       changefreq: 'weekly',
       priority: path === '/blog' ? '0.7' : '0.8'
     }))

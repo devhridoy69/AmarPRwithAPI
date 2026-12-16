@@ -37,6 +37,8 @@ import { getPlansConfig, savePlansConfig, getPlanPermissions, normalizePlanId } 
 import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CATEGORY_IDS, LANDING_WEEKDAYS, normalizeLandingCategories, normalizeLandingDoctors, slugifyCategoryId, sanitizeAppointmentLink, formatChamberSessionsToHoursText, parseHoursTextToChamberSessions, groupChamberSessionsByDay, normalizeChamberSessions, normalizeTreatments, doctorProfilePath } from '../data/landingDoctors';
 import { DEFAULT_LANDING_PRICING, normalizeLandingPricing, newLandingPlan } from '../data/landingPricing';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
+import { TeamManagementModal } from './TeamManagement';
+import { adminCan, isMainAdmin } from '../lib/teamPermissions';
 
 export const AdminPanelModal = ({ 
   isOpen, 
@@ -58,6 +60,9 @@ export const AdminPanelModal = ({
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [planFilter, setPlanFilter] = useState('all');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
+  const can = (perm) => adminCan(adminUser, perm);
+  const mainAdmin = isMainAdmin(adminUser);
 
   // Admin panel theme: 'dark' (deep-teal shell, default) or 'light'.
   // Panel-scoped: saved under amar_rx_admin_theme, else device preference.
@@ -290,15 +295,17 @@ export const AdminPanelModal = ({
 
   useEffect(() => {
     if (isOpen) {
-      loadUsers();
-      loadPrescriptionsStats();
-      fetchAppUpdatesFromCloud().then(list => {
-        if (Array.isArray(list)) setAppUpdates(list);
-      });
-      loadLandingDoctors();
-      loadLandingPricing();
+      if (adminCan(adminUser, 'view_dashboard') || adminCan(adminUser, 'manage_doctors') || adminCan(adminUser, 'view_reports')) loadUsers();
+      if (adminCan(adminUser, 'view_reports') || adminCan(adminUser, 'view_dashboard')) loadPrescriptionsStats();
+      if (adminCan(adminUser, 'update_alerts') || adminCan(adminUser, 'view_dashboard')) {
+        fetchAppUpdatesFromCloud().then(list => {
+          if (Array.isArray(list)) setAppUpdates(list);
+        });
+      }
+      if (adminCan(adminUser, 'landing_doctors') || adminCan(adminUser, 'categories') || adminCan(adminUser, 'view_dashboard')) loadLandingDoctors();
+      if (adminCan(adminUser, 'pricing_plans') || adminCan(adminUser, 'view_dashboard')) loadLandingPricing();
     }
-  }, [isOpen]);
+  }, [isOpen, adminUser]);
 
   const handlePublishUpdate = async (e) => {
     e.preventDefault();
@@ -1249,6 +1256,7 @@ export const AdminPanelModal = ({
 
             {/* Navigation — grouped by category */}
             <div className="space-y-4">
+{(can('manage_doctors') || can('view_dashboard')) && (<>
               {/* Doctors */}
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
@@ -1296,6 +1304,8 @@ export const AdminPanelModal = ({
                 </button>
               </div>
 
+</>)}
+{(can('landing_doctors') || can('categories') || can('pricing_plans')) && (<>
               {/* Website / Landing Page */}
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
@@ -1337,13 +1347,16 @@ export const AdminPanelModal = ({
                 </button>
               </div>
 
+</>)}
+{(can('update_alerts') || mainAdmin) && (<>
               {/* System */}
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase px-2 mb-2">
                   System
                 </div>
 
-                <button
+                {can('update_alerts') && (
+<button
                   type="button"
                   onClick={() => { setIsUpdateModalOpen(true); setIsMobileSidebarOpen(false); }}
                   className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border border-amber-500/20"
@@ -1356,9 +1369,24 @@ export const AdminPanelModal = ({
                     {appUpdates.length}
                   </span>
                 </button>
+                )}
+                {mainAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => { setIsTeamModalOpen(true); setIsMobileSidebarOpen(false); }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Users className="w-4 h-4 text-teal-400" />
+                      <span>Team</span>
+                    </span>
+                  </button>
+                )}
               </div>
+</>)}
             </div>
 
+{(can('doctor_plans') || can('view_dashboard')) && (<>
             {/* Plans Breakdown Section (Like Ember Plans list) */}
             <div className="pt-3 border-t border-white/5 space-y-1">
               <div className="flex items-center justify-between px-2 mb-2">
@@ -1417,6 +1445,7 @@ export const AdminPanelModal = ({
                 });
               })()}
             </div>
+</>)}
           </div>
 
           {/* Bottom Admin User Pill */}
@@ -1466,7 +1495,8 @@ export const AdminPanelModal = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <button
+              {(can('system_settings')) && (
+<button
                 type="button"
                 onClick={() => {
                   setImportTargetPhone(users[0]?.phone || '');
@@ -1480,8 +1510,10 @@ export const AdminPanelModal = ({
                 <Upload className="w-3.5 h-3.5" />
                 <span>Import User ZIP</span>
               </button>
+              )}
 
-              <button
+              {(can('system_settings')) && (
+<button
                 type="button"
                 onClick={() => {
                   setFullDbPreview(null);
@@ -1494,8 +1526,10 @@ export const AdminPanelModal = ({
                 <Database className="w-3.5 h-3.5" />
                 <span>Full DB Plug &amp; Play</span>
               </button>
+              )}
 
-              <button
+              {(can('manage_doctors')) && (
+<button
                 onClick={() => {
                   setCreateUserError('');
                   setCreateUserForm({
@@ -1515,6 +1549,7 @@ export const AdminPanelModal = ({
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Add Doctor</span>
               </button>
+              )}
 
               <button
                 type="button"
@@ -1526,7 +1561,8 @@ export const AdminPanelModal = ({
                 {adminTheme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
               </button>
 
-              <button
+              {(mainAdmin) && (
+<button
                 onClick={() => {
                   setAdminPassError('');
                   setAdminPassForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -1537,6 +1573,7 @@ export const AdminPanelModal = ({
               >
                 <Lock className="w-3.5 h-3.5" />
               </button>
+              )}
 
               <button
                 onClick={() => {
@@ -1645,6 +1682,7 @@ export const AdminPanelModal = ({
 
           {/* Doctor Accounts Ledger List */}
           <div className="admin-fade-in md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
+{(can('landing_doctors') || can('categories')) && (<>
             {/* ================= Our Doctors — Landing Page ================= */}
             <div id="landing-doctors-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1775,6 +1813,8 @@ export const AdminPanelModal = ({
               )}
             </div>
 
+</>)}
+{(can('pricing_plans')) && (<>
             {/* ================= Pricing Plans — Landing Page ================= */}
             <div id="landing-pricing-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1869,6 +1909,8 @@ export const AdminPanelModal = ({
               )}
             </div>
 
+</>)}
+{(can('manage_doctors') || can('view_dashboard') || can('view_reports')) && (<>
             {filteredUsers.length === 0 ? (
               <div className="py-16 text-center text-slate-500 text-xs border border-dashed border-white/5 rounded-2xl">
                 {searchTerm 
@@ -2181,6 +2223,7 @@ export const AdminPanelModal = ({
                 })}
               </div>
             )}
+</>)}
           </div>
 
           {/* Footer Bar */}
@@ -4429,6 +4472,7 @@ export const AdminPanelModal = ({
         </div>
       )}
 
+      <TeamManagementModal isOpen={isTeamModalOpen} onClose={() => setIsTeamModalOpen(false)} showToast={showToast} />
     </div>
   );
 };

@@ -1649,7 +1649,7 @@ export function App() {
   const handleAdminLoginSuccess = (adminData, remember = true) => {
     const sessionAdmin = {
       ...adminData,
-      role: 'admin',
+      role: adminData?.role === 'team' ? 'team' : 'admin',
       loginTime: Date.now(),
       expiresAt: remember ? (Date.now() + 7 * 24 * 60 * 60 * 1000) : (Date.now() + 12 * 60 * 60 * 1000)
     };
@@ -1662,6 +1662,7 @@ export function App() {
 
   const handleAdminLogout = () => {
     clearAuthToken('admin');
+    clearAuthToken('team');
     setAdminUser(null);
     setIsAdminPanelOpen(false);
     try {
@@ -1672,6 +1673,7 @@ export function App() {
   const handleLogout = () => {
     clearAuthToken('doctor');
     clearAuthToken('admin');
+    clearAuthToken('team');
     setCurrentUser(null);
     setAdminUser(null);
     setPatientRecords([]);

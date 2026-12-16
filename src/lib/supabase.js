@@ -1806,6 +1806,13 @@ export async function loginDoctorOnline(phone, password) {
   // 1a. Phase B server auth (token + transparent hash upgrade). On any
   // failure fall through to the legacy check below — same password either way.
   const serverLogin = await serverAuth('/api/auth/login', { phone: cleanPhone, password, remember: true });
+  if (serverLogin?.success && serverLogin.isTeam && serverLogin.token) {
+    setAuthToken('team', serverLogin.token);
+    return { success: true, isAdmin: true, isTeam: true, doctor: serverLogin.doctor };
+  }
+  if (serverLogin?.isDisabled) {
+    return { success: false, error: 'Your team account is disabled. Please contact the main admin.' };
+  }
   if (serverLogin?.success && serverLogin.token && serverLogin.doctor) {
     setAuthToken('doctor', serverLogin.token);
     const plansMap = await fetchDoctorPlansFromCloud();

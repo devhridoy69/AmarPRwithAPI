@@ -375,6 +375,7 @@ export function registerSmsRoutes(app, getDb) {
     const claims = getTokenClaims(req);
     if (!claims) return false;
     if (claims.role === 'admin') return true;
+    if (claims.role === 'team') return Array.isArray(claims.permissions) && claims.permissions.includes('sms_settings');
     return cleanPhone(claims.phone) === cleanPhone(phone);
   }
   function smsEnforceBlock(req, res, phone) {

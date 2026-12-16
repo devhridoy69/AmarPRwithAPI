@@ -39,7 +39,7 @@ export function getAuthToken() {
   try {
     const tokens = readTokens();
     const active = localStorage.getItem(ACTIVE_KEY);
-    return tokens[active] || tokens.doctor || tokens.admin || tokens.assistant || null;
+    return tokens[active] || tokens.doctor || tokens.admin || tokens.team || tokens.assistant || null;
   } catch {
     return null;
   }

@@ -14,8 +14,15 @@ import {
   getTokenClaims,
   isEnforceMode,
   authorizeGateway,
-  sanitizeGatewayResult
+  sanitizeGatewayResult,
+  hashPassword
 } from './auth.js';
+import {
+  registerTeamRoutes,
+  loadTeamMembers,
+  appendTeamActivity,
+  describeGatewayMutation
+} from './team.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -151,8 +158,25 @@ app.post('/api/db/query', async (req, res) => {
     // Phase B auth (dual-mode): a valid token scopes the caller to its own
     // rows; no token still works as legacy until AUTH_ENFORCE=1, but is
     // counted/logged so we can see when every live flow sends a token.
-    const claims = getTokenClaims(req);
+    let claims = getTokenClaims(req);
     const enforce = isEnforceMode();
+    // Team token: re-check the account on every request so disabling a
+    // member or changing permissions takes effect immediately.
+    if (claims?.role === 'team') {
+      try {
+        const members = await loadTeamMembers(getServerSupabase());
+        const member = members.find((m) => m.id === claims.sub);
+        if (!member || member.active === false) {
+          return res.status(403).json({
+            data: null,
+            error: { message: 'Team account is disabled.', code: 'team_disabled' }
+          });
+        }
+        claims = { ...claims, teamRole: member.role, name: member.name, permissions: member.permissions || [] };
+      } catch {
+        return res.status(503).json({ data: null, error: { message: 'Team account check failed.' } });
+      }
+    }
     const authz = authorizeGateway({ table, operations, claims, enforce });
     if (!authz.allowed) {
       return res.status(403).json({
@@ -238,6 +262,16 @@ app.post('/api/db/query', async (req, res) => {
     }
 
     const result = await query;
+    if (claims?.role === 'team' && isMutation && !result.error) {
+      const { action, target } = describeGatewayMutation(table, operations);
+      await appendTeamActivity(getServerSupabase(), {
+        actor_id: claims.sub,
+        actor_name: claims.name || claims.phone,
+        actor_role: claims.teamRole || 'team',
+        action,
+        target
+      });
+    }
     return res.status(200).json({
       data: sanitizeGatewayResult(table, result.data ?? null, claims, enforce),
       error: result.error ? { message: result.error.message, code: result.error.code } : null,
@@ -254,6 +288,7 @@ app.post('/api/db/query', async (req, res) => {
 
 registerSitemapRoute(app, getServerSupabase);
 registerAuthRoutes(app, getServerSupabase);
+registerTeamRoutes(app, getServerSupabase, { getTokenClaims, hashPassword });
 registerSmsRoutes(app, getServerSupabase);
 
 export default app;

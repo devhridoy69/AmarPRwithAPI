@@ -15,6 +15,15 @@
 
 import crypto from 'node:crypto';
 import { createRateLimiter, FailureLockout } from './security.js';
+import {
+  findTeamMember,
+  loadTeamMembers,
+  saveTeamMembers,
+  appendTeamActivity,
+  hasPermission,
+  TEAM_ACCOUNTS_ROW,
+  TEAM_ACTIVITY_ROW
+} from './team.js';
 
 // ---------------------------------------------------------------------------
 // Password hashing (scrypt, Node built-in — no new dependency)
@@ -116,7 +125,7 @@ export function verifyToken(token, secret, nowSeconds = Math.floor(Date.now() / 
     return null;
   }
   if (!claims || typeof claims !== 'object') return null;
-  if (!['doctor', 'assistant', 'admin'].includes(claims.role)) return null;
+  if (!['doctor', 'assistant', 'admin', 'team'].includes(claims.role)) return null;
   if (!claims.exp || nowSeconds >= claims.exp) return null;
   return claims;
 }
@@ -410,8 +419,71 @@ function authorizeDoctorLike(table, operations, claims) {
   return deny('unknown_table');
 }
 
+
+// Team member (sub admin / marketing officer): permission-gated admin lane.
+// Permissions in claims are refreshed from the account row by the gateway
+// handler on every request, so disabling / permission changes apply at once.
+function authorizeTeam(table, operations, claims) {
+  const mutation = isMutation(operations);
+  const can = (perm) => hasPermission(claims, perm);
+
+  if (CATALOG_TABLES.has(table)) return mutation ? (can('system_settings') ? allow() : deny('permission_system_settings')) : allow();
+  if (table === 'app_settings') return can('system_settings') ? allow() : deny('permission_system_settings');
+
+  if (table === 'doctor_users') {
+    if (!mutation) {
+      return can('view_dashboard') || can('manage_doctors') || can('view_reports')
+        ? allow()
+        : deny('permission_view_dashboard');
+    }
+    return can('manage_doctors') ? allow() : deny('permission_manage_doctors');
+  }
+
+  if (table === 'chamber_appointments') {
+    if (!mutation) return can('view_reports') || can('view_dashboard') ? allow() : deny('permission_view_reports');
+    return deny('team_appointment_write');
+  }
+
+  if (table === 'prescriptions') {
+    const idEq = eqValue(operations, 'id');
+    const rows = payloadRows(operations);
+    const rowIds = rows.map((r) => String(r?.id || '')).filter(Boolean);
+    const targetIds = [...(idEq !== undefined ? [String(idEq)] : []), ...rowIds];
+    // Team accounts / audit / main-admin credentials: never via gateway.
+    if (targetIds.some((id) => [TEAM_ACCOUNTS_ROW, TEAM_ACTIVITY_ROW, 'sys_admin_auth'].includes(id))) {
+      return deny('team_admin_only');
+    }
+    const sysPerm = (id) => {
+      if (id === 'sys_landing_doctors') return can('landing_doctors') || can('categories');
+      if (id === 'sys_landing_pricing') return can('pricing_plans');
+      if (id === 'sys_app_updates') return can('update_alerts');
+      if (id === 'sys_plans_config' || id === 'sys_doctor_plans') return can('doctor_plans');
+      if (PUBLIC_SYS_ROWS.has(id) || DOCTOR_READ_SYS_ROWS.has(id)) return true;
+      return can('system_settings');
+    };
+    if (!mutation) {
+      if (targetIds.length && targetIds.every((id) => id.startsWith('sys_'))) {
+        return targetIds.every(sysPerm) ? allow() : deny('permission_sys_read');
+      }
+      // Prescription stats / reports list.
+      return can('view_reports') || can('view_dashboard') ? allow() : deny('permission_view_reports');
+    }
+    if (targetIds.length && targetIds.every((id) => id.startsWith('sys_'))) {
+      return targetIds.every(sysPerm) ? allow() : deny('permission_sys_write');
+    }
+    // Team never edits patient prescriptions / appointments directly.
+    return deny('team_prescription_write');
+  }
+
+  return deny('unknown_table');
+}
+
 export function authorizeGateway({ table, operations, claims, enforce }) {
   if (claims?.role === 'admin') return allow();
+  if (claims?.role === 'team') {
+    if (isPublicGatewayOperation(table, operations)) return allow(true);
+    return authorizeTeam(table, operations, claims);
+  }
   if (claims?.role === 'doctor' || claims?.role === 'assistant') {
     // Public operations stay allowed for logged-in users too (e.g. doctor
     // opening a patient booking link in the same browser).
@@ -497,6 +569,60 @@ export function registerAuthRoutes(app, getDb) {
       if (!g) return;
 
       const db = getDb();
+
+      // Team member (sub admin / marketing officer) login with own ID.
+      const member = await findTeamMember(db, phone).catch(() => null);
+      if (member) {
+        if (!verifyPassword(password, member.password_hash).ok) {
+          loginLockout.recordFailure(g.key);
+          return res.status(401).json({ success: false, error: 'invalid_credentials' });
+        }
+        if (member.active === false) {
+          return res.json({ success: false, isDisabled: true, error: 'account_disabled' });
+        }
+        loginLockout.recordSuccess(g.key);
+        const members = await loadTeamMembers(db);
+        const stored = members.find((m) => m.id === member.id);
+        if (stored) {
+          stored.last_login_at = new Date().toISOString();
+          await saveTeamMembers(db, members).catch(() => {});
+        }
+        await appendTeamActivity(db, {
+          actor_id: member.id,
+          actor_name: member.name,
+          actor_role: member.role,
+          action: 'login',
+          target: member.login_id
+        });
+        const ttl = req.body?.remember ? 7 * 24 * 3600 : 12 * 3600;
+        const token = signToken(
+          {
+            sub: member.id,
+            phone: member.login_id,
+            role: 'team',
+            teamRole: member.role,
+            name: member.name,
+            permissions: member.permissions || []
+          },
+          g.secret,
+          ttl
+        );
+        return res.json({
+          success: true,
+          isTeam: true,
+          token,
+          doctor: {
+            id: member.id,
+            full_name: member.name,
+            phone: member.login_id,
+            role: 'team',
+            teamRole: member.role,
+            permissions: member.permissions || [],
+            specialty: member.role === 'sub_admin' ? 'Sub Admin' : 'Marketing Officer'
+          }
+        });
+      }
+
       const { data, error } = await db.from('doctor_users').select('*').eq('phone', phone).maybeSingle();
       if (error || !data) {
         loginLockout.recordFailure(g.key);

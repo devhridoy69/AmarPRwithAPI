@@ -10,7 +10,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test tests/security.test.mjs tests/doctor-slug.test.mjs tests/sitemap.test.mjs tests/preview-tab.test.mjs"
+    "test": "node --test tests/security.test.mjs tests/doctor-slug.test.mjs tests/sitemap.test.mjs tests/preview-tab.test.mjs tests/team.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
