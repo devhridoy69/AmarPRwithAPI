@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Building2, MapPin, Clock, Phone, AlertCircle, Save, Calendar } from 'lucide-react';
-import { CHAMBER_WEEKDAYS, normalizeVisitingDays } from '../lib/chamberSchedule';
+import { CHAMBER_WEEKDAYS, normalizeVisitingDays, cleanVisitingHoursText } from '../lib/chamberSchedule';
 
 export const ChamberModal = ({
   isOpen,
@@ -31,7 +31,7 @@ export const ChamberModal = ({
         setFormData({
           chamberName: editingChamber.chamberName || '',
           chamberAddress: editingChamber.chamberAddress || '',
-          visitingHours: editingChamber.visitingHours || '',
+          visitingHours: cleanVisitingHoursText(editingChamber.visitingHours, editingChamber.visitingDays),
           visitingDays: normalizeVisitingDays(editingChamber.visitingDays),
           visitFee: editingChamber.visitFee ?? editingChamber.visit_fee ?? editingChamber.fee ?? '',
           appointmentPhone: editingChamber.appointmentPhone || '',
@@ -42,7 +42,7 @@ export const ChamberModal = ({
         setFormData({
           chamberName: '',
           chamberAddress: '',
-          visitingHours: baseDoctor.visitingHours || 'Daily 5:00 PM - 9:00 PM (Friday Closed)',
+          visitingHours: cleanVisitingHoursText(baseDoctor.visitingHours, baseDoctor.visitingDays),
           visitingDays: [],
           visitFee: '',
           appointmentPhone: baseDoctor.appointmentPhone || baseDoctor.phone || '',

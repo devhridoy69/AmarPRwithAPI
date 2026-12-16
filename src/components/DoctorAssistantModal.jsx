@@ -15,12 +15,13 @@ import {
   getTodayDateString 
 } from '../lib/assistantSync';
 
-export const DoctorAssistantModal = ({ 
-  isOpen, 
-  onClose, 
-  doctorPhone = '', 
+export const DoctorAssistantModal = ({
+  isOpen,
+  onClose,
+  doctorPhone = '',
   doctor = null,
-  onLoadPatientIntoPrescription = null 
+  chamberProfiles = [],
+  onLoadPatientIntoPrescription = null
 }) => {
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'settings' | 'all'
   const todayStr = useMemo(() => getTodayDateString(), []);
@@ -31,6 +32,7 @@ export const DoctorAssistantModal = ({
   const [newPinInput, setNewPinInput] = useState('1234');
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPatientLink, setCopiedPatientLink] = useState(false);
+  const [copiedChamberLinkId, setCopiedChamberLinkId] = useState('');
 
   const [queueList, setQueueList] = useState([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
@@ -65,8 +67,21 @@ export const DoctorAssistantModal = ({
     return isLocal ? buildBookingUrl(bookingCode, 'https://www.amarprescription.top') : patientBookingUrl;
   }, [patientBookingUrl, bookingCode]);
 
-  const downloadBookingQr = () => {
-    const svg = document.getElementById('permanent-booking-qr');
+  // Per-chamber booking link/QR: scanning a chamber's QR opens the
+  // booking page with that chamber auto-selected (&chamber=<id>).
+  const chamberBookingUrl = (chamberId) => {
+    if (!bookingCode || !chamberId) return '';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isLocal = !host || host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+    return isLocal
+      ? buildBookingUrl(bookingCode, 'https://www.amarprescription.top', chamberId)
+      : buildBookingUrl(bookingCode, undefined, chamberId);
+  };
+  const namedChambers = (Array.isArray(chamberProfiles) ? chamberProfiles : [])
+    .filter((c) => c && c.id && String(c.chamberName || '').trim());
+
+  const downloadBookingQr = (svgId = 'permanent-booking-qr', filename = 'Online-Appointment-QR.png') => {
+    const svg = document.getElementById(svgId);
     if (!svg) return;
     const xml = new XMLSerializer().serializeToString(svg);
     const img = new Image();
@@ -81,7 +96,7 @@ export const DoctorAssistantModal = ({
       ctx.drawImage(img, 20, 20, size - 40, size - 40);
       const a = document.createElement('a');
       a.href = canvas.toDataURL('image/png');
-      a.download = 'Online-Appointment-QR.png';
+      a.download = filename;
       a.click();
     };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
@@ -448,13 +463,65 @@ export const DoctorAssistantModal = ({
                     </p>
                     <button
                       type="button"
-                      onClick={downloadBookingQr}
+                      onClick={() => downloadBookingQr()}
                       className="px-3 py-1.5 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-lg text-xs font-bold cursor-pointer"
                     >
                       Download QR (PNG)
                     </button>
                   </div>
                 </div>
+
+                {/* Per-chamber QR: each chamber's QR auto-selects that
+                    chamber on the booking page when scanned. */}
+                {namedChambers.length > 1 && (
+                  <div className="pt-3 mt-1 border-t border-indigo-100 space-y-2.5">
+                    <p className="text-xs font-bold text-indigo-950">Chamber-wise QR (প্রতিটি চেম্বারের আলাদা QR)</p>
+                    <p className="text-[11px] text-slate-600">
+                      যে চেম্বারে যে QR লাগাবেন, রোগী স্ক্যান করলে সিরিয়ালের পেজে ওই চেম্বারটাই আগে থেকে সিলেক্ট থাকবে।
+                    </p>
+                    {namedChambers.map((c) => {
+                      const url = chamberBookingUrl(c.id);
+                      const svgId = `chamber-booking-qr-${c.id}`;
+                      return (
+                        <div key={c.id} className="flex items-center gap-3 bg-white/70 border border-indigo-100 rounded-xl p-2.5">
+                          <div className="p-1.5 bg-white border border-indigo-200 rounded-lg shrink-0">
+                            <QRCodeSVG id={svgId} value={url || 'https://www.amarprescription.top'} size={72} level="H" includeMargin />
+                          </div>
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <p className="text-xs font-bold text-indigo-950 truncate">{c.chamberName}</p>
+                            <input
+                              type="text"
+                              readOnly
+                              value={url}
+                              className="w-full px-2 py-1.5 bg-white border border-indigo-200 rounded-lg text-[11px] font-mono text-indigo-900 outline-none"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(url);
+                                  setCopiedChamberLinkId(c.id);
+                                  setTimeout(() => setCopiedChamberLinkId(''), 2500);
+                                }}
+                                className="px-2.5 py-1 bg-indigo-700 hover:bg-indigo-800 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedChamberLinkId === c.id ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+                                <span>{copiedChamberLinkId === c.id ? 'Copied!' : 'Copy Link'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadBookingQr(svgId, `Appointment-QR-${String(c.chamberName).replace(/[^\w-]+/g, '-')}.png`)}
+                                className="px-2.5 py-1 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-lg text-[11px] font-bold cursor-pointer"
+                              >
+                                Download QR (PNG)
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* QR Code & PIN Code Card */}

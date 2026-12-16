@@ -7,6 +7,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { StackedFraction, renderWithFractions } from './StackedFraction';
 import { getPlanPermissions } from '../data/plansConfig';
+import { cleanVisitingHoursText } from '../lib/chamberSchedule';
 
 export const PrescriptionPreview = ({ 
   doctor = {}, 
@@ -214,9 +215,9 @@ export const PrescriptionPreview = ({
                   </p>
                 </div>
                 <div className="pt-1.5 space-y-0.5">
-                  {(doctor.visitingHours || doctor.visiting_hours) && (
+                  {cleanVisitingHoursText(doctor.visitingHours || doctor.visiting_hours, doctor.visitingDays || doctor.visiting_days) && (
                     <p className="text-[10px] text-slate-600">
-                      <span className="font-semibold text-teal-900">সময়:</span> {doctor.visitingHours || doctor.visiting_hours}
+                      <span className="font-semibold text-teal-900">সময়:</span> {cleanVisitingHoursText(doctor.visitingHours || doctor.visiting_hours, doctor.visitingDays || doctor.visiting_days)}
                     </p>
                   )}
                   {(doctor.serialPhone || doctor.appointmentPhone || doctor.serial_phone || doctor.appointment_phone) && (

@@ -221,6 +221,13 @@
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth;overflow-x:hidden;overflow-x:clip}
+  /* Small-laptop compact scaling (1366x768 / 1440x900 / 1536x864): slightly
+     smaller root size so the page does not feel zoomed-in. Mouse devices
+     only; mobile/tablet and large monitors unchanged. */
+  @media (min-width:1024px) and (max-width:1599px) and (hover:hover) and (pointer:fine){
+    html{font-size:15px}
+    body{font-size:16px}
+  }
   body{
     margin:0;background:var(--bg);color:var(--ink);
     font-family:var(--font-body);font-size:17px;line-height:1.6;

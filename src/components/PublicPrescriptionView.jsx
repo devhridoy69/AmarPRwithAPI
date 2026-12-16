@@ -20,10 +20,12 @@ import {
   getChamberDateOptions,
   normalizeChamberList,
   normalizeVisitingDays,
-  formatVisitingDaysLabelBn
+  formatVisitingDaysLabelBn,
+  cleanVisitingHoursText,
+  resolveInitialChamberId
 } from '../lib/chamberSchedule';
 
-export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, onBackToApp = null }) => {
+export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bookChamberId = null, onBackToApp = null }) => {
   const [prescription, setPrescription] = useState(null);
   const [directDoctorInfo, setDirectDoctorInfo] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +60,10 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
   // breaks the form.
   const [chambers, setChambers] = useState([]);
   const [selectedChamberId, setSelectedChamberId] = useState('');
+  // Once the patient picks a chamber manually, the load effect below
+  // (which re-runs as doctor info settles) must not override their pick
+  // with the QR/default chamber.
+  const chamberManuallyPickedRef = useRef(false);
   // Patient's chosen booking date (one of the chamber date options).
   // '' = not chosen yet -> first option (today/next chamber day) is used.
   const [selectedDateStr, setSelectedDateStr] = useState('');
@@ -111,8 +117,10 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
 
   // Load the doctor's chamber list once their phone is known (booking link
   // or the loaded prescription). Cloud first, local cache as fallback.
-  // Default selection: the doctor's active chamber (amar_rx_active_chamber),
-  // else the chamber matching the profile's chamber name, else the first.
+  // Default selection: the chamber from the scanned QR/link
+  // (?chamber=<id>) when it matches, else the doctor's active chamber
+  // (amar_rx_active_chamber), else the chamber matching the profile's
+  // chamber name, else the first. Unknown chamber id falls back safely.
   useEffect(() => {
     const phone = cleanPhone(
       resolvedBookPhone ||
@@ -140,27 +148,27 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
         setSelectedChamberId('');
         return;
       }
-      let def = '';
+      let activeId = '';
       try {
-        const activeId = localStorage.getItem(`amar_rx_active_chamber_${phone}`);
-        if (activeId && normalized.some((c) => c.id === activeId)) def = activeId;
+        activeId = localStorage.getItem(`amar_rx_active_chamber_${phone}`) || '';
       } catch {}
-      if (!def) {
-        const profileName = String(
-          directDoctorInfo?.chamberName ||
-          prescription?.doctor?.chamberName ||
-          prescription?.doctorProfile?.chamberName ||
-          ''
-        ).trim();
-        const byName = profileName
-          ? normalized.find((c) => c.chamberName === profileName)
-          : null;
-        if (byName) def = byName.id;
+      const profileName = String(
+        directDoctorInfo?.chamberName ||
+        prescription?.doctor?.chamberName ||
+        prescription?.doctorProfile?.chamberName ||
+        ''
+      ).trim();
+      const byName = profileName
+        ? normalized.find((c) => c.chamberName === profileName)
+        : null;
+      if (!chamberManuallyPickedRef.current) {
+        setSelectedChamberId(
+          resolveInitialChamberId(normalized, bookChamberId, [activeId, byName?.id])
+        );
       }
-      setSelectedChamberId(def || normalized[0].id);
     })();
     return () => { alive = false; };
-  }, [resolvedBookPhone, prescription, directDoctorInfo]);
+  }, [resolvedBookPhone, prescription, directDoctorInfo, bookChamberId]);
 
   // Direct High-Resolution PDF Download to Phone/PC Storage
   const handleDownloadDirectPDF = async () => {
@@ -305,7 +313,15 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
     phone: resolvedDoctorPhone || rawDoctor.phone || '',
     chamberName: selectedChamber?.chamberName || rawDoctor.chamberName || rawDoctor.chamber_name || '',
     chamberAddress: selectedChamber?.chamberAddress || rawDoctor.chamberAddress || rawDoctor.chamber_address || rawDoctor.address || '',
-    visitingHours: selectedChamber?.visitingHours || rawDoctor.visitingHours || rawDoctor.visiting_hours || '',
+    // Real chamber time only: stale seeded defaults ("প্রতিদিন …
+    // (শুক্রবার বন্ধ)") are dropped by cleanVisitingHoursText, so the
+    // header and date cards never show an invented/wrong schedule.
+    visitingHours: cleanVisitingHoursText(
+      selectedChamber?.visitingHours || rawDoctor.visitingHours || rawDoctor.visiting_hours || '',
+      (selectedChamber && selectedChamber.visitingDays.length > 0)
+        ? selectedChamber.visitingDays
+        : normalizeVisitingDays(rawDoctor.visitingDays || rawDoctor.visiting_days || [])
+    ),
     visitingDays: (selectedChamber && selectedChamber.visitingDays.length > 0)
       ? selectedChamber.visitingDays
       : normalizeVisitingDays(rawDoctor.visitingDays || rawDoctor.visiting_days || []),
@@ -561,12 +577,12 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, on
                   <select
                     id="booking-chamber-select"
                     value={selectedChamber?.id || ''}
-                    onChange={(e) => setSelectedChamberId(e.target.value)}
+                    onChange={(e) => { chamberManuallyPickedRef.current = true; setSelectedChamberId(e.target.value); }}
                     className="w-full px-3 py-2.5 bg-white/10 border border-white/25 rounded-xl text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-teal-400 cursor-pointer"
                   >
                     {chambers.map((c) => (
                       <option key={c.id} value={c.id} className="text-slate-900">
-                        {c.chamberName}{c.chamberAddress ? ` — ${c.chamberAddress}` : ''}{c.visitingDays.length > 0 ? ` (${formatVisitingDaysLabelBn(c.visitingDays)})` : ''}{c.visitFee ? ` • ৳${c.visitFee}` : ''}
+                        {c.chamberName}{c.chamberAddress ? ` — ${c.chamberAddress}` : ''}{c.visitingDays.length > 0 ? ` (${formatVisitingDaysLabelBn(c.visitingDays)})` : ''}{cleanVisitingHoursText(c.visitingHours, c.visitingDays) ? ` • 🕒 ${cleanVisitingHoursText(c.visitingHours, c.visitingDays)}` : ''}{c.visitFee ? ` • ৳${c.visitFee}` : ''}
                       </option>
                     ))}
                   </select>

@@ -1,5 +1,6 @@
 import { createApiClient } from './apiClient';
 import { authHeaders } from './authToken';
+import { appendChamberParam } from './chamberSchedule';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const supabase = createApiClient();
@@ -135,9 +136,13 @@ export async function getBookingCode(phone) {
   return null;
 }
 
-export function buildBookingUrl(code, origin) {
+export function buildBookingUrl(code, origin, chamberId) {
   const base = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://www.amarprescription.top');
-  return code ? `${base}/?book=${encodeURIComponent(code)}` : '';
+  if (!code) return '';
+  const url = `${base}/?book=${encodeURIComponent(code)}`;
+  // Per-chamber QR/link: &chamber=<id> auto-selects that chamber on the
+  // booking page. Omitted for the main booking link (unchanged).
+  return chamberId ? appendChamberParam(url, chamberId) : url;
 }
 
 /** Turn a ?book= value (new code OR legacy phone) into the doctor's phone. */

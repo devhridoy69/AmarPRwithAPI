@@ -114,3 +114,109 @@ export function formatVisitingDaysLabelBn(visitingDays) {
     .map((w) => w.fullBn)
     .join(', ');
 }
+
+/**
+ * Visiting-hours text is free text the doctor/chamber sets (e.g.
+ * "বিকাল ৫:০০ – রাত ৯:০০"). Older builds seeded an invented default —
+ * "প্রতিদিন বিকাল ৫:০০ টা - রাত ৯:০০ টা (শুক্রবার বন্ধ)" /
+ * "Daily 5:00 PM - 9:00 PM (Friday Closed)" — into profiles and new
+ * chambers, and it got saved to the cloud, so it shows up even for a
+ * Wed/Fri chamber (where "Friday closed" is plainly wrong).
+ *
+ * cleanVisitingHoursText returns only the real time text:
+ * - the exact invented defaults are treated as "no time set" ('')
+ *   unless the chamber days really are Sat–Thu (all but Friday),
+ *   in which case just the time part is kept;
+ * - a leading প্রতিদিন / Daily / Every day is always dropped — the
+ *   actual chamber days are shown separately from visitingDays;
+ * - "(… বন্ধ)" / "(… Closed)" notes are dropped — closed days are
+ *   derived from visitingDays, never from stale free text;
+ * - empty input stays empty: no invented time is ever substituted.
+ */
+const INVENTED_VISITING_HOURS = [
+  'প্রতিদিন বিকাল ৫:০০ টা - রাত ৯:০০ টা (শুক্রবার বন্ধ)',
+  'Daily 5:00 PM - 9:00 PM (Friday Closed)'
+];
+
+function normalizeHoursText(text) {
+  return String(text || '')
+    .replace(/[–—]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export function cleanVisitingHoursText(text, visitingDays) {
+  const raw = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return '';
+  const days = normalizeVisitingDays(visitingDays);
+  const isInventedDefault = INVENTED_VISITING_HOURS
+    .some((d) => normalizeHoursText(d) === normalizeHoursText(raw));
+  if (isInventedDefault) {
+    const sitsSatToThu = days.length === 6 && !days.includes(5);
+    if (!sitsSatToThu) return '';
+  }
+  return raw
+    .replace(/^(প্রতিদিন|daily|every\s*day)\s+/i, '')
+    .replace(/\s*\([^)]*(বন্ধ|closed)[^)]*\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s,;·-]+$/, '')
+    .trim();
+}
+
+/**
+ * One-line schedule label for a specific chamber day, e.g.
+ * "বুধবার, বিকাল ৫:০০ – রাত ৯:০০". Returns '' when no real time is
+ * set, so callers show nothing instead of an invented time.
+ */
+export function formatChamberDayTimeBn(visitingHours, visitingDays, dayId) {
+  const time = cleanVisitingHoursText(visitingHours, visitingDays);
+  if (!time) return '';
+  const day = CHAMBER_WEEKDAYS.find((w) => w.id === Number(dayId));
+  return day ? `${day.fullBn}, ${time}` : time;
+}
+
+/**
+ * Per-chamber booking links: a chamber's own QR encodes the doctor's
+ * booking URL plus &chamber=<chamberId>, so scanning the QR printed in
+ * that chamber opens the booking page with that chamber auto-selected.
+ * Chamber ids are stable (chamber_main / chamber_<created-at>, kept on
+ * edit), so printed QRs keep working. Old links without the param are
+ * unchanged.
+ */
+export function appendChamberParam(url, chamberId) {
+  const base = String(url || '');
+  const id = String(chamberId || '').trim();
+  if (!base || !id) return base;
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}chamber=${encodeURIComponent(id)}`;
+}
+
+/** Read ?chamber= from a query string (with or without leading '?'). */
+export function parseChamberIdParam(search) {
+  try {
+    const params = new URLSearchParams(String(search || '').replace(/^\?/, ''));
+    return String(params.get('chamber') || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Which chamber the booking page selects on load. A chamber id from the
+ * scanned QR/link wins when it matches one of the doctor's chambers;
+ * otherwise the existing defaults apply in order (active chamber,
+ * profile-name match, first chamber). Unknown/empty requested id falls
+ * back silently — never crashes, never selects a non-existent chamber.
+ */
+export function resolveInitialChamberId(chambers, requestedId, fallbackIds = []) {
+  const list = Array.isArray(chambers) ? chambers : [];
+  if (list.length === 0) return '';
+  const requested = String(requestedId || '').trim();
+  if (requested && list.some((c) => c.id === requested)) return requested;
+  for (const id of fallbackIds) {
+    const fid = String(id || '').trim();
+    if (fid && list.some((c) => c.id === fid)) return fid;
+  }
+  return list[0].id;
+}

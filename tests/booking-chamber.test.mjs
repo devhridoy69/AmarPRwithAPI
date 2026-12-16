@@ -7,6 +7,9 @@ import {
   getChamberDateOptions,
   getNextChamberDate,
   normalizeChamberList,
+  appendChamberParam,
+  parseChamberIdParam,
+  resolveInitialChamberId,
 } from '../src/lib/chamberSchedule.js';
 
 // 2026-12-16 is a Wednesday (getDay 3). Chamber days Wed(3) + Fri(5).
@@ -86,4 +89,80 @@ test('normalizeChamberList drops nameless/duplicate, fee defaults empty', () => 
   assert.equal(chambers.length, 1);
   assert.equal(chambers[0].visitFee, '');
   assert.deepEqual(chambers[0].visitingDays, []);
+});
+
+// --- Chamber time text: no invented "প্রতিদিন … (শুক্রবার বন্ধ)" ---
+import { cleanVisitingHoursText, formatChamberDayTimeBn } from '../src/lib/chamberSchedule.js';
+
+test('seeded default hours are dropped for a Wed/Fri chamber', () => {
+  assert.equal(
+    cleanVisitingHoursText('প্রতিদিন বিকাল ৫:০০ টা - রাত ৯:০০ টা (শুক্রবার বন্ধ)', [3, 5]),
+    ''
+  );
+  assert.equal(
+    cleanVisitingHoursText('Daily 5:00 PM - 9:00 PM (Friday Closed)', [3, 5]),
+    ''
+  );
+  // No days known: unverifiable default is still not shown as real.
+  assert.equal(
+    cleanVisitingHoursText('প্রতিদিন বিকাল ৫:০০ টা - রাত ৯:০০ টা (শুক্রবার বন্ধ)', []),
+    ''
+  );
+});
+
+test('real chamber time is kept, প্রতিদিন and closed notes stripped', () => {
+  assert.equal(cleanVisitingHoursText('বিকাল ৪:০০ – রাত ৮:০০', [3, 5]), 'বিকাল ৪:০০ – রাত ৮:০০');
+  assert.equal(
+    cleanVisitingHoursText('প্রতিদিন সন্ধ্যা ৬:০০ - রাত ১০:০০ (শুক্রবার বন্ধ)', [3, 5]),
+    'সন্ধ্যা ৬:০০ - রাত ১০:০০'
+  );
+  // Sat–Thu doctor with the old default text: time part survives.
+  assert.equal(
+    cleanVisitingHoursText('প্রতিদিন বিকাল ৫:০০ টা - রাত ৯:০০ টা (শুক্রবার বন্ধ)', [6, 0, 1, 2, 3, 4]),
+    'বিকাল ৫:০০ টা - রাত ৯:০০ টা'
+  );
+});
+
+test('missing time stays missing; day label uses real day + time', () => {
+  assert.equal(cleanVisitingHoursText('', [3, 5]), '');
+  assert.equal(cleanVisitingHoursText(null, [3, 5]), '');
+  assert.equal(formatChamberDayTimeBn('বিকাল ৫:০০ – রাত ৯:০০', [3, 5], 3), 'বুধবার, বিকাল ৫:০০ – রাত ৯:০০');
+  assert.equal(formatChamberDayTimeBn('', [3, 5], 5), '');
+});
+
+// Per-chamber QR: ?book=<code>&chamber=<id> auto-selects that chamber.
+test('chamber param appended to booking link; old link unchanged without it', () => {
+  const main = 'https://www.amarprescription.top/?book=ahmedur-rahman-shu-70385';
+  assert.equal(
+    appendChamberParam(main, 'chamber_1700000000000'),
+    main + '&chamber=chamber_1700000000000'
+  );
+  assert.equal(appendChamberParam(main, ''), main);
+  assert.equal(appendChamberParam(main, null), main);
+  assert.equal(appendChamberParam('', 'chamber_main'), '');
+});
+
+test('chamber param parsed from scanned link query', () => {
+  assert.equal(parseChamberIdParam('?book=abc&chamber=chamber_main'), 'chamber_main');
+  assert.equal(parseChamberIdParam('book=abc&chamber=chamber_123'), 'chamber_123');
+  assert.equal(parseChamberIdParam('?book=abc'), '');
+  assert.equal(parseChamberIdParam(''), '');
+  assert.equal(parseChamberIdParam(null), '');
+});
+
+test('scanned chamber auto-selected; invalid id falls back to defaults', () => {
+  const chambers = [
+    { id: 'chamber_main', chamberName: 'Main' },
+    { id: 'chamber_2', chamberName: 'Second' },
+    { id: 'chamber_3', chamberName: 'Third' },
+  ];
+  // QR of second chamber wins over active/first defaults.
+  assert.equal(resolveInitialChamberId(chambers, 'chamber_2', ['chamber_main']), 'chamber_2');
+  // Unknown/deleted chamber in QR: existing default order applies.
+  assert.equal(resolveInitialChamberId(chambers, 'chamber_gone', ['chamber_3']), 'chamber_3');
+  assert.equal(resolveInitialChamberId(chambers, 'chamber_gone', []), 'chamber_main');
+  // Old link (no chamber param): unchanged behavior.
+  assert.equal(resolveInitialChamberId(chambers, '', ['chamber_3', 'chamber_2']), 'chamber_3');
+  assert.equal(resolveInitialChamberId(chambers, null, [null, '']), 'chamber_main');
+  assert.equal(resolveInitialChamberId([], 'chamber_2', []), '');
 });

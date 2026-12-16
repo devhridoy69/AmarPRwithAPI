@@ -32,6 +32,7 @@ import {
 } from './lib/assistantSync';
 import { getPlansConfig, getPlanPermissions, normalizePlanId } from './data/plansConfig';
 import { DEFAULT_DOCTOR } from './data/defaultDoctor';
+import { cleanVisitingHoursText } from './lib/chamberSchedule';
 import { PRESCRIPTION_TEMPLATES } from './data/templatesData';
 import { FONT_PAIR_PRESETS } from './data/fontPresets';
 import { 
@@ -99,6 +100,17 @@ export function App() {
       const params = new URLSearchParams(window.location.search);
       return params.get('book') || params.get('appointment') || null;
     } catch (e) {
+      return null;
+    }
+  });
+
+  // Per-chamber QR/link (?book=<code>&chamber=<chamberId>): the booking
+  // page auto-selects that chamber. Absent on old links — unchanged.
+  const [publicBookChamberId] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return new URLSearchParams(window.location.search).get('chamber') || null;
+    } catch {
       return null;
     }
   });
@@ -1222,7 +1234,7 @@ export function App() {
       id: 'chamber_main',
       chamberName: DEFAULT_DOCTOR.chamberName,
       chamberAddress: DEFAULT_DOCTOR.chamberAddress,
-      visitingHours: DEFAULT_DOCTOR.visitingHours,
+      visitingHours: cleanVisitingHoursText(doctor.visitingHours, doctor.visitingDays),
       appointmentPhone: DEFAULT_DOCTOR.phone
     };
 
@@ -1695,6 +1707,7 @@ export function App() {
         <PublicPrescriptionView
           rxId={publicRxId}
           bookDoctorPhone={publicBookDoctorPhone}
+          bookChamberId={publicBookChamberId}
           onBackToApp={() => {
             setPublicRxId(null);
             setPublicBookDoctorPhone(null);
@@ -1878,7 +1891,7 @@ export function App() {
         {/* Dynamic Responsive Layout */}
         <div className={`print:block print:w-full ${
           viewMode === 'split' 
-            ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0' 
+            ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-6 flex-1 min-h-0' 
             : 'grid grid-cols-1 gap-6'
         }`}>
           
@@ -1886,7 +1899,7 @@ export function App() {
           {(viewMode === 'editor' || viewMode === 'split') && (
             <div className={`no-print space-y-4 ${
               viewMode === 'split' 
-                ? 'lg:col-span-6 xl:col-span-6 h-full overflow-y-auto pr-2' 
+                ? 'lg:col-span-7 xl:col-span-6 h-full overflow-y-auto pr-2' 
                 : 'max-w-4xl mx-auto w-full'
             }`}>
               
@@ -1952,7 +1965,7 @@ export function App() {
             viewMode === 'preview' || viewMode === 'split' ? 'block' : 'hidden print:block'
           } print:w-full print:max-w-full print:block print:overflow-visible ${
             viewMode === 'split' 
-              ? 'lg:col-span-6 xl:col-span-6 h-full overflow-y-auto print:overflow-visible pl-1 print:pl-0' 
+              ? 'lg:col-span-5 xl:col-span-6 h-full overflow-y-auto print:overflow-visible pl-1 print:pl-0' 
               : 'max-w-[210mm] mx-auto w-full print:max-w-full'
           }`}>
             <div className="print:static">
@@ -2054,6 +2067,7 @@ export function App() {
         onClose={() => setIsDoctorAssistantModalOpen(false)}
         doctorPhone={currentUser?.phone || doctor?.phone}
         doctor={doctor}
+        chamberProfiles={chamberProfiles}
         onLoadPatientIntoPrescription={handleLoadQueuePatient}
       />
 
