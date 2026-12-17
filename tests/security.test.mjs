@@ -71,6 +71,23 @@ test('gateway guard: wildcard substring search blocked on sensitive tables only'
   assert.equal(validateGatewayOperations('prescriptions', exact).ok, true);
 });
 
+test('gateway guard: rx_id wildcard leak blocked (_ and %), exact ID allowed', () => {
+  const rx = (pattern) => [{ method: 'select', args: ['*'] }, { method: 'ilike', args: ['rx_id', pattern] }];
+  // '_' matches any single character: a run of them matches any Rx ID of
+  // that length, leaking a stranger's prescription (the audited leak).
+  assert.equal(validateGatewayOperations('prescriptions', rx('___________________')).ok, false);
+  assert.equal(validateGatewayOperations('prescriptions', rx('RX-____-____-____-____')).ok, false);
+  assert.equal(validateGatewayOperations('prescriptions', rx('RX-%')).ok, false);
+  assert.equal(validateGatewayOperations('prescriptions', rx('%')).ok, false);
+  assert.equal(validateGatewayOperations('prescriptions', rx('RX-ABCD%')).ok, false);
+  // Exact IDs keep working: new unguessable format and legacy RX-####.
+  assert.equal(validateGatewayOperations('prescriptions', rx('RX-ABCD-EFGH-JKMN-PQRS')).ok, true);
+  assert.equal(validateGatewayOperations('prescriptions', rx('rx-1234')).ok, true);
+  // Same trick through or() is blocked too.
+  const orRx = [{ method: 'or', args: ['rx_id.ilike.RX-____'] }];
+  assert.equal(validateGatewayOperations('prescriptions', orRx).ok, false);
+});
+
 test('gateway guard: or() substring enumeration blocked, plain or() allowed', () => {
   const bad = [{ method: 'or', args: ['id.ilike.%123%,rx_id.ilike.%123%'] }];
   assert.equal(validateGatewayOperations('prescriptions', bad).ok, false);

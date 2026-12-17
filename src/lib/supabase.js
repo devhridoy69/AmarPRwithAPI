@@ -433,12 +433,17 @@ export async function fetchSinglePrescriptionForPublic(prescriptionIdOrRxId) {
       };
     }
 
-    // 2. Try finding by rx_id (both exact and case-insensitive)
-    const { data: byRx, error: err2 } = await supabase
-      .from('prescriptions')
-      .select('*')
-      .ilike('rx_id', cleanId)
-      .limit(1);
+    // 2. Try finding by rx_id (exact, case-insensitive). ilike treats '_'
+    // and '%' as wildcards, so only a plain ID (letters/digits/hyphens,
+    // e.g. RX-XXXX-XXXX-XXXX-XXXX or legacy RX-####) may reach the query;
+    // anything else can never be a real Rx ID and must match nothing.
+    const { data: byRx, error: err2 } = /^[A-Za-z0-9-]+$/.test(cleanId)
+      ? await supabase
+          .from('prescriptions')
+          .select('*')
+          .ilike('rx_id', cleanId)
+          .limit(1)
+      : { data: [], error: null };
 
     if (byRx && byRx.length > 0 && byRx[0].full_data) {
       const match = byRx[0];

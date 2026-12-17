@@ -242,7 +242,7 @@ export function isPublicGatewayOperation(table, operations) {
         return false;
       }
       const rxPattern = likePattern(operations, 'rx_id');
-      if (rxPattern !== undefined && !rxPattern.includes('%')) return true; // exact Rx ID
+      if (rxPattern !== undefined && /^[A-Za-z0-9-]+$/.test(rxPattern)) return true; // exact Rx ID only, no _/% wildcards
       // Booking serial lookup: appt_<phone>_<date>_% but serial numbers only.
       const idPattern = likePattern(operations, 'id');
       if (idPattern && /^appt_[^_%]+_[^_%]+_%$/.test(idPattern)) {
@@ -385,7 +385,7 @@ function authorizeDoctorLike(table, operations, claims) {
       }
       if (idPattern && idPattern.startsWith(`appt_${phone}_`)) return allow();
       const rxPattern = likePattern(operations, 'rx_id');
-      if (rxPattern !== undefined && !rxPattern.includes('%')) return allow();
+      if (rxPattern !== undefined && /^[A-Za-z0-9-]+$/.test(rxPattern)) return allow(); // exact Rx ID only, no _/% wildcards
       return deny('prescriptions_unscoped');
     }
 

@@ -126,6 +126,13 @@ export function validateGatewayOperations(table, operations) {
     }
     if (sensitive && (method === 'like' || method === 'ilike')) {
       const pattern = String(args[1] ?? '');
+      // rx_id lookup must be exact: '_' matches any single character and
+      // '%' any run, so '___________________' or 'RX-%' would surface a
+      // stranger's prescription without knowing its ID. Legit Rx IDs are
+      // only letters/digits/hyphens (RX-XXXX-... or legacy RX-####).
+      if (args[0] === 'rx_id' && /[%_\\]/.test(pattern)) {
+        return { ok: false, message: 'Wildcard search not allowed on this table.' };
+      }
       // Leading-wildcard = substring search over patient/doctor data.
       // Prefix search (e.g. appt_<phone>_<date>_%) stays allowed: the
       // assistant queue fallback depends on it.
@@ -135,7 +142,7 @@ export function validateGatewayOperations(table, operations) {
     }
     if (sensitive && method === 'or') {
       const expr = String(args[0] ?? '');
-      if (expr.length > 2000 || /\.i?like\.%/i.test(expr)) {
+      if (expr.length > 2000 || /\.i?like\.%/i.test(expr) || /rx_id\.i?like\.[^,]*[%_\\]/i.test(expr)) {
         return { ok: false, message: 'Wildcard search not allowed on this table.' };
       }
     }
