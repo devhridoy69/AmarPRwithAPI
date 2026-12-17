@@ -97,7 +97,7 @@
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
   .btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-family:var(--font-head);padding:13px 20px;border-radius:14px;border:0;cursor:pointer;font-size:1rem}
   .btn-book{background:var(--logo-green);color:#fff}
-  .btn-call{background:var(--logo-teal);color:#fff}
+  .actions .btn-book{flex:1;justify-content:center}
   .btn-ghost{background:transparent;color:var(--logo-teal);border:1.5px solid var(--line)}
   .note{color:var(--muted);font-size:.9rem;margin-top:14px}
   .center{text-align:center;padding:70px 20px}
@@ -172,9 +172,8 @@
       </div>
       <div class="actions">
         <a class="btn btn-book" id="bookBtn" href="#" target="_blank" rel="noopener"><span data-i18n="book">Book Appointment</span></a>
-        <a class="btn btn-call" id="callBtn" href="tel:+8801780960370"><span data-i18n="call">Call</span> 01780-960370</a>
       </div>
-      <p class="note" id="bookNote" data-i18n="book_note">Tap Book Appointment to open the doctor's appointment page, or call for a serial.</p>
+      <p class="note" id="bookNote" data-i18n="book_note">Tap Book Appointment to open the doctor's appointment page and take your serial.</p>
     </div>
   </article>
 </main>
@@ -188,7 +187,6 @@
   'use strict';
 
   var SUPPORT_PHONE = '8801780960370';
-  var SUPPORT_DISPLAY = '01780-960370';
 
   // Static labels, EN / বাংলা.
   var STRINGS = {
@@ -198,10 +196,10 @@
       nf_text: "This doctor's profile could not be found. They may have been removed from the landing page.",
       nf_back: '← Back to Home',
       about: 'About', treatments: 'Diseases & Conditions Treated', chamber: 'Chamber', schedule: 'Chamber Days & Time',
-      book: 'Book Appointment', book_wa: 'Book Appointment on WhatsApp', call: 'Call',
-      book_note: "Tap Book Appointment to open the doctor's appointment page, or call for a serial.",
-      book_note_wa: "Tap Book Appointment to open WhatsApp with your appointment request ready, or call for a serial.",
-      support: 'Support:', chamber_name: 'Chamber', chamber_address: 'Address', phone: 'Phone',
+      book: 'Book Appointment', book_wa: 'Book Appointment on WhatsApp',
+      book_note: "Tap Book Appointment to open the doctor's appointment page and take your serial.",
+      book_note_wa: "Tap Book Appointment to open WhatsApp with your appointment request ready.",
+      support: 'Support:', chamber_name: 'Chamber', chamber_address: 'Address',
       day: 'Day', time: 'Time', fee_label: 'Fee', hours_text: 'Chamber time'
     },
     bn: {
@@ -210,10 +208,10 @@
       nf_text: 'এই ডাক্তারের প্রোফাইল পাওয়া যায়নি। হয়তো তাকে ল্যান্ডিং পেজ থেকে সরানো হয়েছে।',
       nf_back: '← হোমে ফিরুন',
       about: 'পরিচয়', treatments: 'যেসব রোগের চিকিৎসা দেন', chamber: 'চেম্বার', schedule: 'চেম্বারের দিন ও সময়',
-      book: 'অ্যাপয়েন্টমেন্ট বুক করুন', book_wa: 'WhatsApp-এ অ্যাপয়েন্টমেন্ট বুক করুন', call: 'কল করুন',
-      book_note: 'অ্যাপয়েন্টমেন্ট বুক করতে Book Appointment চাপুন, অথবা সিরিয়ালের জন্য কল করুন।',
-      book_note_wa: 'Book Appointment চাপলে WhatsApp-এ আপনার অনুরোধ তৈরি থাকবে, অথবা সিরিয়ালের জন্য কল করুন।',
-      support: 'সাপোর্ট:', chamber_name: 'চেম্বার', chamber_address: 'ঠিকানা', phone: 'ফোন',
+      book: 'অ্যাপয়েন্টমেন্ট বুক করুন', book_wa: 'WhatsApp-এ অ্যাপয়েন্টমেন্ট বুক করুন',
+      book_note: 'অ্যাপয়েন্টমেন্ট বুক করতে Book Appointment চাপুন এবং সিরিয়াল নিন।',
+      book_note_wa: 'Book Appointment চাপলে WhatsApp-এ আপনার অনুরোধ তৈরি থাকবে।',
+      support: 'সাপোর্ট:', chamber_name: 'চেম্বার', chamber_address: 'ঠিকানা',
       day: 'দিন', time: 'সময়', fee_label: 'ফি', hours_text: 'চেম্বারের সময়'
     }
   };
@@ -492,7 +490,6 @@
     };
     if (doc.specialty) ld.medicalSpecialty = doc.specialty;
     if (doc.photoUrl) ld.image = doc.photoUrl;
-    if (doc.phone) ld.telephone = doc.phone;
     if (doc.degrees) ld.hasCredential = { '@type': 'EducationalOccupationalCredential', name: doc.degrees };
     if (doc.treatments.length) ld.knowsAbout = doc.treatments;
     if (doc.chamberName) ld.worksFor = { '@type': 'MedicalOrganization', name: doc.chamberName };
@@ -561,7 +558,6 @@
     var rows = [];
     if (doc.chamberName) rows.push([t('chamber_name'), doc.chamberName]);
     if (doc.chamberAddress) rows.push([t('chamber_address'), doc.chamberAddress]);
-    if (doc.phone) rows.push([t('phone'), doc.phone]);
     if (!rows.length) { chamberWrap.hidden = true; } else {
       chamberWrap.hidden = false;
       rows.forEach(function (r) {
@@ -569,16 +565,9 @@
         var b = document.createElement('b');
         b.textContent = r[0];
         div.appendChild(b);
-        if (r[0] === t('phone')) {
-          var a = document.createElement('a');
-          a.href = 'tel:' + r[1].replace(/[^0-9+]/g, '');
-          a.textContent = r[1];
-          div.appendChild(a);
-        } else {
-          var span = document.createElement('span');
-          span.textContent = r[1];
-          div.appendChild(span);
-        }
+        var span = document.createElement('span');
+        span.textContent = r[1];
+        div.appendChild(span);
         info.appendChild(div);
       });
     }
@@ -650,17 +639,6 @@
       if (bookLabel) bookLabel.textContent = t('book_wa');
       if (bookNote) bookNote.textContent = t('book_note_wa');
     }
-    // Call button: doctor's phone when set, else the support number.
-    var callBtn = el('callBtn');
-    var callLabel = callBtn.querySelector('span');
-    var callNum = doc.phone ? doc.phone.replace(/[^0-9+]/g, '') : '+' + SUPPORT_PHONE;
-    var callDisplay = doc.phone || SUPPORT_DISPLAY;
-    callBtn.href = 'tel:' + callNum;
-    callBtn.childNodes.forEach(function (n) {
-      if (n.nodeType === 3) callBtn.removeChild(n);
-    });
-    if (callLabel) callLabel.textContent = t('call');
-    callBtn.appendChild(document.createTextNode(' ' + callDisplay));
   }
 
   function setLang(next) {
