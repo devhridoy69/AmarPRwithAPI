@@ -676,3 +676,47 @@
 .admin-panel .text-\[10px\] { font-size: 13px !important; line-height: 1.5 !important; }
 .admin-panel .text-\[11px\] { font-size: 13.5px !important; line-height: 1.5 !important; }
 .admin-panel .text-xs { font-size: 13.5px !important; line-height: 1.5 !important; }
+
+/* ================= Admin Panel: theme polish (dark + light) ================= */
+/* Dark: clearer separation, brighter muted text, visible borders/focus. */
+.admin-panel { color-scheme: dark; }
+.admin-panel [class*="border-white/5"] { border-color: rgba(148, 233, 213, 0.14) !important; }
+.admin-panel .text-slate-500 { color: #9db8c0 !important; }
+.admin-panel .text-slate-400 { color: #b8cdd3 !important; }
+.admin-panel input::placeholder, .admin-panel textarea::placeholder { color: #7e9aa3 !important; }
+.admin-panel input:focus, .admin-panel select:focus, .admin-panel textarea:focus {
+  border-color: #2fa866 !important;
+  box-shadow: 0 0 0 3px rgba(47, 168, 102, 0.25) !important;
+  outline: none !important;
+}
+.admin-panel button:focus-visible, .admin-panel a:focus-visible {
+  outline: 2px solid #2fa866 !important; outline-offset: 2px;
+}
+.admin-panel ::selection { background: rgba(47, 168, 102, 0.45); }
+.admin-panel *::-webkit-scrollbar { width: 10px; height: 10px; }
+.admin-panel *::-webkit-scrollbar-thumb { background: #1a5c6e; border-radius: 8px; border: 2px solid #0d3f4d; }
+.admin-panel *::-webkit-scrollbar-track { background: transparent; }
+
+/* Light: soft teal-tinted sidebar, grey-green canvas, white cards with
+   real borders/shadows so nothing looks washed out. */
+.admin-light [class*="bg-[#0a3542]"] { background-color: #e3efec !important; }
+.admin-light [class*="flex-1"][class*="bg-[#0d3f4d]"] { background-color: #f2f6f5 !important; }
+.admin-light div[class*="bg-[#124a5a]"] {
+  background-color: #ffffff !important;
+  border-color: #d3e2de !important;
+  box-shadow: 0 1px 3px rgba(14, 78, 95, 0.08);
+}
+.admin-light [class*="border-white/5"], .admin-light [class*="border-white/10"] { border-color: #d3e2de !important; }
+.admin-light .text-slate-500, .admin-light .text-slate-400 { color: #47636b !important; }
+.admin-light [class*="bg-[#1a5c6e]"] { background-color: #0e4e5f !important; color: #ffffff !important; }
+.admin-light [class*="bg-[#1a5c6e]"] .text-white,
+.admin-light [class*="bg-[#1a5c6e]"] span { color: #ffffff !important; }
+.admin-light input[class*="bg-[#124a5a]"] { background-color: #ffffff !important; border-color: #b9d2cc !important; }
+.admin-light input::placeholder, .admin-light textarea::placeholder { color: #7d979e !important; }
+.admin-light input:focus, .admin-light select:focus, .admin-light textarea:focus {
+  border-color: #2fa866 !important;
+  box-shadow: 0 0 0 3px rgba(47, 168, 102, 0.22) !important;
+}
+.admin-light *::-webkit-scrollbar-thumb { background: #b9d2cc; border-color: #f2f6f5; }
+.admin-light [class*="bg-teal-500/5"] { background-color: #ffffff !important; border-color: #cfe3de !important; box-shadow: 0 1px 3px rgba(14,78,95,.07); }
+.admin-light [class*="bg-black/70"], .admin-light [class*="bg-black/80"] { background-color: rgba(10, 53, 66, 0.55) !important; }

@@ -61,6 +61,20 @@ export const AdminPanelModal = ({
   const [planFilter, setPlanFilter] = useState('all');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
+  // Sidebar section view: only the clicked section shows in main content.
+  // 'doctors' | 'landing' | 'pricing' | 'updates' | 'team'
+  // (updates/team open their modal over the panel; closing returns here.)
+  const [activeSection, setActiveSection] = useState(() =>
+    (adminCan(adminUser, 'doctors.view') || adminCan(adminUser, 'dashboard.view') || adminCan(adminUser, 'reports.view')) ? 'doctors'
+    : (adminCan(adminUser, 'landing_doctors.view') || adminCan(adminUser, 'categories.view')) ? 'landing'
+    : adminCan(adminUser, 'pricing.view') ? 'pricing' : 'doctors');
+  const prevSectionRef = useRef('doctors');
+  const openSectionModal = (section, openFn) => {
+    prevSectionRef.current = ['doctors','landing','pricing'].includes(activeSection) ? activeSection : 'doctors';
+    setActiveSection(section);
+    openFn(true);
+    setIsMobileSidebarOpen(false);
+  };
   const can = (perm) => adminCan(adminUser, perm);
   const mainAdmin = isMainAdmin(adminUser);
 
@@ -1188,6 +1202,17 @@ export const AdminPanelModal = ({
   const pendingUsers = users.filter(u => u.status === 'pending').length;
   const approvedUsers = users.filter(u => u.status === 'approved').length;
   const rejectedUsers = users.filter(u => u.status === 'rejected' || u.status === 'suspended').length;
+  // Permission-safe effective section: never show a section the member
+  // cannot access; fall back to the first allowed one.
+  const allowedSections = [
+    ...((can('doctors.view') || can('dashboard.view') || can('reports.view')) ? ['doctors'] : []),
+    ...((can('landing_doctors.view') || can('categories.view')) ? ['landing'] : []),
+    ...(can('pricing.view') ? ['pricing'] : []),
+  ];
+  const effectiveSection = allowedSections.includes(activeSection)
+    ? activeSection
+    : (allowedSections[0] || 'none');
+  const sectionTitle = { doctors: 'Doctor Accounts', landing: 'Landing Doctors', pricing: 'Pricing Plans', updates: 'Update Alerts', team: 'Team' }[activeSection] || 'Doctor Accounts';
 
   return (
       /* translate="no" on the root div below: browser auto-translation
@@ -1243,7 +1268,7 @@ export const AdminPanelModal = ({
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => { setSearchTerm(e.target.value); if (e.target.value) setActiveSection('doctors'); }}
                 placeholder="Search doctors..."
                 className="w-full pl-8 pr-12 py-1.5 bg-[#124a5a] border border-white/5 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-white/20 transition-all font-medium"
               />
@@ -1265,8 +1290,8 @@ export const AdminPanelModal = ({
 
                 <button
                   type="button"
-                  onClick={() => { setStatusFilter('all'); setIsMobileSidebarOpen(false); }}
-                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (statusFilter === 'all' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                  onClick={() => { setStatusFilter('all'); setActiveSection('doctors'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (activeSection === 'doctors' && statusFilter === 'all' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold ring-1 ring-teal-300/40' : 'text-slate-400 hover:text-white hover:bg-white/5')}
                 >
                   <span className="flex items-center gap-2.5">
                     <Users className="w-4 h-4 text-slate-400" />
@@ -1277,8 +1302,8 @@ export const AdminPanelModal = ({
 
                 <button
                   type="button"
-                  onClick={() => { setStatusFilter('pending'); setIsMobileSidebarOpen(false); }}
-                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (statusFilter === 'pending' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                  onClick={() => { setStatusFilter('pending'); setActiveSection('doctors'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (activeSection === 'doctors' && statusFilter === 'pending' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold ring-1 ring-teal-300/40' : 'text-slate-400 hover:text-white hover:bg-white/5')}
                 >
                   <span className="flex items-center gap-2.5">
                     <Clock className="w-4 h-4 text-amber-400" />
@@ -1293,8 +1318,8 @@ export const AdminPanelModal = ({
 
                 <button
                   type="button"
-                  onClick={() => { setStatusFilter('approved'); setIsMobileSidebarOpen(false); }}
-                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (statusFilter === 'approved' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold' : 'text-slate-400 hover:text-white hover:bg-white/5')}
+                  onClick={() => { setStatusFilter('approved'); setActiveSection('doctors'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 " + (activeSection === 'doctors' && statusFilter === 'approved' ? 'bg-[#1a5c6e] text-white shadow-xs font-semibold ring-1 ring-teal-300/40' : 'text-slate-400 hover:text-white hover:bg-white/5')}
                 >
                   <span className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -1314,11 +1339,8 @@ export const AdminPanelModal = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    document.getElementById('landing-doctors-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20"
+                  onClick={() => { setActiveSection('landing'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 border " + (activeSection === 'landing' ? 'bg-[#1a5c6e] text-white font-semibold ring-1 ring-teal-300/40 border-teal-300/30' : 'text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border-teal-500/20')}
                 >
                   <span className="flex items-center gap-2.5">
                     <Stethoscope className="w-4 h-4 text-teal-400" />
@@ -1331,11 +1353,8 @@ export const AdminPanelModal = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    document.getElementById('landing-pricing-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20"
+                  onClick={() => { setActiveSection('pricing'); setIsMobileSidebarOpen(false); }}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 border " + (activeSection === 'pricing' ? 'bg-[#1a5c6e] text-white font-semibold ring-1 ring-teal-300/40 border-teal-300/30' : 'text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border-teal-500/20')}
                 >
                   <span className="flex items-center gap-2.5">
                     <FileText className="w-4 h-4 text-teal-400" />
@@ -1358,8 +1377,8 @@ export const AdminPanelModal = ({
                 {can('updates.view') && (
 <button
                   type="button"
-                  onClick={() => { setIsUpdateModalOpen(true); setIsMobileSidebarOpen(false); }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border border-amber-500/20"
+                  onClick={() => openSectionModal('updates', setIsUpdateModalOpen)}
+                  className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 border " + (activeSection === 'updates' ? 'bg-[#1a5c6e] text-white font-semibold ring-1 ring-amber-300/40 border-amber-300/30' : 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 border-amber-500/20')}
                 >
                   <span className="flex items-center gap-2.5">
                     <Megaphone className="w-4 h-4 text-amber-400" />
@@ -1373,8 +1392,8 @@ export const AdminPanelModal = ({
                 {mainAdmin && (
                   <button
                     type="button"
-                    onClick={() => { setIsTeamModalOpen(true); setIsMobileSidebarOpen(false); }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20"
+                    onClick={() => openSectionModal('team', setIsTeamModalOpen)}
+                    className={"w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer hover:translate-x-0.5 border " + (activeSection === 'team' ? 'bg-[#1a5c6e] text-white font-semibold ring-1 ring-teal-300/40 border-teal-300/30' : 'text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 border-teal-500/20')}
                   >
                     <span className="flex items-center gap-2.5">
                       <Users className="w-4 h-4 text-teal-400" />
@@ -1422,12 +1441,12 @@ export const AdminPanelModal = ({
 
                 return plans.map((p) => {
                   const count = users.filter(u => normalizePlanId(u.plan) === p.id).length;
-                  const isSelected = planFilter === p.id;
+                  const isSelected = activeSection === 'doctors' && planFilter === p.id;
                   return (
                     <button 
                       key={p.id}
                       type="button"
-                      onClick={() => { setPlanFilter(isSelected ? 'all' : p.id); setIsMobileSidebarOpen(false); }}
+                      onClick={() => { setPlanFilter(isSelected ? 'all' : p.id); setActiveSection('doctors'); setIsMobileSidebarOpen(false); }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
                         isSelected 
                           ? 'bg-[#1a5c6e] text-white font-semibold shadow-xs ring-1 ring-white/10' 
@@ -1488,7 +1507,7 @@ export const AdminPanelModal = ({
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-slate-400">Master Terminal</span>
                   <span className="text-slate-600">/</span>
-                  <span className="text-xs font-bold text-white">Doctor Accounts</span>
+                  <span className="text-xs font-bold text-white">{sectionTitle}</span>
                 </div>
                 <h1 className="text-lg sm:text-2xl font-bold text-white tracking-tight mt-0.5">
                   Overview <span className="text-slate-500 font-normal text-base sm:text-lg">2026</span>
@@ -1560,7 +1579,7 @@ export const AdminPanelModal = ({
                 title={adminTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label={adminTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
-                {adminTheme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
+                <span className="flex items-center gap-1.5">{adminTheme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}<span className="text-xs font-semibold">{adminTheme === 'dark' ? 'Light' : 'Dark'}</span></span>
               </button>
 
               {(mainAdmin) && (
@@ -1599,7 +1618,7 @@ export const AdminPanelModal = ({
           </div>
 
           {/* Ember-style Top Stat Cards Row */}
-          {can('dashboard.view') && (
+          {can('dashboard.view') && effectiveSection === 'doctors' && (
           <div className="admin-fade-in grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-5 border-b border-white/5">
             
             {/* Card 1: Total Doctors with Card Graphics */}
@@ -1686,7 +1705,12 @@ export const AdminPanelModal = ({
 
           {/* Doctor Accounts Ledger List */}
           <div className="admin-fade-in md:flex-1 md:overflow-y-auto p-4 sm:p-5 space-y-2.5">
-{(can('landing_doctors.view') || can('categories.view')) && (<>
+          {effectiveSection === 'none' && (
+            <div className="py-16 text-center text-slate-400 text-sm border border-dashed border-white/10 rounded-2xl">
+              No section is available for your permissions. Ask the main admin to grant access.
+            </div>
+          )}
+{effectiveSection === 'landing' && (can('landing_doctors.view') || can('categories.view')) && (<>
             {/* ================= Our Doctors — Landing Page ================= */}
             <div id="landing-doctors-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1824,7 +1848,7 @@ export const AdminPanelModal = ({
             </div>
 
 </>)}
-{(can('pricing.view')) && (<>
+{effectiveSection === 'pricing' && (can('pricing.view')) && (<>
             {/* ================= Pricing Plans — Landing Page ================= */}
             <div id="landing-pricing-section" className="p-4 rounded-2xl border border-teal-500/20 bg-teal-500/5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1926,7 +1950,7 @@ export const AdminPanelModal = ({
             </div>
 
 </>)}
-{(can('doctors.view') || can('dashboard.view') || can('reports.view')) && (<>
+{effectiveSection === 'doctors' && (can('doctors.view') || can('dashboard.view') || can('reports.view')) && (<>
             {filteredUsers.length === 0 ? (
               <div className="py-16 text-center text-slate-500 text-xs border border-dashed border-white/5 rounded-2xl">
                 {searchTerm 
@@ -3511,7 +3535,7 @@ export const AdminPanelModal = ({
               </div>
               <button
                 type="button"
-                onClick={() => setIsUpdateModalOpen(false)}
+                onClick={() => { setIsUpdateModalOpen(false); setActiveSection(prevSectionRef.current); }}
                 className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -4511,7 +4535,7 @@ export const AdminPanelModal = ({
         </div>
       )}
 
-      <TeamManagementModal isOpen={isTeamModalOpen} onClose={() => setIsTeamModalOpen(false)} showToast={showToast} />
+      <TeamManagementModal isOpen={isTeamModalOpen} onClose={() => { setIsTeamModalOpen(false); setActiveSection(prevSectionRef.current); }} showToast={showToast} />
     </div>
   );
 };
