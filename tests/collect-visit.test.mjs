@@ -23,6 +23,15 @@ test('pending online booking detection', () => {
   assert.equal(isCollected({ paymentStatus: 'paid', visitFee: '0' }), false);
 });
 
+test('online badge source detection: online vs manual/assistant patient', () => {
+  // Workspace patient loaded from an online serial gets bookingSource 'online'
+  assert.equal(isOnlineBooking({ bookingSource: 'online' }), true);
+  assert.equal(isOnlineBooking({ bookingSource: 'assistant', notes: 'Online Booking' }), true);
+  assert.equal(isOnlineBooking({ bookingSource: 'assistant', notes: '' }), false);
+  assert.equal(isOnlineBooking({ bookingSource: '' }), false);
+  assert.equal(isOnlineBooking(null), false);
+});
+
 test('collect marks PAID with recorded fee; empty fee rejected', () => {
   const plan = planCollectVisit(pending, { paymentStatus: 'paid', visitFee: '500' });
   assert.equal(plan.ok, true);

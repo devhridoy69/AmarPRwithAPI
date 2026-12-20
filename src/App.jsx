@@ -33,6 +33,7 @@ import {
 import { getPlansConfig, getPlanPermissions, normalizePlanId } from './data/plansConfig';
 import { DEFAULT_DOCTOR } from './data/defaultDoctor';
 import { cleanVisitingHoursText } from './lib/chamberSchedule';
+import { isOnlineBooking } from './lib/collectVisit';
 import { PRESCRIPTION_TEMPLATES } from './data/templatesData';
 import { FONT_PAIR_PRESETS } from './data/fontPresets';
 import { 
@@ -245,7 +246,8 @@ export function App() {
     bp: '',
     phone: '',
     visitFee: '',
-    paymentStatus: 'paid'
+    paymentStatus: 'paid',
+    bookingSource: ''
   });
 
   // Clinical State (Default blank for doctor to fill up)
@@ -422,6 +424,7 @@ export function App() {
       phone: qPatient.phone || prev.phone,
       visitFee: qPatient.visitFee !== undefined && qPatient.visitFee !== null ? String(qPatient.visitFee) : (prev.visitFee || ''),
       paymentStatus: qPatient.paymentStatus || prev.paymentStatus || 'paid',
+      bookingSource: isOnlineBooking(qPatient) ? 'online' : 'assistant',
       rxId: prev.rxId || (generateRxId())
     }));
 
@@ -1340,7 +1343,8 @@ export function App() {
       bp: '',
       phone: '',
       visitFee: '',
-      paymentStatus: 'paid'
+      paymentStatus: 'paid',
+      bookingSource: ''
     });
     setComplaints([]);
     setVitals({ bp: '', pulse: '', temp: '', weight: '', spo2: '', rbs: '', heart: '', lungs: '', abdomen: '', customOE: [] });

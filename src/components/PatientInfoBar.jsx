@@ -1,5 +1,6 @@
 import React from 'react';
 import { User, Calendar, Hash, HeartPulse, Scale, RefreshCw, Phone } from 'lucide-react';
+import { isOnlineBooking } from '../lib/collectVisit';
 
 export const PatientInfoBar = ({ 
   patient, 
@@ -17,9 +18,10 @@ export const PatientInfoBar = ({
 
   // Online bookings whose visit fee is not collected yet are not part of the live queue
   const isPendingOnline = (item) =>
-    (item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')) &&
+    isOnlineBooking(item) &&
     item.paymentStatus !== 'free' &&
     !(Number(item.visitFee) > 0);
+  const isOnlinePatient = patient?.bookingSource === 'online';
   const activeQueue = queue.filter(item => !isPendingOnline(item));
   const waitingPatients = activeQueue.filter(item => item.status === 'waiting');
   const nextSerial = waitingPatients.reduce((m, i) => (m === null || Number(i.serialNo) < m ? Number(i.serialNo) : m), null);
@@ -32,6 +34,12 @@ export const PatientInfoBar = ({
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
             Patient Information
           </span>
+          {isOnlinePatient && (
+            <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold flex items-center gap-1 border border-emerald-700" title="This patient booked the serial online">
+              <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
+              Online
+            </span>
+          )}
           {isEditing && (
             <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-300">
               এডিটিং মোড (Re-editing)
@@ -108,7 +116,9 @@ export const PatientInfoBar = ({
                   #{p.serialNo}
                 </span>
                 <span>{p.patientName}</span>
-                {p.chamberName && <span className="opacity-70 text-[10px]">🏥 {p.chamberName}</span>}
+                {isOnlineBooking(p)
+                  ? <span className="bg-emerald-600 text-white text-[9px] px-1.5 py-0.2 rounded-full font-bold">Online</span>
+                  : p.chamberName && <span className="opacity-70 text-[10px]">🏥 {p.chamberName}</span>}
                 {p.age && <span className="opacity-70 text-[10px]">({p.age}{p.ageUnit})</span>}
                 {p.bp && <span className="text-rose-600 text-[10px]">BP:{p.bp}</span>}
               </button>
