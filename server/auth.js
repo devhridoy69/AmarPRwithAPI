@@ -240,6 +240,10 @@ function eqValue(operations, column) {
   const op = opsOf(operations, 'eq').find((o) => o.args?.[0] === column);
   return op ? op.args[1] : undefined;
 }
+function inValues(operations, column) {
+  const op = opsOf(operations, 'in').find((o) => o.args?.[0] === column);
+  return op && Array.isArray(op.args?.[1]) ? op.args[1].map(String) : undefined;
+}
 function likePattern(operations, column) {
   const op = (operations || []).find(
     (o) => (o?.method === 'like' || o?.method === 'ilike') && o.args?.[0] === column
@@ -279,6 +283,10 @@ export function isPublicGatewayOperation(table, operations) {
   if (table === 'prescriptions') {
     if (!mutation) {
       const idEq = eqValue(operations, 'id');
+      const idIn = inValues(operations, 'id');
+      if (idIn !== undefined) {
+        return idIn.length > 0 && idIn.every((id) => PUBLIC_SYS_ROWS.has(id));
+      }
       if (idEq !== undefined) {
         const id = String(idEq);
         if (PUBLIC_SYS_ROWS.has(id)) return true;
@@ -429,6 +437,12 @@ function authorizeDoctorLike(table, operations, claims) {
         // for mutations; reads by exact id are the public Rx view anyway).
         return allow();
       }
+      const idIn = inValues(operations, 'id');
+      if (idIn !== undefined) {
+        return idIn.length > 0 && idIn.every((id) => DOCTOR_READ_SYS_ROWS.has(id))
+          ? allow()
+          : deny('prescriptions_not_own');
+      }
       if (idPattern && idPattern.startsWith(`appt_${phone}_`)) return allow();
       const rxPattern = likePattern(operations, 'rx_id');
       if (rxPattern !== undefined && /^[A-Za-z0-9-]+$/.test(rxPattern)) return allow(); // exact Rx ID only, no _/% wildcards
@@ -525,7 +539,7 @@ function authorizeTeam(table, operations, claims) {
     const idEq = eqValue(operations, 'id');
     const rows = payloadRows(operations);
     const rowIds = rows.map((r) => String(r?.id || '')).filter(Boolean);
-    const targetIds = [...(idEq !== undefined ? [String(idEq)] : []), ...rowIds];
+    const targetIds = [...(idEq !== undefined ? [String(idEq)] : []), ...(inValues(operations, 'id') || []), ...rowIds];
     // Team accounts / audit / main-admin credentials: never via gateway.
     if (targetIds.some((id) => [TEAM_ACCOUNTS_ROW, TEAM_ACTIVITY_ROW, 'sys_admin_auth'].includes(id))) {
       return deny('team_admin_only');

@@ -51,8 +51,7 @@ import {
   saveDoctorProfileToCloud,
   fetchPrintSettingsFromCloud,
   savePrintSettingsToCloud,
-  fetchPlansConfigFromCloud,
-  fetchDoctorPlansFromCloud,
+  fetchPlansSyncFromCloud,
   fetchDoctorUsageCountFromCloud,
   saveDoctorUsageCountToCloud,
   fetchAppUpdatesFromCloud
@@ -311,8 +310,13 @@ export function App() {
     window.addEventListener('amar_rx_plans_updated', handlePlanUpdate);
 
     const syncPermissionsFromCloud = async () => {
+      // One merged gateway call for plans config + doctor plans
+      // (was two calls); interval below is 60s, focus refreshes at once.
+      let plansMap = null;
       try {
-        const cloudCfg = await fetchPlansConfigFromCloud();
+        const sync = await fetchPlansSyncFromCloud();
+        plansMap = sync?.doctorPlans || null;
+        const cloudCfg = sync?.plansConfig;
         if (cloudCfg && typeof cloudCfg === 'object') {
           savePlansConfig(cloudCfg);
           setPlansConfig(cloudCfg);
@@ -326,7 +330,6 @@ export function App() {
           const parsedUser = JSON.parse(rawUser);
           const cleanPhone = String(parsedUser?.phone || '').trim().replace(/\s+/g, '');
           if (cleanPhone) {
-            const plansMap = await fetchDoctorPlansFromCloud();
             const planInfo = plansMap?.[cleanPhone];
             if (planInfo) {
               const updatedUser = {
@@ -365,11 +368,11 @@ export function App() {
     };
 
     syncPermissionsFromCloud();
-    // 30s poll, paused while the tab is hidden; focus/visibility return
+    // 60s poll, paused while the tab is hidden; focus/visibility return
     // refreshes immediately so plan changes still land fast in chamber.
     const syncTimer = setInterval(() => {
       if (document.visibilityState === 'visible') syncPermissionsFromCloud();
-    }, 30000);
+    }, 60000);
     const handleVisibleSync = () => {
       if (document.visibilityState === 'visible') syncPermissionsFromCloud();
     };

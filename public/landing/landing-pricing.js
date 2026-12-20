@@ -139,8 +139,25 @@
     return true;
   }
 
+
+  // One CDN-cached GET for all public landing rows (doctors, pricing,
+  // appointment settings), shared between the landing scripts so a
+  // homepage visit costs at most one function invocation — usually
+  // zero, the edge serves it. Falls back to the POST gateway below.
+  function publicLandingData() {
+    if (!window.__amarPublicLanding) {
+      window.__amarPublicLanding = fetch('/api/public/landing')
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (json) { return (json && json.data) || null; })
+        .catch(function () { return null; });
+    }
+    return window.__amarPublicLanding;
+  }
+
   function fetchManagedPricing() {
-    return fetch('/api/db/query', {
+    return publicLandingData().then(function (data) {
+      if (data && data.pricing) return { json: function () { return Promise.resolve({ data: { full_data: data.pricing } }); } };
+      return fetch('/api/db/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -167,6 +184,7 @@
         // Fetch failed: leave the baked-in plans as the fallback.
         return false;
       });
+    });
   }
 
   function init() {

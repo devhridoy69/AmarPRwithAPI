@@ -1658,6 +1658,37 @@ export async function fetchPlansConfigFromCloud() {
   return null;
 }
 
+// Merged permission sync: plans config + doctor plans in ONE gateway
+// call (was two calls every 30s per open workspace). Returns
+// { plansConfig, doctorPlans } with the same fallbacks as the
+// individual fetchers above.
+export async function fetchPlansSyncFromCloud() {
+  const localMap = getLocalDoctorPlans();
+  try {
+    const { data, error } = await supabase
+      .from('prescriptions')
+      .select('id, full_data')
+      .in('id', ['sys_plans_config', 'sys_doctor_plans']);
+    if (!error && Array.isArray(data)) {
+      const byId = {};
+      for (const row of data) if (row?.id) byId[row.id] = row.full_data;
+      const plansConfig =
+        byId.sys_plans_config && typeof byId.sys_plans_config === 'object'
+          ? byId.sys_plans_config
+          : null;
+      let doctorPlans = localMap;
+      if (byId.sys_doctor_plans && typeof byId.sys_doctor_plans === 'object') {
+        doctorPlans = { ...localMap, ...byId.sys_doctor_plans };
+        saveLocalDoctorPlans(doctorPlans);
+      }
+      return { plansConfig, doctorPlans };
+    }
+  } catch (e) {
+    console.warn('Fetch plans sync notice:', e);
+  }
+  return { plansConfig: null, doctorPlans: localMap };
+}
+
 export async function savePlansConfigToCloud(config) {
   if (!config || typeof config !== 'object') return false;
   try {

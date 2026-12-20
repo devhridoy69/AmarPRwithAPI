@@ -1191,7 +1191,32 @@
     updateSerialBadge();
   }
 
+
+  // One CDN-cached GET for all public landing rows (doctors, pricing,
+  // appointment settings), shared between the landing scripts so a
+  // homepage visit costs at most one function invocation — usually
+  // zero, the edge serves it. Falls back to the POST gateway below.
+  function publicLandingData() {
+    if (!window.__amarPublicLanding) {
+      window.__amarPublicLanding = fetch('/api/public/landing')
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (json) { return (json && json.data) || null; })
+        .catch(function () { return null; });
+    }
+    return window.__amarPublicLanding;
+  }
+
   function fetchAppointmentSettings() {
+    return publicLandingData().then(function (data) {
+      if (data) {
+        var map = data.appointmentSettings;
+        return (map && typeof map === 'object') ? map : {};
+      }
+      return fetchAppointmentSettingsViaGateway();
+    });
+  }
+
+  function fetchAppointmentSettingsViaGateway() {
     return fetch('/api/db/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1214,7 +1239,11 @@
 
   function fetchManagedDoctors() {
     var settingsPromise = fetchAppointmentSettings();
-    return fetch('/api/db/query', {
+    return publicLandingData().then(function (data) {
+      if (data && data.doctors) {
+        return { json: function () { return Promise.resolve({ data: { full_data: data.doctors } }); } };
+      }
+      return fetch('/api/db/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1328,6 +1357,7 @@
         updateSerialBadge();
         return false;
       });
+    });
   }
 
   function init() {

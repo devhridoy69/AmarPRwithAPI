@@ -122,7 +122,7 @@ export function registerSitemapRoute(app, getServerSupabase) {
       console.warn('[sitemap] DB unavailable, serving fallback:', e?.message || e);
     }
     res.set('Content-Type', 'application/xml; charset=utf-8');
-    res.set('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+    res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
     return res.status(200).send(buildSitemapXml(doctors));
   });
 }

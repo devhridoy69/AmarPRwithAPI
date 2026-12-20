@@ -11,6 +11,7 @@ import {
 import { gzipApiResponses } from './compression.js';
 import { createQueueCache, isQueuePollQuery, queueCacheKey } from './queueCache.js';
 import { registerSitemapRoute } from './sitemap.js';
+import { registerPublicLandingRoute } from './publicLanding.js';
 import {
   resolveAllowedOrigins,
   isOriginAllowed,
@@ -154,6 +155,8 @@ const ALLOWED_METHODS = new Set([
 
 // Health check endpoint (minimal on purpose: no runtime/config details)
 app.get('/api/health', (req, res) => {
+  // CDN-cacheable: health checks mostly hit the edge, not the function.
+  res.set('Cache-Control', 'public, max-age=30, s-maxage=30');
   res.json({ ok: true });
 });
 
@@ -462,6 +465,7 @@ app.post('/api/db/query', async (req, res) => {
 });
 
 registerSitemapRoute(app, getServerSupabase);
+registerPublicLandingRoute(app, getServerSupabase);
 registerAuthRoutes(app, getServerSupabase);
 registerTeamRoutes(app, getServerSupabase, { getTokenClaims, hashPassword: hashPasswordAsync });
 registerSmsRoutes(app, getServerSupabase);

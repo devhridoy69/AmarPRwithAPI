@@ -687,36 +687,39 @@
       b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
     });
     var key = doctorKey();
-    var settingsPromise = fetch('/api/db/query', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        table: 'prescriptions',
-        operations: [
-          { method: 'select', args: ['full_data'] },
-          { method: 'eq', args: ['id', 'sys_doctor_appointment_settings'] },
-          { method: 'maybeSingle', args: [] }
-        ]
-      })
-    })
+    // One CDN-cached GET for doctors + appointment settings (was two
+    // POST gateway calls per profile visit); POST fallback below.
+    var publicDataPromise = fetch('/api/public/landing')
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (json) { return (json && json.data) || null; })
+      .catch(function () { return null; });
+    function gatewayRow(id, publicValue) {
+      return publicDataPromise.then(function (data) {
+        if (data && publicValue(data)) {
+          return { json: function () { return Promise.resolve({ data: { full_data: publicValue(data) } }); } };
+        }
+        return fetch('/api/db/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            table: 'prescriptions',
+            operations: [
+              { method: 'select', args: ['full_data'] },
+              { method: 'eq', args: ['id', id] },
+              { method: 'maybeSingle', args: [] }
+            ]
+          })
+        });
+      });
+    }
+    var settingsPromise = gatewayRow('sys_doctor_appointment_settings', function (d) { return d.appointmentSettings; })
       .then(function (res) { return res.json().catch(function () { return null; }); })
       .then(function (json) {
         var map = json && json.data && json.data.full_data;
         return (map && typeof map === 'object') ? map : {};
       })
       .catch(function () { return {}; });
-    fetch('/api/db/query', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        table: 'prescriptions',
-        operations: [
-          { method: 'select', args: ['full_data'] },
-          { method: 'eq', args: ['id', 'sys_landing_doctors'] },
-          { method: 'maybeSingle', args: [] }
-        ]
-      })
-    })
+    gatewayRow('sys_landing_doctors', function (d) { return d.doctors; })
       .then(function (res) { return res.json().catch(function () { return null; }); })
       .then(function (json) {
         var row = json && json.data;
