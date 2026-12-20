@@ -61,6 +61,16 @@ test('gateway in-list read: public only for public sys rows', () => {
   );
 });
 
+test('our doctors name links to profile, calendar icon to booking', async () => {
+  // Hridoy 2026-12-21: clicking the doctor NAME in Our Doctors must go
+  // to the profile page (/doctor/<slug>); only the calendar icon books.
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/landing/landing-doctors.js', import.meta.url), 'utf8');
+  assert.match(src, /nameA\.href = profileUrlFor\(doc\)/);
+  assert.doesNotMatch(src, /nameA\.href = cardBookingHref/);
+  assert.match(src, /book\.href = cardBookingHref\(doc\)/);
+});
+
 test('landing scripts process CDN GET result, not only gateway fallback', async () => {
   // Regression (2026-12-21): the .then processing chain was inside the
   // publicLandingData callback, attached only to the gateway fetch, so a
