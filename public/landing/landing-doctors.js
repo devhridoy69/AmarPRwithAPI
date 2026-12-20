@@ -1239,6 +1239,8 @@
 
   function fetchManagedDoctors() {
     var settingsPromise = fetchAppointmentSettings();
+    // NOTE: the processing chain below must stay OUTSIDE this callback
+    // so it runs for both the CDN GET result and the gateway fallback.
     return publicLandingData().then(function (data) {
       if (data && data.doctors) {
         return { json: function () { return Promise.resolve({ data: { full_data: data.doctors } }); } };
@@ -1254,6 +1256,7 @@
           { method: 'maybeSingle', args: [] }
         ]
       })
+    });
     })
       .then(function (res) { return res.json().catch(function () { return null; }); })
       .then(function (json) {
@@ -1357,7 +1360,6 @@
         updateSerialBadge();
         return false;
       });
-    });
   }
 
   function init() {

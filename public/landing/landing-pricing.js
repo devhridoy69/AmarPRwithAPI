@@ -155,6 +155,7 @@
   }
 
   function fetchManagedPricing() {
+    // NOTE: processing chain stays OUTSIDE this callback (both paths).
     return publicLandingData().then(function (data) {
       if (data && data.pricing) return { json: function () { return Promise.resolve({ data: { full_data: data.pricing } }); } };
       return fetch('/api/db/query', {
@@ -168,6 +169,7 @@
           { method: 'maybeSingle', args: [] }
         ]
       })
+    });
     })
       .then(function (res) { return res.json().catch(function () { return null; }); })
       .then(function (json) {
@@ -184,7 +186,6 @@
         // Fetch failed: leave the baked-in plans as the fallback.
         return false;
       });
-    });
   }
 
   function init() {

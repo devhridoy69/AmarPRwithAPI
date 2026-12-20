@@ -60,3 +60,19 @@ test('gateway in-list read: public only for public sys rows', () => {
     false
   );
 });
+
+test('landing scripts process CDN GET result, not only gateway fallback', async () => {
+  // Regression (2026-12-21): the .then processing chain was inside the
+  // publicLandingData callback, attached only to the gateway fetch, so a
+  // successful /api/public/landing response was dropped and no doctors
+  // or pricing rendered. The chain must close the callback first.
+  const fs = await import('node:fs');
+  for (const file of ['public/landing/landing-doctors.js', 'public/landing/landing-pricing.js']) {
+    const src = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    assert.match(
+      src,
+      /\}\);\n {4}\}\)\n {6}\.then\(function \(res\) \{ return res\.json\(\)/,
+      file + ': processing chain must be outside publicLandingData callback'
+    );
+  }
+});
