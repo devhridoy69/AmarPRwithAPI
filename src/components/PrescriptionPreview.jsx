@@ -5,6 +5,7 @@ import {
   RotateCcw, LayoutTemplate
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import RxBarcode from './RxBarcode';
 import { StackedFraction, renderWithFractions } from './StackedFraction';
 import { getPlanPermissions } from '../data/plansConfig';
 import { cleanVisitingHoursText } from '../lib/chamberSchedule';
@@ -273,9 +274,13 @@ export const PrescriptionPreview = ({
               <span className="font-bold text-slate-900">{patient.date || new Date().toISOString().split('T')[0]}</span>
             </div>
 
-            <div className="flex items-center gap-1">
-              <span className="text-slate-400">ID / Rx:</span>
-              <span className="font-mono font-semibold text-slate-500 text-[8.5px] tracking-tight whitespace-nowrap">{patient.rxId || (previewOnly ? '—' : 'RX-1001')}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-400">ID:</span>
+              {patient.rxId || !previewOnly ? (
+                <RxBarcode value={patient.rxId || 'RX-1001'} height={isUltraTight || isTight ? 18 : 22} />
+              ) : (
+                <span className="font-mono font-semibold text-slate-500 text-[8.5px]">—</span>
+              )}
             </div>
 
             {patient.weight && (
