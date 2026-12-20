@@ -1203,7 +1203,8 @@ export function App() {
       paperSize: 'A4', // 'A4' or 'Letter'
       scale: 100, // zoom/scale percentage: 80 to 120%
       printMode: 'color', // 'color' or 'bw' (Black & White high-contrast for laser printer)
-      format: 'format1' // 'format1' (Header QR) or 'format2' (Bottom QR between Advice & Signature)
+      format: 'format1', // 'format1' (Header QR) or 'format2' (Bottom QR between Advice & Signature)
+      fluidPrint: false // true = fluid responsive print, auto-scales to any paper size
     };
   });
 

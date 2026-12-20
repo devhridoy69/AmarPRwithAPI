@@ -217,7 +217,7 @@ export const PrescriptionPreviewTab = () => {
       </div>
 
       <main className="p-2 sm:p-4 print:p-0">
-        <div className="max-w-[210mm] mx-auto w-full print:max-w-full">
+        <div className={`${data.printSettings?.fluidPrint === true ? 'max-w-full' : 'max-w-[210mm]'} mx-auto w-full print:max-w-full`}>
           <PrescriptionPreview
             doctor={data.doctor || {}}
             patient={data.patient || {}}

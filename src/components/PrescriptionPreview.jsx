@@ -9,6 +9,7 @@ import RxBarcode from './RxBarcode';
 import { StackedFraction, renderWithFractions } from './StackedFraction';
 import { getPlanPermissions } from '../data/plansConfig';
 import { cleanVisitingHoursText } from '../lib/chamberSchedule';
+import { isFluidPrintEnabled, buildFluidPrintCss } from '../lib/fluidPrint';
 
 export const PrescriptionPreview = ({ 
   doctor = {}, 
@@ -76,7 +77,8 @@ export const PrescriptionPreview = ({
     paperSize: printSettings?.paperSize ?? 'A4', // 'A4' (210x297mm) or 'Letter' (216x279mm)
     scale: printSettings?.scale ?? 100, // 80% to 120%
     printMode: printSettings?.printMode ?? 'color', // 'color' or 'bw' (Black & White high-contrast)
-    format: printSettings?.format ?? 'format1' // 'format1' (Standard Header QR) or 'format2' (Modern Bottom QR between Advice & Signature)
+    format: printSettings?.format ?? 'format1', // 'format1' (Standard Header QR) or 'format2' (Modern Bottom QR between Advice & Signature)
+    fluidPrint: isFluidPrintEnabled(printSettings) // true = auto-scale to any paper size chosen in print dialog
   };
 
   const handlePrint = () => {
@@ -87,10 +89,14 @@ export const PrescriptionPreview = ({
     }
   };
 
-  // Dimensions based on paperSize for Screen display
-  const paperDimensions = settings.paperSize === 'Letter' 
-    ? { maxW: '215.9mm', minH: '279.4mm', name: 'US Letter (8.5 x 11 in)' }
-    : { maxW: '210mm', minH: '297mm', name: 'A4 (210 x 297 mm)' };
+  // Dimensions based on paperSize for Screen display.
+  // Fluid Print: full width, height follows the A-ratio so the screen
+  // preview approximates the auto-scaled print layout.
+  const paperDimensions = settings.fluidPrint
+    ? { maxW: '100%', minH: 'min(141vw, 297mm)', name: 'Fluid (all paper sizes)' }
+    : settings.paperSize === 'Letter'
+      ? { maxW: '215.9mm', minH: '279.4mm', name: 'US Letter (8.5 x 11 in)' }
+      : { maxW: '210mm', minH: '297mm', name: 'A4 (210 x 297 mm)' };
 
   // Helper to paginate medicines if doctor has chosen 2 pages or wants auto/manual split
   const isMultiPage = settings.pageCount > 1;
@@ -115,7 +121,7 @@ export const PrescriptionPreview = ({
           maxWidth: `min(100%, ${paperDimensions.maxW})`,
           minHeight: paperDimensions.minH,
         }}
-        className={`prescription-paper bg-white w-full shadow-xl rounded-xl border border-slate-200/80 flex flex-col justify-between text-slate-800 transition-all text-xs print:border-none print:shadow-none print:rounded-none relative ${
+        className={`prescription-paper ${settings.fluidPrint ? 'fluid-print' : ''} bg-white w-full shadow-xl rounded-xl border border-slate-200/80 flex flex-col justify-between text-slate-800 transition-all text-xs print:border-none print:shadow-none print:rounded-none relative ${
           isUltraTight 
             ? 'p-3.5 sm:p-4 md:p-5' 
             : isTight 
@@ -234,7 +240,7 @@ export const PrescriptionPreview = ({
             /* Blank Header Space for pre-printed letterhead pad - preserves height in print too */
             <div 
               style={{ height: `${settings.headerHeightMm}mm`, minHeight: `${settings.headerHeightMm}mm` }} 
-              className="w-full border-b border-dashed border-teal-200/60 print:border-none flex items-center justify-center text-slate-400 text-[11px] bg-slate-50/50 print:bg-transparent rounded-lg mb-2 shrink-0"
+              className="fluid-blank-header w-full border-b border-dashed border-teal-200/60 print:border-none flex items-center justify-center text-slate-400 text-[11px] bg-slate-50/50 print:bg-transparent rounded-lg mb-2 shrink-0"
             >
               <span className="flex items-center gap-1.5 font-medium no-print">
                 <Info className="w-3.5 h-3.5 text-teal-600" />
@@ -771,7 +777,7 @@ export const PrescriptionPreview = ({
           /* Blank Footer Space for hospital/chamber pre-printed footer - preserves height in print too */
           <div 
             style={{ height: `${settings.footerHeightMm}mm`, minHeight: `${settings.footerHeightMm}mm` }} 
-            className="w-full border-t border-dashed border-teal-200/60 print:border-none flex items-center justify-center text-slate-400 text-[10px] bg-slate-50/50 print:bg-transparent rounded-lg mt-auto shrink-0"
+            className="fluid-blank-footer w-full border-t border-dashed border-teal-200/60 print:border-none flex items-center justify-center text-slate-400 text-[10px] bg-slate-50/50 print:bg-transparent rounded-lg mt-auto shrink-0"
           >
             <span className="no-print">ফাঁকা ফুটার স্পেস ({settings.footerHeightMm}mm) — প্যাডের নিজস্ব ফুটার প্রিন্ট থাকবে</span>
           </div>
@@ -795,8 +801,8 @@ export const PrescriptionPreview = ({
       <style>{`
         @media print {
           @page {
-            size: ${settings.paperSize === 'Letter' ? 'letter' : 'A4'} portrait;
-            margin: 0mm !important;
+            size: ${settings.fluidPrint ? 'auto' : `${settings.paperSize === 'Letter' ? 'letter' : 'A4'} portrait`};
+            margin: 0 !important;
           }
           body > *:not(#root) {
             display: none !important;
@@ -820,10 +826,10 @@ export const PrescriptionPreview = ({
             width: 100% !important;
             max-width: 100% !important;
             min-width: 100% !important;
-            height: ${settings.paperSize === 'Letter' ? '278mm' : '296mm'} !important;
-            min-height: ${settings.paperSize === 'Letter' ? '278mm' : '296mm'} !important;
+            height: ${settings.fluidPrint ? '100vh' : settings.paperSize === 'Letter' ? '278mm' : '296mm'} !important;
+            min-height: ${settings.fluidPrint ? '100vh' : settings.paperSize === 'Letter' ? '278mm' : '296mm'} !important;
             box-sizing: border-box !important;
-            padding: ${medicines.length > 13 ? '4mm 10mm 3mm 10mm' : medicines.length > 10 ? '6mm 11mm 4mm 11mm' : '8mm 12mm 6mm 12mm'} !important; /* Compact, safe medical margin with dynamic auto-fit */
+            padding: ${settings.fluidPrint ? (medicines.length > 13 ? '1.9vw 4.7vw 1.4vw 4.7vw' : medicines.length > 10 ? '2.8vw 5.2vw 1.9vw 5.2vw' : '3.8vw 5.7vw 2.8vw 5.7vw') : medicines.length > 13 ? '4mm 10mm 3mm 10mm' : medicines.length > 10 ? '6mm 11mm 4mm 11mm' : '8mm 12mm 6mm 12mm'} !important; /* Compact, safe medical margin with dynamic auto-fit */
             margin: 0 auto !important;
             border: none !important;
             border-width: 0 !important;
@@ -933,6 +939,7 @@ export const PrescriptionPreview = ({
           .no-print {
             display: none !important;
           }
+${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
         }
       `}</style>
 
@@ -1057,6 +1064,22 @@ export const PrescriptionPreview = ({
                 B&W (Laser)
               </button>
             </div>
+
+            {/* Fluid Print toggle: auto-scale to any paper size */}
+            <button
+              type="button"
+              onClick={() => onUpdatePrintSettings({ ...settings, fluidPrint: !settings.fluidPrint })}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                settings.fluidPrint
+                  ? 'bg-teal-600 text-white border-teal-700 shadow-xs'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+              title="Fluid Print: auto-scales to A4, Letter, Legal and all paper sizes chosen in the print dialog"
+              aria-pressed={settings.fluidPrint}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Fluid Print {settings.fluidPrint ? 'On' : 'Off'}</span>
+            </button>
 
             <button
               type="button"
@@ -1263,7 +1286,34 @@ export const PrescriptionPreview = ({
                 ))}
               </div>
               <p className="text-[10px] text-slate-400">
-                {settings.paperSize === 'A4' ? 'বাংলাদেশ ও এশিয়ায় স্ট্যান্ডার্ড A4 সাইজ' : 'ইউএস লেটার সাইজ প্রিন্ট পেপার'}
+                {settings.fluidPrint
+                  ? 'Fluid Print is On — paper size is chosen in the print dialog.'
+                  : settings.paperSize === 'A4' ? 'বাংলাদেশ ও এশিয়ায় স্ট্যান্ডার্ড A4 সাইজ' : 'ইউএস লেটার সাইজ প্রিন্ট পেপার'}
+              </p>
+            </div>
+
+            {/* 2.1 Fluid Print toggle (all paper sizes) */}
+            <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700 flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5 text-teal-600" />
+                  Fluid Print (All Paper Sizes)
+                </span>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={settings.fluidPrint}
+                    onChange={(e) => onUpdatePrintSettings({ ...settings, fluidPrint: e.target.checked })}
+                    className="sr-only peer"
+                    aria-label="Fluid Print (All Paper Sizes)"
+                  />
+                  <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-teal-600"></div>
+                </label>
+              </div>
+              <p className="text-[10px] text-slate-500">
+                {settings.fluidPrint
+                  ? 'On: layout auto-scales to A4, Letter, Legal or any paper size you select in the print dialog.'
+                  : 'Off: fixed paper size above (A4 or Letter). Turn on to auto-scale to any paper size.'}
               </p>
             </div>
 

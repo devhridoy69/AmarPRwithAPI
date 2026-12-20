@@ -576,7 +576,8 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bo
                   pageCount: 1,
                   paperSize: prescription.printSettings?.paperSize || 'A4',
                   scale: prescription.printSettings?.scale || 100,
-                  format: prescription.format || prescription.printSettings?.format || 'format1'
+                  format: prescription.format || prescription.printSettings?.format || 'format1',
+                  fluidPrint: prescription.printSettings?.fluidPrint === true
                 }}
                 onPrint={handleDownloadDirectPDF}
                 hideToolbar={true}
