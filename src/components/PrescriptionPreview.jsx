@@ -283,7 +283,7 @@ export const PrescriptionPreview = ({
             <div className="flex items-center gap-1.5">
               <span className="text-slate-400">ID:</span>
               {patient.rxId || !previewOnly ? (
-                <RxBarcode value={patient.rxId || 'RX-1001'} height={isUltraTight || isTight ? 18 : 22} />
+                <RxBarcode value={patient.rxId || 'RX-1001'} height={isUltraTight || isTight ? 12 : 15} />
               ) : (
                 <span className="font-mono font-semibold text-slate-500 text-[8.5px]">—</span>
               )}
