@@ -620,7 +620,15 @@
     var bookLabel = bookBtn.querySelector('span');
     var bookNote = el('bookNote');
     var portal = portalUrlFor(doc);
-    if (doc.appointmentLink) {
+    if (doc.appointmentClosed) {
+      // Online appointment off: button still opens the booking page so
+      // the patient reads the doctor's notice (English).
+      bookBtn.href = doc.appointmentLink || portal || '#';
+      bookBtn.target = '_blank';
+      if (bookLabel) bookLabel.textContent = 'Appointment Closed';
+      if (bookNote) bookNote.textContent = doc.appointmentNotice ||
+        'Online appointment is temporarily closed. Please visit the chamber directly.';
+    } else if (doc.appointmentLink) {
       bookBtn.href = doc.appointmentLink;
       bookBtn.target = '_blank';
       if (bookLabel) bookLabel.textContent = t('book');
@@ -679,6 +687,24 @@
       b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
     });
     var key = doctorKey();
+    var settingsPromise = fetch('/api/db/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        table: 'prescriptions',
+        operations: [
+          { method: 'select', args: ['full_data'] },
+          { method: 'eq', args: ['id', 'sys_doctor_appointment_settings'] },
+          { method: 'maybeSingle', args: [] }
+        ]
+      })
+    })
+      .then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (json) {
+        var map = json && json.data && json.data.full_data;
+        return (map && typeof map === 'object') ? map : {};
+      })
+      .catch(function () { return {}; });
     fetch('/api/db/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -701,8 +727,14 @@
           ? doctors.filter(function (d) { return d && d.name && d.specialty; }).map(cleanDoctor)
           : [];
         var doc = findDoctor(list, key);
-        if (doc) { if (!maybeRedirectToSlug(doc)) showProfile(doc); }
-        else showNotFound();
+        if (!doc) { showNotFound(); return; }
+        return settingsPromise.then(function (settingsMap) {
+          var phone = String(doc.appointment_phone || doc.phone || '').replace(/\s+/g, '');
+          var setting = phone ? settingsMap[phone] : null;
+          doc.appointmentClosed = !!(setting && setting.enabled === false);
+          doc.appointmentNotice = setting ? String(setting.notice || '').trim() : '';
+          if (!maybeRedirectToSlug(doc)) showProfile(doc);
+        });
       })
       .catch(function () {
         showNotFound();

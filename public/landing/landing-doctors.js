@@ -189,6 +189,14 @@
     return { url: '', kind: 'whatsapp' };
   }
 
+  // Online appointment on/off (doctor-level setting row). Closed
+  // doctors keep linking to their booking page, which shows the
+  // doctor's notice instead of the form.
+  var DEFAULT_CLOSED_NOTICE = 'Online appointment is temporarily closed. Please visit the chamber directly.';
+  function closedNoticeOf(doc) {
+    return (doc && doc.appointmentNotice) || DEFAULT_CLOSED_NOTICE;
+  }
+
   // Our Doctors cards: both the doctor's NAME and the calendar/plus icon
   // open the doctor's appointment portal — saved appointment link first,
   // else the auto-built /login?book=<phone> portal, else (no link, no
@@ -485,6 +493,13 @@
     feeSpan.className = 'doctor-fee-text';
     feePill.appendChild(feeSpan);
     meta.appendChild(feePill);
+    if (doc.appointmentClosed) {
+      var closedPill = document.createElement('span');
+      closedPill.className = 'meta-pill';
+      closedPill.textContent = 'Appointment Closed';
+      closedPill.title = closedNoticeOf(doc);
+      meta.appendChild(closedPill);
+    }
     info.appendChild(meta);
 
     card.appendChild(info);
@@ -494,7 +509,10 @@
     book.href = cardBookingHref(doc);
     book.target = '_blank';
     book.rel = 'noopener';
-    book.setAttribute('aria-label', 'Book an appointment with ' + doc.name);
+    book.setAttribute('aria-label', doc.appointmentClosed
+      ? 'Online appointment closed for ' + doc.name + ' — view notice'
+      : 'Book an appointment with ' + doc.name);
+    if (doc.appointmentClosed) book.title = closedNoticeOf(doc);
     book.innerHTML = ICON_BOOK;
     card.appendChild(book);
 
@@ -969,7 +987,17 @@
       var target = bookingTargetFor(doc);
       var labelSpan = serial.querySelector('span');
       var waIcon = serial.querySelector('svg');
-      if (target.kind === 'whatsapp') {
+      if (doc.appointmentClosed) {
+        // Still opens the booking page so the patient reads the
+        // doctor's notice; no WhatsApp serial fallback while closed.
+        serial.href = target.url || '#';
+        if (target.url) serial.setAttribute('data-appointment-link', '1');
+        else serial.removeAttribute('data-appointment-link');
+        if (labelSpan) labelSpan.textContent = 'Appointment Closed';
+        if (waIcon) waIcon.style.display = 'none';
+        var closedNote = document.querySelector('.book-note');
+        if (closedNote) closedNote.textContent = closedNoticeOf(doc);
+      } else if (target.kind === 'whatsapp') {
         serial.removeAttribute('data-appointment-link');
         if (labelSpan) labelSpan.textContent = bn ? 'হোয়াটসঅ্যাপে সিরিয়াল বুক করুন' : 'Book Serial on WhatsApp';
         if (waIcon) waIcon.style.display = '';
@@ -1163,7 +1191,29 @@
     updateSerialBadge();
   }
 
+  function fetchAppointmentSettings() {
+    return fetch('/api/db/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        table: 'prescriptions',
+        operations: [
+          { method: 'select', args: ['full_data'] },
+          { method: 'eq', args: ['id', 'sys_doctor_appointment_settings'] },
+          { method: 'maybeSingle', args: [] }
+        ]
+      })
+    })
+      .then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (json) {
+        var map = json && json.data && json.data.full_data;
+        return (map && typeof map === 'object') ? map : {};
+      })
+      .catch(function () { return {}; });
+  }
+
   function fetchManagedDoctors() {
+    var settingsPromise = fetchAppointmentSettings();
     return fetch('/api/db/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1245,6 +1295,13 @@
               appointment_phone: String(d.appointment_phone || '').trim()
             };
           });
+        return settingsPromise.then(function (settingsMap) {
+        clean.forEach(function (doc) {
+          var phone = String(doc.appointment_phone || doc.phone || '').replace(/\s+/g, '');
+          var setting = phone ? settingsMap[phone] : null;
+          doc.appointmentClosed = !!(setting && setting.enabled === false);
+          doc.appointmentNotice = setting ? String(setting.notice || '').trim() : '';
+        });
         // Only categories with at least one managed doctor become chips /
         // select options (hero + Our Doctors). A doctor added later in a
         // new category makes that chip appear on the next load, and
@@ -1261,6 +1318,7 @@
         settleDoctorsLoading();
         updateSerialBadge();
         return rendered;
+        });
       })
       .catch(function () {
         // Fetch failed: neutral empty state on first load; keep an

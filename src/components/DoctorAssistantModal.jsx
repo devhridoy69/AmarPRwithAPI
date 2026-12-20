@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
+import { fetchAppointmentSettingFromCloud, saveAppointmentSettingToCloud } from '../lib/supabase';
+import { DEFAULT_APPOINTMENT_CLOSED_NOTICE, MAX_APPOINTMENT_NOTICE_LENGTH } from '../lib/appointmentSettings';
 import { 
   getDoctorAssistantPin, 
   setDoctorAssistantPin, 
@@ -33,6 +35,13 @@ export const DoctorAssistantModal = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPatientLink, setCopiedPatientLink] = useState(false);
   const [copiedChamberLinkId, setCopiedChamberLinkId] = useState('');
+
+  // Online appointment on/off + patient notice (English UI)
+  const [onlineApptEnabled, setOnlineApptEnabled] = useState(true);
+  const [onlineApptNotice, setOnlineApptNotice] = useState('');
+  const [onlineApptLoaded, setOnlineApptLoaded] = useState(false);
+  const [onlineApptSaving, setOnlineApptSaving] = useState(false);
+  const [onlineApptSaved, setOnlineApptSaved] = useState(false);
 
   const [queueList, setQueueList] = useState([]);
   const [loadingQueue, setLoadingQueue] = useState(false);
@@ -110,8 +119,31 @@ export const DoctorAssistantModal = ({
         setNewPinInput(pin);
       });
       loadData(phone, selectedDate);
+      fetchAppointmentSettingFromCloud(phone).then((setting) => {
+        setOnlineApptEnabled(setting.enabled);
+        setOnlineApptNotice(setting.notice);
+        setOnlineApptLoaded(true);
+      });
     }
   }, [isOpen, doctorPhone, doctor, selectedDate]);
+
+  const handleSaveOnlineAppointmentSetting = async () => {
+    const phone = doctorPhone || doctor?.phone;
+    if (!phone) return;
+    setOnlineApptSaving(true);
+    setOnlineApptSaved(false);
+    const ok = await saveAppointmentSettingToCloud(phone, {
+      enabled: onlineApptEnabled,
+      notice: onlineApptNotice.trim()
+    });
+    setOnlineApptSaving(false);
+    if (ok) {
+      setOnlineApptSaved(true);
+      setTimeout(() => setOnlineApptSaved(false), 3000);
+    } else {
+      alert('Could not save the online appointment setting. Please check your internet connection and try again.');
+    }
+  };
 
   const loadData = async (phone, dateStr) => {
     if (!phone) return;
@@ -414,6 +446,70 @@ export const DoctorAssistantModal = ({
                     )}
                   </button>
                 </div>
+              </div>
+
+              {/* Online Appointment On/Off + Notice Card */}
+              <div className="p-5 bg-white border border-slate-200 rounded-3xl space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
+                    <CalendarPlus className="w-4 h-4 text-indigo-700" />
+                    <span>Online Appointment</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={onlineApptEnabled}
+                    aria-label="Online appointment on or off"
+                    disabled={!onlineApptLoaded}
+                    onClick={() => setOnlineApptEnabled((v) => !v)}
+                    className={`relative w-14 h-8 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${onlineApptEnabled ? 'bg-teal-600' : 'bg-slate-300'}`}
+                  >
+                    <span className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-all ${onlineApptEnabled ? 'left-7' : 'left-1'}`} />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-600">
+                  {onlineApptEnabled
+                    ? 'Online appointment is ON. Patients can take a serial from your QR code and booking link.'
+                    : 'Online appointment is OFF. Patients scanning your QR code or opening your booking link will see the notice below instead of the booking form. Your assistant can still add serials manually.'}
+                </p>
+                {!onlineApptEnabled && (
+                  <div>
+                    <label htmlFor="online-appt-notice" className="block text-xs font-bold text-slate-700 mb-1">
+                      Notice for patients
+                    </label>
+                    <textarea
+                      id="online-appt-notice"
+                      value={onlineApptNotice}
+                      onChange={(e) => setOnlineApptNotice(e.target.value.slice(0, MAX_APPOINTMENT_NOTICE_LENGTH))}
+                      placeholder={DEFAULT_APPOINTMENT_CLOSED_NOTICE}
+                      rows={3}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Leave empty to show the default notice: “{DEFAULT_APPOINTMENT_CLOSED_NOTICE}”
+                    </p>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSaveOnlineAppointmentSetting}
+                  disabled={!onlineApptLoaded || onlineApptSaving}
+                  className="px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  {onlineApptSaving ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : onlineApptSaved ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>Saved!</span>
+                    </>
+                  ) : (
+                    <span>Save Setting</span>
+                  )}
+                </button>
               </div>
 
               {/* Patient Direct Online Serial Booking Link Card */}

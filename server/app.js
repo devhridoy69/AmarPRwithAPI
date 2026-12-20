@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
 import { registerSmsRoutes } from './sms.js';
+import { checkOnlineBookingAllowed } from './appointmentSettings.js';
 import { registerSitemapRoute } from './sitemap.js';
 import {
   resolveAllowedOrigins,
@@ -215,6 +216,20 @@ app.post('/api/db/query', async (req, res) => {
     }
 
     const db = getServerSupabase();
+
+    // Online appointment on/off: a doctor who turned it off must not
+    // receive new patient bookings, even if the booking page is bypassed
+    // and the gateway is called directly. Staff tokens (doctor/assistant
+    // manual serials) and edits of existing bookings are unaffected.
+    if (isMutation) {
+      const bookingCheck = await checkOnlineBookingAllowed({ table, operations, claims, db });
+      if (!bookingCheck.allowed) {
+        return res.status(403).json({
+          data: null,
+          error: { message: bookingCheck.notice, code: 'online_appointment_closed' }
+        });
+      }
+    }
 
     // Ownership check for by-id mutations the pure predicate cannot scope:
     // doctor/assistant deleting a prescription or changing an appointment

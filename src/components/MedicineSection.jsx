@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useTransition } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useTransition } from 'react';
 import { 
   Pill, Plus, Trash2, Search, ArrowUp, ArrowDown, Sparkles, 
   Coffee, HelpCircle, Check, X, Layers, Clock, Database, Loader2, History,
@@ -23,6 +23,16 @@ import {
 } from '../lib/supabase';
 import { searchMedicinesOffline } from '../lib/offlineSync';
 import { StackedFraction, renderWithFractions } from './StackedFraction';
+import {
+  FAVORITE_ORDER_ALPHA,
+  FAVORITE_ORDER_MANUAL,
+  favoriteKey,
+  sortFavoritesAlphabetically,
+  normalizeFavoriteOrderMode,
+  resolveFavoriteOrder,
+  moveFavorite,
+  insertFavorite
+} from '../lib/favoriteMedicines';
 
 const RECENT_MEDICINES_KEY = 'amar_rx_recent_medicines';
 
@@ -1487,9 +1497,16 @@ export const MedicineSection = ({
             try { localStorage.setItem(`amar_rx_saline_rates_${userPhone}`, JSON.stringify(cloudPresets.salineRates)); } catch (e) {}
           }
           if (Array.isArray(cloudPresets.favoriteMedicines)) {
-            const limited = cloudPresets.favoriteMedicines.slice(0, 20);
+            const mode = normalizeFavoriteOrderMode(cloudPresets.favoriteMedicinesOrderMode);
+            const limited = resolveFavoriteOrder(
+              cloudPresets.favoriteMedicines.slice(0, 20), mode
+            );
+            setFavoriteOrderMode(mode);
             setFavoriteMedicines(limited);
-            try { localStorage.setItem(`amar_rx_favorite_medicines_${userPhone}`, JSON.stringify(limited)); } catch (e) {}
+            try {
+              localStorage.setItem(`amar_rx_favorite_medicines_${userPhone}`, JSON.stringify(limited));
+              localStorage.setItem(`amar_rx_favorite_medicines_order_${userPhone}`, mode);
+            } catch (e) {}
           }
         }
       }).catch(() => {});
@@ -1565,26 +1582,147 @@ export const MedicineSection = ({
   };
 
   // Favorite Medicines (Limited to 20 items, synced to Supabase cloud)
+  // Order: alphabetical by default; once the doctor drags chips into
+  // their own order the mode becomes 'manual' and that order persists
+  // (localStorage + cloud presets) until the A-Z button is pressed.
   const FAVORITE_MEDICINES_KEY = `amar_rx_favorite_medicines_${userPhone}`;
+  const FAVORITE_ORDER_KEY = `amar_rx_favorite_medicines_order_${userPhone}`;
   const MAX_FAVORITE_MEDICINES = 20;
 
-  const [favoriteMedicines, setFavoriteMedicines] = useState(() => {
+  const loadFavoritesLocal = () => {
     try {
+      const mode = normalizeFavoriteOrderMode(localStorage.getItem(FAVORITE_ORDER_KEY));
       const saved = localStorage.getItem(FAVORITE_MEDICINES_KEY);
-      return saved ? JSON.parse(saved).slice(0, MAX_FAVORITE_MEDICINES) : [];
+      const list = saved ? JSON.parse(saved).slice(0, MAX_FAVORITE_MEDICINES) : [];
+      return { mode, list: resolveFavoriteOrder(list, mode) };
     } catch (e) {
-      return [];
+      return { mode: FAVORITE_ORDER_ALPHA, list: [] };
     }
-  });
+  };
+
+  const [favoriteOrderMode, setFavoriteOrderMode] = useState(
+    () => loadFavoritesLocal().mode
+  );
+  const [favoriteMedicines, setFavoriteMedicines] = useState(
+    () => loadFavoritesLocal().list
+  );
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(FAVORITE_MEDICINES_KEY);
-      setFavoriteMedicines(saved ? JSON.parse(saved).slice(0, MAX_FAVORITE_MEDICINES) : []);
-    } catch (e) {
-      setFavoriteMedicines([]);
-    }
+    const { mode, list } = loadFavoritesLocal();
+    setFavoriteOrderMode(mode);
+    setFavoriteMedicines(list);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [FAVORITE_MEDICINES_KEY]);
+
+  const persistFavorites = (next, mode) => {
+    try {
+      localStorage.setItem(FAVORITE_MEDICINES_KEY, JSON.stringify(next));
+      localStorage.setItem(FAVORITE_ORDER_KEY, mode);
+    } catch (e) {}
+    if (userPhone && userPhone !== 'default') {
+      saveDoctorPresetsToCloud(userPhone, {
+        favoriteMedicines: next,
+        favoriteMedicinesOrderMode: mode
+      });
+    }
+  };
+
+  const handleSortFavoritesAZ = () => {
+    const sorted = sortFavoritesAlphabetically(favoriteMedicines);
+    setFavoriteOrderMode(FAVORITE_ORDER_ALPHA);
+    setFavoriteMedicines(sorted);
+    persistFavorites(sorted, FAVORITE_ORDER_ALPHA);
+  };
+
+  // --- Drag to reorder favorite chips (mouse + touch) ---
+  // Pointer events on the grip handle; the dragged chip follows the
+  // pointer with a transform (no layout thrash), siblings glide to
+  // their new slots via a FLIP animation, and the final order is
+  // saved once on release.
+  const [favDrag, setFavDrag] = useState(null); // { key, dx, dy }
+  const favDragRef = useRef(null);
+  const favChipRefs = useRef(new Map());
+  const favFlipRectsRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const prevRects = favFlipRectsRef.current;
+    if (!prevRects) return;
+    favFlipRectsRef.current = null;
+    favChipRefs.current.forEach((el, key) => {
+      if (!el || key === favDragRef.current?.key) return;
+      const prev = prevRects.get(key);
+      if (!prev) return;
+      const rect = el.getBoundingClientRect();
+      const dx = prev.left - rect.left;
+      const dy = prev.top - rect.top;
+      if (!dx && !dy) return;
+      el.style.transition = 'none';
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+      requestAnimationFrame(() => {
+        el.style.transition = 'transform 180ms cubic-bezier(0.2, 0, 0, 1)';
+        el.style.transform = '';
+      });
+    });
+  }, [favoriteMedicines]);
+
+  const handleFavDragStart = (e, medItem) => {
+    if (favoriteMedicines.length < 2) return;
+    e.preventDefault();
+    const key = favoriteKey(medItem);
+    favDragRef.current = {
+      key,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false
+    };
+    setFavDrag({ key, dx: 0, dy: 0 });
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handleFavDragMove = (e) => {
+    const drag = favDragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    setFavDrag({ key: drag.key, dx, dy });
+
+    // Which chip is the pointer over? Reorder live so siblings make room.
+    const fromIndex = favoriteMedicines.findIndex((f) => favoriteKey(f) === drag.key);
+    if (fromIndex < 0) return;
+    let toIndex = fromIndex;
+    favoriteMedicines.forEach((f, i) => {
+      if (i === fromIndex) return;
+      const el = favChipRefs.current.get(favoriteKey(f));
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        toIndex = i;
+      }
+    });
+    if (toIndex !== fromIndex) {
+      const rects = new Map();
+      favChipRefs.current.forEach((el, key) => {
+        if (el) rects.set(key, el.getBoundingClientRect());
+      });
+      favFlipRectsRef.current = rects;
+      setFavoriteMedicines((prev) => {
+        const from = prev.findIndex((f) => favoriteKey(f) === drag.key);
+        return from < 0 ? prev : moveFavorite(prev, from, toIndex);
+      });
+    }
+  };
+
+  const handleFavDragEnd = () => {
+    const drag = favDragRef.current;
+    favDragRef.current = null;
+    setFavDrag(null);
+    if (drag?.moved) {
+      // Manual order from now on — keep it across reloads/devices.
+      setFavoriteOrderMode(FAVORITE_ORDER_MANUAL);
+      persistFavorites(favoriteMedicines, FAVORITE_ORDER_MANUAL);
+    }
+  };
 
   const isMedicineFavorited = (item) => {
     const b = (item.brandName || '').trim().toLowerCase();
@@ -1630,16 +1768,11 @@ export const MedicineSection = ({
         dosage: item.defaultDosage || item.dosage || '1+0+1',
         unit: item.defaultUnit || item.unit || ''
       };
-      next = [...favoriteMedicines, entry];
+      next = insertFavorite(favoriteMedicines, entry, favoriteOrderMode);
     }
 
     setFavoriteMedicines(next);
-    try {
-      localStorage.setItem(FAVORITE_MEDICINES_KEY, JSON.stringify(next));
-    } catch (e) {}
-    if (userPhone && userPhone !== 'default') {
-      saveDoctorPresetsToCloud(userPhone, { favoriteMedicines: next });
-    }
+    persistFavorites(next, favoriteOrderMode);
   };
 
   // Supabase search states
@@ -2371,21 +2504,36 @@ export const MedicineSection = ({
             <span>Favorite Medicines ({favoriteMedicines.length}/{MAX_FAVORITE_MEDICINES}):</span>
           </span>
           {favoriteMedicines.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!window.confirm('সব ফেভারিট মেডিসিন মুছে ফেলতে চান?')) return;
-                setFavoriteMedicines([]);
-                try { localStorage.removeItem(FAVORITE_MEDICINES_KEY); } catch (e) {}
-                if (userPhone && userPhone !== 'default') {
-                  saveDoctorPresetsToCloud(userPhone, { favoriteMedicines: [] });
-                }
-              }}
-              className="text-[10px] text-slate-500 hover:text-rose-600 font-semibold underline cursor-pointer"
-              title="Clear all favorite medicines"
-            >
-              Clear All
-            </button>
+            <span className="flex items-center gap-2">
+              <span className="text-[10px] text-slate-400 font-normal hidden sm:inline">
+                Drag to reorder
+              </span>
+              <button
+                type="button"
+                onClick={handleSortFavoritesAZ}
+                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border cursor-pointer transition-colors ${
+                  favoriteOrderMode === FAVORITE_ORDER_ALPHA
+                    ? 'bg-teal-700 text-white border-teal-800'
+                    : 'bg-white text-slate-600 border-slate-300 hover:border-teal-400 hover:text-teal-800'
+                }`}
+                title="Sort favorites alphabetically (A-Z)"
+              >
+                A-Z
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm('Clear all favorite medicines?')) return;
+                  setFavoriteMedicines([]);
+                  setFavoriteOrderMode(FAVORITE_ORDER_ALPHA);
+                  persistFavorites([], FAVORITE_ORDER_ALPHA);
+                }}
+                className="text-[10px] text-slate-500 hover:text-rose-600 font-semibold underline cursor-pointer"
+                title="Clear all favorite medicines"
+              >
+                Clear All
+              </button>
+            </span>
           )}
         </div>
         {favoriteMedicines.length === 0 ? (
@@ -2394,20 +2542,48 @@ export const MedicineSection = ({
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
-            {favoriteMedicines.map((medItem, idx) => {
-              const isAdded = medicines.some(m => 
+            {favoriteMedicines.map((medItem) => {
+              const isAdded = medicines.some(m =>
                 (m.brandName || '').toLowerCase() === (medItem.brandName || '').toLowerCase() &&
                 m.type === medItem.type
               );
+              const favKey = favoriteKey(medItem);
+              const isDragging = favDrag?.key === favKey;
               return (
                 <div
-                  key={idx}
-                  className={`rounded-lg text-xs font-semibold transition-all border flex items-center overflow-hidden ${
-                    isAdded
-                      ? 'bg-teal-700 text-white border-teal-800 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300 shadow-2xs'
+                  key={favKey}
+                  ref={(el) => {
+                    if (el) favChipRefs.current.set(favKey, el);
+                    else favChipRefs.current.delete(favKey);
+                  }}
+                  style={isDragging ? {
+                    transform: `translate(${favDrag.dx}px, ${favDrag.dy}px) scale(1.06)`,
+                    zIndex: 50,
+                    position: 'relative',
+                    pointerEvents: 'none'
+                  } : undefined}
+                  className={`rounded-lg text-xs font-semibold border flex items-center overflow-hidden ${
+                    isDragging
+                      ? 'shadow-lg ring-2 ring-amber-400 bg-amber-50 text-slate-800 border-amber-300'
+                      : isAdded
+                        ? 'bg-teal-700 text-white border-teal-800 shadow-2xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300 shadow-2xs'
                   }`}
                 >
+                  <span
+                    role="button"
+                    aria-label={`Drag to reorder ${medItem.brandName}`}
+                    title="Drag to reorder"
+                    onPointerDown={(e) => handleFavDragStart(e, medItem)}
+                    onPointerMove={handleFavDragMove}
+                    onPointerUp={handleFavDragEnd}
+                    onPointerCancel={handleFavDragEnd}
+                    className={`pl-1 pr-0.5 py-1 cursor-grab active:cursor-grabbing touch-none select-none ${
+                      isAdded && !isDragging ? 'text-teal-200' : 'text-slate-300 hover:text-amber-600'
+                    }`}
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                  </span>
                   <button
                     type="button"
                     onClick={() => {

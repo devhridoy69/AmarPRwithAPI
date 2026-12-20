@@ -1,4 +1,5 @@
-import { supabase, fetchDoctorProfileFromCloud, fetchChamberProfilesFromCloud } from './supabase';
+import { supabase, fetchDoctorProfileFromCloud, fetchChamberProfilesFromCloud, fetchAppointmentSettingFromCloud } from './supabase';
+import { appointmentClosedNotice } from './appointmentSettings';
 import { setAuthToken, authHeaders } from './authToken';
 
 // Table name in Supabase
@@ -124,14 +125,17 @@ export async function fetchDoctorInfoForAssistant(doctorPhone) {
   let baseUser = null;
   let cloudProfile = null;
   let cloudChambers = null;
+  let appointmentSetting = null;
 
   // 1. Fetch from Supabase in parallel
   try {
-    const [userRes, profileRes, chambersRes] = await Promise.all([
+    const [userRes, profileRes, chambersRes, appointmentSettingRes] = await Promise.all([
       supabase.from('doctor_users').select('*').eq('phone', phone).maybeSingle(),
       fetchDoctorProfileFromCloud(phone),
-      fetchChamberProfilesFromCloud(phone)
+      fetchChamberProfilesFromCloud(phone),
+      fetchAppointmentSettingFromCloud(phone)
     ]);
+    appointmentSetting = appointmentSettingRes;
 
     if (!userRes?.error && userRes?.data) {
       baseUser = userRes.data;
@@ -256,6 +260,8 @@ export async function fetchDoctorInfoForAssistant(doctorPhone) {
       localDoc?.hospital ||
       srcUser?.full_data?.hospital ||
       '',
+    onlineAppointmentEnabled: appointmentSetting ? appointmentSetting.enabled : true,
+    onlineAppointmentNotice: appointmentSetting ? appointmentSetting.notice : '',
     assistantPin:
       srcUser?.full_data?.assistant_pin ||
       localStorage.getItem(getPinKey(phone)) ||
@@ -462,6 +468,20 @@ export async function saveAppointmentToCloud(doctorPhone, apptData) {
   const bookingSource = apptData.bookingSource || 'assistant';
   const isOnlineBooking = bookingSource === 'online';
 
+  // Online appointment turned off by the doctor: refuse before writing
+  // anything, with the doctor's notice as the error message. The server
+  // gateway enforces the same rule; this check keeps the patient from
+  // seeing a fake serial token when the write would be rejected.
+  // Assistant/doctor manual serials are never blocked.
+  if (isOnlineBooking) {
+    const setting = await fetchAppointmentSettingFromCloud(phone);
+    if (!setting.enabled) {
+      const err = new Error(appointmentClosedNotice(setting));
+      err.code = 'online_appointment_closed';
+      throw err;
+    }
+  }
+
   // Compute next serial number for this date so bookings never collide.
   // Public online booking fetches serial numbers ONLY (no other patients'
   // names/phones reach the visitor's browser); assistant/doctor flows keep
@@ -548,15 +568,22 @@ export async function saveAppointmentToCloud(doctorPhone, apptData) {
       notes: cleanRecord.notes
     };
 
-    await supabase
+    const { error: apptError } = await supabase
       .from(APPT_TABLE)
       .upsert(payload, { onConflict: 'id' });
-  } catch (err) {}
+    if (isOnlineBooking && apptError?.code === 'online_appointment_closed') {
+      const err = new Error(apptError.message);
+      err.code = 'online_appointment_closed';
+      throw err;
+    }
+  } catch (err) {
+    if (err?.code === 'online_appointment_closed') throw err;
+  }
 
   // 3. Always sync full record to prescriptions table so bookingSource & visitFee are preserved across all devices
   try {
     const fallbackId = `appt_${phone}_${dateStr}_${id}`;
-    await supabase
+    const { error: fallbackError } = await supabase
       .from('prescriptions')
       .upsert({
         id: fallbackId,
@@ -564,7 +591,14 @@ export async function saveAppointmentToCloud(doctorPhone, apptData) {
         date: dateStr,
         patient_name: cleanRecord.patientName
       }, { onConflict: 'id' });
-  } catch (e) {}
+    if (isOnlineBooking && fallbackError?.code === 'online_appointment_closed') {
+      const err = new Error(fallbackError.message);
+      err.code = 'online_appointment_closed';
+      throw err;
+    }
+  } catch (e) {
+    if (e?.code === 'online_appointment_closed') throw e;
+  }
 
   // Trigger custom window event for instant in-tab sync
   if (typeof window !== 'undefined') {

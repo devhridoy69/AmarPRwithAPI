@@ -29,6 +29,12 @@ import {
   deleteAppointmentFromCloud, 
   getTodayDateString 
 } from '../lib/assistantSync';
+import {
+  isPendingOnlineBooking,
+  planCollectVisit,
+  afterCollectAction,
+  paidBadgeLabel
+} from '../lib/collectVisit';
 
 // Assistant portal UI language (EN default, BN optional, persisted)
 const ASSISTANT_LANG_KEY = 'amar_rx_assistant_lang';
@@ -108,6 +114,9 @@ const ASSISTANT_STRINGS = {
     copyOnlineLink: 'Copy Online Serial Link',
     noOnlineBooking: 'There are no online serial bookings right now.',
     collectVisit: 'Collect Visit',
+    collectAndPrint: 'Collect & Print',
+    visitCollectedPaid: 'Visit collected — PAID',
+    alreadyCollected: 'This visit fee is already collected.',
     viewTodaySerial: 'View in today\'s serial',
     viewDateList: 'View in {date} list',
     advanceForm: 'Advance Patient Booking Form',
@@ -269,7 +278,10 @@ const ASSISTANT_STRINGS = {
     linkCopied: 'লিংক কপি হয়েছে!',
     copyOnlineLink: 'অনলাইন সিরিয়াল লিংক কপি করুন',
     noOnlineBooking: 'বর্তমানে কোনো অনলাইন সিরিয়াল বুকিং নেই।',
-    collectVisit: 'ভিজিট ফি নিন',
+    collectVisit: 'Collect Visit',
+    collectAndPrint: 'Collect & Print',
+    visitCollectedPaid: 'Visit collected — PAID',
+    alreadyCollected: 'This visit fee is already collected.',
     viewTodaySerial: 'আজকের সিরিয়ালে দেখুন',
     viewDateList: '{date} তারিখের তালিকায় দেখুন',
     advanceForm: 'অগ্রিম রোগী বুকিং ফর্ম',
@@ -521,6 +533,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [tokenSlipPatient, setTokenSlipPatient] = useState(null);
+  // After a Collect Visit: auto-open print, then (today's bookings)
+  // move to Today's Serial. Holds { goToTodaySerial } while pending.
+  const afterCollectRef = useRef(null);
+  const [autoPrintSlip, setAutoPrintSlip] = useState(false);
   const [thermalFontId, setThermalFontId] = useState(() => {
     try {
       return localStorage.getItem(THERMAL_FONT_STORAGE_KEY) || 'kalpurush';
@@ -819,14 +835,65 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     loadQueueData(session.doctorPhone, targetDate);
   };
 
-  // Save edited patient details
+  // Close the token slip; after a Collect Visit this also moves to
+  // Today's Serial when the booking is for today.
+  const closeTokenSlip = () => {
+    setTokenSlipPatient(null);
+    setAutoPrintSlip(false);
+    const pending = afterCollectRef.current;
+    afterCollectRef.current = null;
+    if (pending?.goToTodaySerial) {
+      setActiveTab('queue');
+      loadQueueData(session.doctorPhone, todayStr);
+    }
+  };
+
+  // Auto-open the print dialog right after a Collect Visit, and move
+  // on when the dialog closes (printed or cancelled — the visit fee
+  // stays collected either way).
+  useEffect(() => {
+    if (!tokenSlipPatient || !autoPrintSlip) return;
+    const timer = setTimeout(() => window.print(), 400);
+    const onAfterPrint = () => closeTokenSlip();
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('afterprint', onAfterPrint);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tokenSlipPatient, autoPrintSlip]);
+
+  // Save edited patient details. When opened via Collect Visit on an
+  // online booking, saving collects the visit fee (marks PAID), then
+  // auto-opens the token slip print option; after printing, today's
+  // bookings land in Today's Serial.
   const handleSaveEditPatient = async (e) => {
     e.preventDefault();
-    if (!editingPatient || !editingPatient.patientName?.trim()) return;
+    if (!editingPatient || !editingPatient.patientName?.trim() || isSavingEdit) return;
+
+    const isCollect = Boolean(editingPatient._collectOnline);
+    let paymentPatch = {
+      paymentStatus: editingPatient.paymentStatus || 'paid',
+      visitFee: editingPatient.paymentStatus === 'free' ? '0' : String(editingPatient.visitFee || '').trim()
+    };
+    if (isCollect) {
+      // Double-collect guard: re-check the freshest list copy.
+      const fresh = [...upcomingOnlineList, ...todayQueue, ...apptList]
+        .find((item) => item.id === editingPatient.id) || editingPatient;
+      const plan = planCollectVisit(fresh, paymentPatch);
+      if (!plan.ok) {
+        setSuccessToast(plan.alreadyCollected ? t('alreadyCollected') : plan.error);
+        setTimeout(() => setSuccessToast(''), 3500);
+        if (plan.alreadyCollected) setEditingPatient(null);
+        return;
+      }
+      paymentPatch = plan.patch;
+    }
+
     setIsSavingEdit(true);
     try {
       const targetDate = editingPatient.appointmentDate || (activeTab === 'appointments' ? selectedApptDate : todayStr);
-      await updateAppointmentInCloud(editingPatient.id, {
+      const updatedFields = {
         patientName: editingPatient.patientName.trim(),
         age: String(editingPatient.age || '').trim(),
         ageUnit: editingPatient.ageUnit || 'Y',
@@ -834,14 +901,36 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
         phone: String(editingPatient.phone || '').trim(),
         weight: String(editingPatient.weight || '').trim(),
         bp: String(editingPatient.bp || '').trim(),
-        paymentStatus: editingPatient.paymentStatus || 'paid',
-        visitFee: editingPatient.paymentStatus === 'free' ? '0' : String(editingPatient.visitFee || '').trim(),
+        paymentStatus: paymentPatch.paymentStatus,
+        visitFee: paymentPatch.visitFee,
         notes: String(editingPatient.notes || '').trim()
-      }, session.doctorPhone, targetDate);
+      };
+      await updateAppointmentInCloud(editingPatient.id, updatedFields, session.doctorPhone, targetDate);
+      const collectedPatient = { ...editingPatient, ...updatedFields };
+      delete collectedPatient._collectOnline;
       setEditingPatient(null);
-      setSuccessToast(t('patientUpdated'));
-      setTimeout(() => setSuccessToast(''), 3500);
-      loadQueueData(session.doctorPhone, targetDate);
+
+      if (isCollect) {
+        // Show PAID immediately in every list (collection counts the
+        // recorded fee once — see Dashboard collection matching).
+        const markPaid = (list) => list.map((item) =>
+          item.id === collectedPatient.id ? { ...item, ...paymentPatch } : item
+        );
+        setUpcomingOnlineList(markPaid);
+        setTodayQueue(markPaid);
+        setApptList(markPaid);
+        setSuccessToast(`${t('visitCollectedPaid')}${paymentPatch.paymentStatus === 'paid' ? ` ৳${paymentPatch.visitFee}` : ''}`);
+        setTimeout(() => setSuccessToast(''), 4000);
+        const action = afterCollectAction(collectedPatient, todayStr);
+        afterCollectRef.current = action;
+        setTokenSlipPatient(collectedPatient);
+        setAutoPrintSlip(action.showPrintSlip);
+        loadQueueData(session.doctorPhone, targetDate);
+      } else {
+        setSuccessToast(t('patientUpdated'));
+        setTimeout(() => setSuccessToast(''), 3500);
+        loadQueueData(session.doctorPhone, targetDate);
+      }
     } finally {
       setIsSavingEdit(false);
     }
@@ -854,10 +943,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
   // Filtered Queue list
   // Online bookings stay in the Advance/Online tab until the visit fee is collected
-  const isPendingOnline = (item) =>
-    (item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')) &&
-    item.paymentStatus !== 'free' &&
-    !(Number(item.visitFee) > 0);
+  const isPendingOnline = (item) => isPendingOnlineBooking(item);
   const queueList = useMemo(() => todayQueue.filter(i => !isPendingOnline(i)), [todayQueue]);
   const currentList = activeTab === 'appointments' ? apptList : queueList;
   const filteredList = useMemo(() => {
@@ -1786,7 +1872,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                         key={item.id}
                         onClick={() => {
                           if (isPendingOnline(item)) {
-                            setEditingPatient({ ...item, paymentStatus: 'paid', visitFee: '' });
+                            setEditingPatient({
+                              ...item,
+                              paymentStatus: 'paid',
+                              visitFee: item.chamberFee || '',
+                              _collectOnline: true
+                            });
                           } else if (isTodayItem) {
                             setActiveTab('queue');
                           } else {
@@ -1808,11 +1899,15 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                           </div>
                         </div>
                         <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono shrink-0 ${
-                          isTodayItem
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                            : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                          !isPendingOnline(item) && paidBadgeLabel(item)
+                            ? 'bg-emerald-600 text-white border border-emerald-700'
+                            : isTodayItem
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
                         }`}>
-                          {isPendingOnline(item) ? t('collectVisit') : (isTodayItem ? t('todayBtn') : item.appointmentDate)}
+                          {isPendingOnline(item)
+                            ? t('collectVisit')
+                            : paidBadgeLabel(item) || (isTodayItem ? t('todayBtn') : item.appointmentDate)}
                         </span>
                       </div>
                     );
@@ -2462,7 +2557,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   disabled={isSavingEdit}
                   className="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-xl text-xs cursor-pointer disabled:opacity-50"
                 >
-                  {isSavingEdit ? t('saving') : t('saveChanges')}
+                  {isSavingEdit ? t('saving') : (editingPatient._collectOnline ? t('collectAndPrint') : t('saveChanges'))}
                 </button>
               </div>
             </form>
@@ -2562,7 +2657,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 </div>
                 <button
                   type="button"
-                  onClick={() => setTokenSlipPatient(null)}
+                  onClick={closeTokenSlip}
                   className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" />
@@ -2682,6 +2777,14 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                   </div>
                 </div>
 
+                {paidBadgeLabel(tokenSlipPatient) && (
+                  <div className="mt-2">
+                    <span className="inline-block px-3 py-1 border-2 border-black rounded-md text-xs font-black tracking-widest">
+                      {paidBadgeLabel(tokenSlipPatient)}
+                    </span>
+                  </div>
+                )}
+
                 {/* Divider 4 */}
                 <div className="border-t border-black my-2.5" />
 
@@ -2720,10 +2823,10 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
               <div className="no-print mt-3.5 flex items-center justify-center gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setTokenSlipPatient(null)}
+                  onClick={closeTokenSlip}
                   className="px-4 py-2 bg-white hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-colors cursor-pointer"
                 >
-                  {t('back')}
+                  {autoPrintSlip && tokenSlipPatient.appointmentDate === todayStr ? t('todaySerial') : t('back')}
                 </button>
                 <button
                   type="button"

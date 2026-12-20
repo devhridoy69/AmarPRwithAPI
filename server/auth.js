@@ -158,7 +158,8 @@ export const PUBLIC_SYS_ROWS = new Set([
   'sys_landing_doctors',
   'sys_landing_pricing',
   'sys_doctor_profiles',
-  'sys_doctor_chambers'
+  'sys_doctor_chambers',
+  'sys_doctor_appointment_settings'
 ]);
 
 // Shared per-doctor config maps (templates/defaults/usage/...). NOTE: each
@@ -174,7 +175,8 @@ const DOCTOR_SHARED_SYS_ROWS = new Set([
   'sys_doctor_presets',
   'sys_doctor_print_settings',
   'sys_doctor_usage',
-  'sys_doctor_templates'
+  'sys_doctor_templates',
+  'sys_doctor_appointment_settings'
 ]);
 
 const DOCTOR_READ_SYS_ROWS = new Set([

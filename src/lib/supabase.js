@@ -1,5 +1,9 @@
 import { createApiClient } from './apiClient';
 import { setAuthToken } from './authToken';
+import {
+  APPOINTMENT_SETTINGS_ROW,
+  normalizeAppointmentSetting
+} from './appointmentSettings';
 
 // All database requests go securely through /api/db/query (zero Supabase keys in browser)
 export const supabase = createApiClient();
@@ -963,6 +967,69 @@ export async function saveChamberProfilesToCloud(phone, chambers) {
     return true;
   } catch (e) {
     console.warn('Save sys_doctor_chambers notice:', e);
+    return false;
+  }
+}
+
+/**
+ * Online Appointment On/Off Setting Cloud Synchronization:
+ * One shared row `sys_doctor_appointment_settings` holding a map of
+ * { [doctorPhone]: { enabled, notice } }. Default ON for doctors with
+ * no entry. Kept out of the doctor profile so chamber switching (which
+ * replaces the profile object) can never reset it.
+ */
+export async function fetchAppointmentSettingFromCloud(phone) {
+  if (!phone) return normalizeAppointmentSetting(null);
+  const cleanPhone = String(phone).trim().replace(/\s+/g, '');
+  try {
+    const { data, error } = await supabase
+      .from('prescriptions')
+      .select('full_data')
+      .eq('id', APPOINTMENT_SETTINGS_ROW)
+      .maybeSingle();
+
+    if (!error && data && data.full_data) {
+      return normalizeAppointmentSetting(data.full_data[cleanPhone]);
+    }
+  } catch (e) {
+    console.warn('Fetch sys_doctor_appointment_settings notice:', e);
+  }
+  return normalizeAppointmentSetting(null);
+}
+
+export async function saveAppointmentSettingToCloud(phone, setting) {
+  if (!phone) return false;
+  const cleanPhone = String(phone).trim().replace(/\s+/g, '');
+  try {
+    let cloudMap = {};
+    const { data, error } = await supabase
+      .from('prescriptions')
+      .select('full_data')
+      .eq('id', APPOINTMENT_SETTINGS_ROW)
+      .maybeSingle();
+    if (error) return false;
+    if (data && data.full_data && typeof data.full_data === 'object') {
+      cloudMap = data.full_data;
+    }
+
+    const payload = {
+      id: APPOINTMENT_SETTINGS_ROW,
+      date: new Date().toISOString().split('T')[0],
+      full_data: {
+        ...cloudMap,
+        [cleanPhone]: {
+          ...normalizeAppointmentSetting(setting),
+          updatedAt: new Date().toISOString()
+        }
+      }
+    };
+
+    const { error: upsertError } = await supabase
+      .from('prescriptions')
+      .upsert(payload, { onConflict: 'id' });
+    return !upsertError;
+  } catch (e) {
+    console.warn('Save sys_doctor_appointment_settings notice:', e);
     return false;
   }
 }

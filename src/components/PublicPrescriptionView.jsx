@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Download, Printer, FileText, CheckCircle2, AlertCircle, 
   ArrowLeft, ShieldCheck, Share2, Loader2, Check, CalendarPlus,
-  User, Phone, Calendar, Clock, Building2, Stethoscope
+  User, Phone, Calendar, Clock, Building2, Stethoscope, CalendarX2
 } from 'lucide-react';
 // html2canvas + jsPDF are dynamically imported in the download handler
 // below so patients opening a QR/booking link don't download ~500KB of
 // PDF libraries unless they actually tap Download PDF.
-import { fetchSinglePrescriptionForPublic, fetchChamberProfilesFromCloud } from '../lib/supabase';
+import { fetchSinglePrescriptionForPublic, fetchChamberProfilesFromCloud, fetchAppointmentSettingFromCloud } from '../lib/supabase';
+import { appointmentClosedNotice } from '../lib/appointmentSettings';
 import { 
   fetchDoctorInfoForAssistant, 
   saveAppointmentToCloud, 
@@ -67,6 +68,9 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bo
   // Patient's chosen booking date (one of the chamber date options).
   // '' = not chosen yet -> first option (today/next chamber day) is used.
   const [selectedDateStr, setSelectedDateStr] = useState('');
+  // Online appointment on/off setting for this doctor. null = still
+  // loading (booking form waits), otherwise { enabled, notice }.
+  const [appointmentSetting, setAppointmentSetting] = useState(null);
 
   useEffect(() => {
     async function loadData() {
@@ -169,6 +173,31 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bo
     })();
     return () => { alive = false; };
   }, [resolvedBookPhone, prescription, directDoctorInfo, bookChamberId]);
+
+  // Load the doctor's online appointment on/off setting. When off, the
+  // appointment tab shows the doctor's notice instead of the form.
+  useEffect(() => {
+    const phone = cleanPhone(
+      resolvedBookPhone ||
+      prescription?.doctorPhone ||
+      prescription?.doctor_phone ||
+      directDoctorInfo?.phone ||
+      ''
+    );
+    if (!phone) return;
+    if (directDoctorInfo && typeof directDoctorInfo.onlineAppointmentEnabled === 'boolean') {
+      setAppointmentSetting({
+        enabled: directDoctorInfo.onlineAppointmentEnabled,
+        notice: directDoctorInfo.onlineAppointmentNotice || ''
+      });
+      return;
+    }
+    let alive = true;
+    fetchAppointmentSettingFromCloud(phone).then((setting) => {
+      if (alive) setAppointmentSetting(setting);
+    });
+    return () => { alive = false; };
+  }, [resolvedBookPhone, prescription, directDoctorInfo]);
 
   // Direct High-Resolution PDF Download to Phone/PC Storage
   const handleDownloadDirectPDF = async () => {
@@ -405,7 +434,12 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bo
       });
     } catch (err) {
       console.error('Online booking error:', err);
-      setApptError('সিরিয়াল বুক করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      if (err?.code === 'online_appointment_closed') {
+        setAppointmentSetting({ enabled: false, notice: err.message || '' });
+        setApptError('');
+      } else {
+        setApptError('সিরিয়াল বুক করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      }
     } finally {
       setApptSubmitting(false);
     }
@@ -613,8 +647,35 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bo
               )}
             </div>
 
-            {/* Confirmed Digital Serial Token OR Booking Form */}
-            {bookedToken ? (
+            {/* Online appointment closed notice OR confirmed token OR form */}
+            {appointmentSetting && !appointmentSetting.enabled ? (
+              <div className="bg-white rounded-3xl shadow-md border border-amber-200 p-6 sm:p-8 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                  <CalendarX2 className="w-6 h-6" />
+                </div>
+                <h2 className="text-base font-black text-slate-900">Online Appointment Closed</h2>
+                <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                  {appointmentClosedNotice(appointmentSetting)}
+                </p>
+                {doctor.chamberName && (
+                  <p className="text-xs font-bold text-slate-500">{doctor.chamberName}</p>
+                )}
+                {rxId && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveMode('rx')}
+                    className="px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    Back to Prescription
+                  </button>
+                )}
+              </div>
+            ) : !appointmentSetting ? (
+              <div className="bg-white rounded-3xl shadow-md border border-slate-200 p-8 text-center">
+                <Loader2 className="w-6 h-6 text-teal-600 animate-spin mx-auto mb-2" />
+                <p className="text-xs font-semibold text-slate-500">Loading appointment...</p>
+              </div>
+            ) : bookedToken ? (
               <div className="bg-white rounded-3xl shadow-xl border-2 border-emerald-500 p-6 text-center space-y-4">
                 <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-7 h-7" />
