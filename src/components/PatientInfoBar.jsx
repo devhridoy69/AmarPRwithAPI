@@ -1,6 +1,6 @@
 import React from 'react';
 import { User, Calendar, Hash, HeartPulse, Scale, RefreshCw, Phone } from 'lucide-react';
-import { isOnlineBooking } from '../lib/collectVisit';
+import { activeQueuePatients, nextWaitingPatient, queueChipLabel } from '../lib/queuePatient';
 
 export const PatientInfoBar = ({ 
   patient, 
@@ -16,14 +16,15 @@ export const PatientInfoBar = ({
     onChange({ ...patient, [field]: value });
   };
 
-  // Online bookings whose visit fee is not collected yet are not part of the live queue
-  const isPendingOnline = (item) =>
-    isOnlineBooking(item) &&
-    item.paymentStatus !== 'free' &&
-    !(Number(item.visitFee) > 0);
   const isOnlinePatient = patient?.bookingSource === 'online';
-  const activeQueue = queue.filter(item => !isPendingOnline(item));
-  const waitingPatients = activeQueue.filter(item => item.status === 'waiting');
+  // Active = waiting + in_consultation. Selecting a patient loads
+  // them into the form (in_consultation) but does NOT consume the
+  // serial — they stay listed here until the prescription is
+  // saved/printed, including after a page refresh. Online bookings
+  // whose fee is not collected yet stay out of the live queue.
+  const waitingPatients = activeQueuePatients(queue);
+  const activeQueue = waitingPatients;
+  const nextPatient = nextWaitingPatient(queue);
   const nextSerial = waitingPatients.reduce((m, i) => (m === null || Number(i.serialNo) < m ? Number(i.serialNo) : m), null);
 
   return (
@@ -116,25 +117,30 @@ export const PatientInfoBar = ({
                   #{p.serialNo}
                 </span>
                 <span>{p.patientName}</span>
-                {isOnlineBooking(p)
-                  ? <span className="bg-emerald-600 text-white text-[9px] px-1.5 py-0.2 rounded-full font-bold">Online</span>
-                  : p.chamberName && <span className="opacity-70 text-[10px]">🏥 {p.chamberName}</span>}
+                {queueChipLabel(p) && (
+                  <span className="bg-emerald-600 text-white text-[9px] px-1.5 py-0.2 rounded-full font-bold">{queueChipLabel(p)}</span>
+                )}
+                {p.status === 'in_consultation' && (
+                  <span className="bg-teal-100 text-teal-800 text-[9px] px-1.5 py-0.2 rounded-full font-bold">In Chamber</span>
+                )}
                 {p.age && <span className="opacity-70 text-[10px]">({p.age}{p.ageUnit})</span>}
                 {p.bp && <span className="text-rose-600 text-[10px]">BP:{p.bp}</span>}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => onSelectQueuePatient && onSelectQueuePatient(waitingPatients[0])}
-              className="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1"
-              title="Load next waiting patient into prescription"
-            >
-              <span>Next Patient ➔</span>
-            </button>
-          </div>
+          {nextPatient && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => onSelectQueuePatient && onSelectQueuePatient(nextPatient)}
+                className="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1"
+                title="Load next waiting patient into prescription"
+              >
+                <span>Next Patient ➔</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 

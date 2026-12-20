@@ -34,6 +34,11 @@ import { getPlansConfig, getPlanPermissions, normalizePlanId } from './data/plan
 import { DEFAULT_DOCTOR } from './data/defaultDoctor';
 import { cleanVisitingHoursText } from './lib/chamberSchedule';
 import { isOnlineBooking } from './lib/collectVisit';
+import {
+  activeQueueSnapshotKey,
+  buildActiveQueueSnapshot,
+  parseActiveQueueSnapshot
+} from './lib/queuePatient';
 import { PRESCRIPTION_TEMPLATES } from './data/templatesData';
 import { FONT_PAIR_PRESETS } from './data/fontPresets';
 import { 
@@ -233,8 +238,25 @@ export function App() {
     return DEFAULT_DOCTOR;
   });
 
+  // Selected queue patient snapshot: selecting a serial patient only
+  // loads them into the form — the serial is consumed on save/print,
+  // not on select. The snapshot lets a page refresh restore the
+  // patient info (and the active serial link below) instead of an
+  // empty form with the patient missing from the queue list.
+  const [restoredQueueSnapshot] = useState(() => {
+    try {
+      const phone = currentUser?.phone || doctor?.phone || '';
+      return parseActiveQueueSnapshot(
+        localStorage.getItem(activeQueueSnapshotKey(phone)),
+        getTodayDateString()
+      );
+    } catch {
+      return null;
+    }
+  });
+
   // Patient Info State (Default blank for doctor to fill up)
-  const [patient, setPatient] = useState({
+  const [patient, setPatient] = useState(() => ({
     name: '',
     age: '',
     ageUnit: 'Y',
@@ -247,12 +269,20 @@ export function App() {
     phone: '',
     visitFee: '',
     paymentStatus: 'paid',
-    bookingSource: ''
-  });
+    bookingSource: '',
+    ...(restoredQueueSnapshot?.patient || {})
+  }));
 
   // Clinical State (Default blank for doctor to fill up)
   const [complaints, setComplaints] = useState([]);
-  const [vitals, setVitals] = useState({ bp: '', pulse: '', temp: '', weight: '', spo2: '', rbs: '' });
+  const [vitals, setVitals] = useState(() => ({
+    bp: restoredQueueSnapshot?.patient?.bp || '',
+    pulse: '',
+    temp: '',
+    weight: restoredQueueSnapshot?.patient?.weight || '',
+    spo2: '',
+    rbs: ''
+  }));
   const [diagnosis, setDiagnosis] = useState('');
   const [investigations, setInvestigations] = useState([]);
   const [medicines, setMedicines] = useState([]);
@@ -426,11 +456,31 @@ export function App() {
   }, [currentUser?.phone, doctor?.phone]);
 
   // 1-Click Auto Fill: Populate prescription form when doctor selects patient from Assistant Queue
-  const [activeQueuePatientId, setActiveQueuePatientId] = useState(null);
+  const [activeQueuePatientId, setActiveQueuePatientId] = useState(
+    () => restoredQueueSnapshot?.id || null
+  );
+
+  const clearActiveQueueSnapshot = () => {
+    try {
+      localStorage.removeItem(activeQueueSnapshotKey(currentUser?.phone || doctor?.phone || ''));
+    } catch {}
+  };
 
   const handleLoadQueuePatient = (qPatient) => {
     if (!qPatient) return;
     setActiveQueuePatientId(qPatient.id || null);
+    // Snapshot for refresh restore. Selecting another patient
+    // replaces it; the previous patient returns to 'waiting' below
+    // and stays in the queue list.
+    try {
+      const snapshot = buildActiveQueueSnapshot(qPatient, getTodayDateString());
+      if (snapshot) {
+        localStorage.setItem(
+          activeQueueSnapshotKey(currentUser?.phone || doctor?.phone || ''),
+          JSON.stringify(snapshot)
+        );
+      }
+    } catch {}
     setPatient(prev => ({
       ...prev,
       name: qPatient.patientName || prev.name,
@@ -1350,6 +1400,7 @@ export function App() {
 
     setEditingRecordId(null);
     setActiveQueuePatientId(null);
+    clearActiveQueueSnapshot();
     setPatient({
       name: '',
       age: '',
@@ -1419,6 +1470,7 @@ export function App() {
       updateAppointmentStatusInCloud(completedId, 'completed', docPhone, getTodayDateString());
       setTodayQueue(prev => prev.map(item => item.id === completedId ? { ...item, status: 'completed' } : item));
       setActiveQueuePatientId(null);
+      clearActiveQueueSnapshot();
     }
     
     if (!print) {
@@ -1874,7 +1926,7 @@ export function App() {
             onRestoreMainChamber={handleRestoreMainChamber}
             onOpenPricing={() => setIsPricingModalOpen(true)}
             onOpenAssistantModal={() => setIsDoctorAssistantModalOpen(true)}
-            waitingCount={todayQueue.filter(i => i.status === 'waiting').length}
+            waitingCount={todayQueue.filter(i => i.status === 'waiting' || i.status === 'in_consultation').length}
             hasUnreadUpdates={appUpdates.length > 0 && appUpdates[0]?.id !== lastSeenUpdateId}
             onOpenUpdates={() => {
               setIsUpdatesModalOpen(true);

@@ -1,6 +1,7 @@
 import { supabase, fetchDoctorProfileFromCloud, fetchChamberProfilesFromCloud, fetchAppointmentSettingFromCloud } from './supabase';
 import { appointmentClosedNotice } from './appointmentSettings';
 import { setAuthToken, authHeaders } from './authToken';
+import { mergeAppointmentSources, preservedAppointmentFields } from './queuePatient';
 
 // Table name in Supabase
 const APPT_TABLE = 'chamber_appointments';
@@ -371,6 +372,9 @@ export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getToday
           temp: item.temp || '',
           visitFee: item.visit_fee ?? item.visitFee ?? '',
           paymentStatus: item.payment_status ?? item.paymentStatus ?? 'paid',
+          // Dedicated table has no bookingSource column; the notes
+          // carry the online signal ("Online Booking (Chamber)").
+          bookingSource: String(item.notes || '').toLowerCase().includes('online') ? 'online' : 'assistant',
           appointmentDate: item.appointment_date,
           appointmentTime: item.appointment_time || '',
           status: item.status || 'waiting',
@@ -392,7 +396,12 @@ export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getToday
       fetchedAnyCloud = true;
       prescRes.data.forEach(p => {
         if (p?.full_data?.id) {
-          mergedMap.set(p.full_data.id, p.full_data);
+          // Merge, never replace: replacing lost the online signal
+          // when full_data notes/bookingSource had been cleared.
+          mergedMap.set(
+            p.full_data.id,
+            mergeAppointmentSources(mergedMap.get(p.full_data.id), p.full_data)
+          );
         }
       });
     }
@@ -636,18 +645,25 @@ export async function updateAppointmentInCloud(id, updatedFields, doctorPhone, d
 
   let updatedRecord = null;
 
-  // 1. Update local cache
+  // 1. Update local cache. The edit/collect form has no booking
+  // source or chamber fields — blanks there mean "unchanged", so an
+  // online booking keeps its source/chamber/notes through an edit.
   try {
     const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
     const updated = cached.map(item => {
       if (item.id === id) {
-        updatedRecord = { ...item, ...normalizedFields };
+        updatedRecord = {
+          ...item,
+          ...normalizedFields,
+          ...preservedAppointmentFields(item, { ...updatedFields, ...normalizedFields })
+        };
         return updatedRecord;
       }
       return item;
     });
     localStorage.setItem(cacheKey, JSON.stringify(updated));
   } catch (e) {}
+  if (updatedRecord?.notes) normalizedFields.notes = updatedRecord.notes;
 
   // 2. Try dedicated table update
   try {
@@ -678,7 +694,14 @@ export async function updateAppointmentInCloud(id, updatedFields, doctorPhone, d
       .maybeSingle();
 
     const baseData = data?.full_data || updatedRecord || { id, doctorPhone: phone, appointmentDate: dateStr };
-    const merged = { ...baseData, ...normalizedFields };
+    const merged = {
+      ...baseData,
+      ...normalizedFields,
+      ...preservedAppointmentFields(
+        { ...baseData, ...(updatedRecord || {}) },
+        { ...updatedFields, ...normalizedFields }
+      )
+    };
     updatedRecord = merged;
     await supabase
       .from('prescriptions')
@@ -857,8 +880,10 @@ export async function fetchUpcomingAppointmentsFromCloud(doctorPhone) {
     if (!prescRes?.error && Array.isArray(prescRes?.data)) {
       prescRes.data.forEach(p => {
         if (p?.full_data?.id && (p.full_data.appointmentDate || p.date || '') >= today) {
-          const existing = mergedMap.get(p.full_data.id) || {};
-          mergedMap.set(p.full_data.id, { ...existing, ...p.full_data });
+          mergedMap.set(
+            p.full_data.id,
+            mergeAppointmentSources(mergedMap.get(p.full_data.id), p.full_data)
+          );
         }
       });
     }

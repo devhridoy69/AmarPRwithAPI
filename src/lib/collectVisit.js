@@ -9,8 +9,11 @@
 // to Today's Serial when the booking date is today.
 
 export function isOnlineBooking(item) {
+  const source = String(item?.bookingSource || item?.booking_source || item?.source || '')
+    .trim()
+    .toLowerCase();
   return (
-    item?.bookingSource === 'online' ||
+    source.includes('online') ||
     String(item?.notes || '').toLowerCase().includes('online')
   );
 }
