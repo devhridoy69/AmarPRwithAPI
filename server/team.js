@@ -10,6 +10,7 @@
 // admin (role 'admin' token) can create/edit/disable team members.
 
 import crypto from 'node:crypto';
+import { createTtlCache } from './cache.js';
 
 // Granular per-action permissions (AmarDokan360-style matrix). Each key is
 // one individual action, e.g. doctors.view vs doctors.delete.
@@ -218,13 +219,29 @@ async function saveRow(db, id, fullData) {
   if (error) throw new Error(error.message || 'save_failed');
 }
 
+// 30s in-memory cache: every team-token gateway/SMS request re-checks the
+// member, which used to cost a database round-trip each time. Writes
+// through saveTeamMembers prime the cache immediately (permission change
+// / disable applies at once on this instance); other instances converge
+// within 30s. Callers mutate the returned array, so hand out clones.
+const teamMembersCache = createTtlCache(30 * 1000);
+
+export function invalidateTeamMembersCache() {
+  teamMembersCache.invalidate();
+}
+
 export async function loadTeamMembers(db) {
+  const cached = teamMembersCache.get();
+  if (cached !== undefined) return structuredClone(cached);
   const data = await loadRow(db, TEAM_ACCOUNTS_ROW);
-  return Array.isArray(data?.members) ? data.members : [];
+  const members = Array.isArray(data?.members) ? data.members : [];
+  teamMembersCache.set(structuredClone(members));
+  return members;
 }
 
 export async function saveTeamMembers(db, members) {
   await saveRow(db, TEAM_ACCOUNTS_ROW, { members, updated_at: new Date().toISOString() });
+  teamMembersCache.set(structuredClone(members));
 }
 
 export async function findTeamMember(db, loginId) {
@@ -349,7 +366,7 @@ export function registerTeamRoutes(app, getDb, deps) {
         role: v.role,
         permissions: v.permissions,
         active: v.active,
-        password_hash: hashPassword(v.password),
+        password_hash: await hashPassword(v.password),
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         last_login_at: null
@@ -413,7 +430,7 @@ export function registerTeamRoutes(app, getDb, deps) {
       const members = await loadTeamMembers(db);
       const member = members.find((m) => m.id === req.params.id);
       if (!member) return res.status(404).json({ success: false, error: 'not_found' });
-      member.password_hash = hashPassword(password);
+      member.password_hash = await hashPassword(password);
       member.updated_at = new Date().toISOString();
       await saveTeamMembers(db, members);
       await appendTeamActivity(db, {

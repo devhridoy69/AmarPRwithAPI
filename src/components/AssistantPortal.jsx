@@ -33,7 +33,8 @@ import {
   isPendingOnlineBooking,
   planCollectVisit,
   afterCollectAction,
-  paidBadgeLabel
+  paidBadgeLabel,
+  printOutcome
 } from '../lib/collectVisit';
 
 // Assistant portal UI language (EN default, BN optional, persisted)
@@ -117,6 +118,8 @@ const ASSISTANT_STRINGS = {
     collectAndPrint: 'Collect & Print',
     visitCollectedPaid: 'Visit collected — PAID',
     alreadyCollected: 'This visit fee is already collected.',
+    printPopupBlocked: 'Print popup did not open. Tap Print below.',
+    collectSaveFailed: 'Could not save. Check internet and tap Collect & Print again.',
     viewTodaySerial: 'View in today\'s serial',
     viewDateList: 'View in {date} list',
     advanceForm: 'Advance Patient Booking Form',
@@ -282,6 +285,8 @@ const ASSISTANT_STRINGS = {
     collectAndPrint: 'Collect & Print',
     visitCollectedPaid: 'Visit collected — PAID',
     alreadyCollected: 'This visit fee is already collected.',
+    printPopupBlocked: 'Print popup did not open. Tap Print below.',
+    collectSaveFailed: 'Could not save. Check internet and tap Collect & Print again.',
     viewTodaySerial: 'আজকের সিরিয়ালে দেখুন',
     viewDateList: '{date} তারিখের তালিকায় দেখুন',
     advanceForm: 'অগ্রিম রোগী বুকিং ফর্ম',
@@ -537,6 +542,11 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
   // move to Today's Serial. Holds { goToTodaySerial } while pending.
   const afterCollectRef = useRef(null);
   const [autoPrintSlip, setAutoPrintSlip] = useState(false);
+  // True when the auto print popup was suppressed by the browser —
+  // the slip then stays open with a manual Print button.
+  const [printPopupBlocked, setPrintPopupBlocked] = useState(false);
+  const printEngagedRef = useRef(false);
+  const autoPrintAttemptedRef = useRef(null);
   const [thermalFontId, setThermalFontId] = useState(() => {
     try {
       return localStorage.getItem(THERMAL_FONT_STORAGE_KEY) || 'kalpurush';
@@ -679,7 +689,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     } catch {}
   };
 
-  // Auto-fetch and background poll (every 8 seconds) for live multi-device sync
+  // Auto-fetch and background poll (every 15 seconds) for live multi-device sync
   useEffect(() => {
     if (!session?.doctorPhone) return;
 
@@ -712,10 +722,19 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     loadFollowUpData(session.doctorPhone);
     triggerAutoFollowupCheck(session.doctorPhone);
 
-    const interval = setInterval(() => {
+    // 15s poll (was 8s), paused while the tab is hidden; returning to
+    // the tab or a queue event refreshes immediately.
+    const pollNow = () => {
       syncDoctorDetails();
       loadQueueData(session.doctorPhone, activeTab === 'appointments' ? selectedApptDate : todayStr);
-    }, 8000);
+    };
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') pollNow();
+    }, 15000);
+    const handleVisiblePoll = () => {
+      if (document.visibilityState === 'visible') pollNow();
+    };
+    document.addEventListener('visibilitychange', handleVisiblePoll);
 
     const autoSmsInterval = setInterval(() => {
       triggerAutoFollowupCheck(session.doctorPhone);
@@ -732,6 +751,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
       clearInterval(interval);
       clearInterval(autoSmsInterval);
       window.removeEventListener('amar_rx_queue_updated', handleQueueEvent);
+      document.removeEventListener('visibilitychange', handleVisiblePoll);
     };
   }, [session?.doctorPhone, activeTab, selectedApptDate, todayStr]);
 
@@ -840,6 +860,9 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
   const closeTokenSlip = () => {
     setTokenSlipPatient(null);
     setAutoPrintSlip(false);
+    setPrintPopupBlocked(false);
+    printEngagedRef.current = false;
+    autoPrintAttemptedRef.current = null;
     const pending = afterCollectRef.current;
     afterCollectRef.current = null;
     if (pending?.goToTodaySerial) {
@@ -853,11 +876,49 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
   // stays collected either way).
   useEffect(() => {
     if (!tokenSlipPatient || !autoPrintSlip) return;
-    const timer = setTimeout(() => window.print(), 400);
-    const onAfterPrint = () => closeTokenSlip();
+    let fallbackTimer = null;
+    const onBeforePrint = () => { printEngagedRef.current = true; };
+    const onAfterPrint = () => {
+      // A suppressed print popup can still fire afterprint. Only a
+      // real dialog (beforeprint fired) closes the slip and moves to
+      // Today's Serial; otherwise keep the slip open for manual Print.
+      if (printOutcome({ beforePrintFired: printEngagedRef.current }) === 'close-slip') {
+        closeTokenSlip();
+      } else {
+        setPrintPopupBlocked(true);
+      }
+    };
+    window.addEventListener('beforeprint', onBeforePrint);
     window.addEventListener('afterprint', onAfterPrint);
+
+    // Auto-open print once per collected slip, after the slip is
+    // actually rendered (double rAF), not on a blind timer.
+    const attemptKey = `${tokenSlipPatient.id || ''}:${tokenSlipPatient.serialNo || ''}:${tokenSlipPatient.visitFee || ''}`;
+    if (autoPrintAttemptedRef.current !== attemptKey) {
+      autoPrintAttemptedRef.current = attemptKey;
+      printEngagedRef.current = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!document.getElementById('thermal-printable-token')) {
+          setPrintPopupBlocked(true);
+          return;
+        }
+        // If neither beforeprint nor afterprint engages (print
+        // silently ignored), surface the manual Print button. On
+        // desktop window.print() blocks, so this timer cannot fire
+        // while a real dialog is open.
+        fallbackTimer = setTimeout(() => {
+          if (!printEngagedRef.current) setPrintPopupBlocked(true);
+        }, 1500);
+        try {
+          window.print();
+        } catch {
+          setPrintPopupBlocked(true);
+        }
+      }));
+    }
     return () => {
-      clearTimeout(timer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      window.removeEventListener('beforeprint', onBeforePrint);
       window.removeEventListener('afterprint', onAfterPrint);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -931,6 +992,11 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
         setTimeout(() => setSuccessToast(''), 3500);
         loadQueueData(session.doctorPhone, targetDate);
       }
+    } catch {
+      // Keep the collect form open so it can be retried; do not show
+      // a PAID slip for a fee that was not saved.
+      setSuccessToast(t('collectSaveFailed'));
+      setTimeout(() => setSuccessToast(''), 4500);
     } finally {
       setIsSavingEdit(false);
     }
@@ -2664,6 +2730,12 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 </button>
               </div>
 
+              {printPopupBlocked && (
+                <div className="no-print mb-3 px-3 py-2 bg-amber-50 border border-amber-300 rounded-xl text-xs font-bold text-amber-900 text-center">
+                  {t('printPopupBlocked')}
+                </div>
+              )}
+
               {/* Exact Token Slip Paper (Printed directly to 58mm / 80mm Thermal Printer) */}
               <div 
                 id="thermal-printable-token"
@@ -2830,8 +2902,8 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="flex-1 py-2 bg-teal-800 hover:bg-teal-900 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition-all"
+                  onClick={() => { printEngagedRef.current = false; setPrintPopupBlocked(false); window.print(); }}
+                  className={`flex-1 py-2 ${printPopupBlocked ? 'bg-emerald-600 hover:bg-emerald-700 animate-pulse' : 'bg-teal-800 hover:bg-teal-900'} text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition-all`}
                   title={t('printThermalTitle')}
                 >
                   <Printer className="w-3.5 h-3.5" />

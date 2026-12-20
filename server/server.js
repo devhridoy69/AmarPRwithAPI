@@ -33,22 +33,59 @@ if (process.env.NODE_ENV === 'production') {
     next();
   });
 
-  const sendDist = (res, rel) => res.sendFile(path.join(distPath, rel));
+  const sendDist = (res, rel) => {
+    // HTML shells must never be cached stale (new deploys change asset
+    // hashes); hashed assets below get the long cache instead.
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(path.join(distPath, rel));
+  };
+
+  // Blog slugs known at startup: no existsSync disk check per request.
+  let blogSlugs = null;
+  try {
+    blogSlugs = new Set(
+      fs.readdirSync(path.join(distPath, 'blog'))
+        .filter((f) => f.endsWith('.html'))
+        .map((f) => f.slice(0, -'.html'.length))
+    );
+  } catch {
+    blogSlugs = null; // fall back to per-request check below
+  }
 
   app.get('/', (req, res) => sendDist(res, 'landing/index.html'));
   app.get(/^\/doctor(\/.*)?$/, (req, res) => sendDist(res, 'landing/doctor.html'));
   app.get('/blog', (req, res) => sendDist(res, 'blog/index.html'));
   app.get('/blog/:slug', (req, res, next) => {
     if (!/^[a-z0-9-]+$/.test(req.params.slug)) return next();
+    if (blogSlugs && !blogSlugs.has(req.params.slug)) {
+      return res.status(404).send('Not found');
+    }
     const file = path.join(distPath, 'blog', `${req.params.slug}.html`);
-    if (!fs.existsSync(file)) return res.status(404).send('Not found');
+    if (!blogSlugs && !fs.existsSync(file)) return res.status(404).send('Not found');
+    res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(file);
   });
   app.get(/^\/login(\/.*)?$/, (req, res) => sendDist(res, 'index.html'));
 
   // Real files (assets, images, robots.txt, manifest, landing/blog files).
   // index:false so / is the landing page above, never the app shell.
-  app.use(express.static(distPath, { index: false }));
+  // Cache mirrors vercel.json: hashed /assets 1 year immutable, images
+  // 30 days, everything else (html/txt/json) revalidate.
+  app.use(
+    express.static(distPath, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        const rel = path.relative(distPath, filePath).split(path.sep).join('/');
+        if (rel.startsWith('assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/\.(png|jpe?g|webp|svg|ico|gif)$/i.test(rel)) {
+          res.setHeader('Cache-Control', 'public, max-age=2592000');
+        } else {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      }
+    })
+  );
 
   app.get(/^(?!\/api).*/, (req, res) => {
     // A missing file (with extension) is a real 404, not the app shell.

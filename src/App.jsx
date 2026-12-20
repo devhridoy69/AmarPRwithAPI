@@ -331,12 +331,21 @@ export function App() {
     };
 
     syncPermissionsFromCloud();
-    const syncTimer = setInterval(syncPermissionsFromCloud, 20000);
+    // 30s poll, paused while the tab is hidden; focus/visibility return
+    // refreshes immediately so plan changes still land fast in chamber.
+    const syncTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') syncPermissionsFromCloud();
+    }, 30000);
+    const handleVisibleSync = () => {
+      if (document.visibilityState === 'visible') syncPermissionsFromCloud();
+    };
     window.addEventListener('focus', syncPermissionsFromCloud);
+    document.addEventListener('visibilitychange', handleVisibleSync);
 
     return () => {
       window.removeEventListener('amar_rx_plans_updated', handlePlanUpdate);
       window.removeEventListener('focus', syncPermissionsFromCloud);
+      document.removeEventListener('visibilitychange', handleVisibleSync);
       clearInterval(syncTimer);
     };
   }, [currentUser?.phone]);
@@ -391,18 +400,28 @@ export function App() {
     };
 
     syncQueue();
-    const interval = setInterval(syncQueue, 7000);
+    // 15s poll (was 7s), paused while hidden. Queue events (collect /
+    // serial changes on this device) and returning to the tab refresh
+    // immediately, so chamber flow still feels instant.
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') syncQueue();
+    }, 15000);
 
     const handleQueueEvt = (e) => {
       if (!e.detail?.doctorPhone || e.detail.doctorPhone === docPhone) {
         syncQueue();
       }
     };
+    const handleVisibleQueue = () => {
+      if (document.visibilityState === 'visible') syncQueue();
+    };
     window.addEventListener('amar_rx_queue_updated', handleQueueEvt);
+    document.addEventListener('visibilitychange', handleVisibleQueue);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('amar_rx_queue_updated', handleQueueEvt);
+      document.removeEventListener('visibilitychange', handleVisibleQueue);
     };
   }, [currentUser?.phone, doctor?.phone]);
 

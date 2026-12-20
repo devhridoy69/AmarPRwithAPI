@@ -64,3 +64,14 @@ export function paidBadgeLabel(item) {
   if (Number(item?.visitFee) > 0) return `PAID ৳${item.visitFee}`;
   return '';
 }
+
+// Auto-print outcome after a Collect Visit. The print dialog is
+// requested after an async cloud save, i.e. without a fresh user
+// gesture, so some browsers (mobile Chrome, installed PWA, in-app
+// browsers) silently suppress window.print() — and may still fire
+// afterprint. Only a real dialog (beforeprint fired) may close the
+// slip and move to Today's Serial; a suppressed attempt must keep
+// the slip open with a manual Print button (a fresh tap = gesture).
+export function printOutcome({ beforePrintFired } = {}) {
+  return beforePrintFired ? 'close-slip' : 'keep-slip-open';
+}

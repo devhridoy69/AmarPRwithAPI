@@ -2,7 +2,13 @@ import express from 'express';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
 import { registerSmsRoutes } from './sms.js';
-import { checkOnlineBookingAllowed } from './appointmentSettings.js';
+import {
+  checkOnlineBookingAllowed,
+  detectOnlineBookingWrite,
+  invalidateAppointmentSettingsCache,
+  APPOINTMENT_SETTINGS_ROW
+} from './appointmentSettings.js';
+import { gzipApiResponses } from './compression.js';
 import { registerSitemapRoute } from './sitemap.js';
 import {
   resolveAllowedOrigins,
@@ -16,11 +22,13 @@ import {
   isEnforceMode,
   authorizeGateway,
   sanitizeGatewayResult,
-  hashPassword
+  hashPasswordAsync
 } from './auth.js';
 import {
   registerTeamRoutes,
   loadTeamMembers,
+  invalidateTeamMembersCache,
+  TEAM_ACCOUNTS_ROW,
   appendTeamActivity,
   describeGatewayMutation,
   expandPermissions,
@@ -31,9 +39,14 @@ import {
 
 const app = express();
 app.disable('x-powered-by');
-// Behind Vercel's proxy: trust one hop so req.ip is the real client IP
-// (rate limits below key on it).
+// Behind Vercel's proxy: trust exactly one hop so req.ip is the client IP
+// Vercel appended to X-Forwarded-For. Client-supplied XFF entries sit to
+// the left of that hop and are ignored, so the rate-limit key cannot be
+// spoofed by sending a fake X-Forwarded-For header. Do not raise this.
 app.set('trust proxy', 1);
+
+// Gzip API JSON (static files are already brotli via Vercel CDN).
+app.use('/api', gzipApiResponses);
 
 // Allowed origins: ALLOWED_ORIGINS env (comma-separated) overrides; when
 // unset, only our own domains (+ localhost dev) are allowed. Previously an
@@ -52,8 +65,28 @@ const gatewayRateLimited = createRateLimiter();
 // Dual-mode visibility: count legacy (tokenless, non-public) gateway calls.
 const legacyGatewayHits = { count: 0, lastLogAt: 0 };
 
-// Support large JSON payloads (e.g. Full Database ZIP restore batches)
-app.use(express.json({ limit: '15mb' }));
+// Body limit: 1 MB by default. Only the admin Full Database restore
+// path (gateway writes carrying the admin-session header, batches of
+// restored rows) keeps the old 15 MB allowance. The header alone grants
+// nothing — gateway authorization still applies to the write itself.
+const jsonSmall = express.json({ limit: '1mb' });
+const jsonRestore = express.json({ limit: '15mb' });
+app.use((req, res, next) => {
+  const isRestoreBatch =
+    req.path === '/api/db/query' && req.headers['x-admin-request'] === 'true';
+  return (isRestoreBatch ? jsonRestore : jsonSmall)(req, res, next);
+});
+
+// Clean JSON for oversized/malformed bodies instead of Express HTML.
+app.use((err, req, res, next) => {
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ data: null, error: { message: 'Request too large.' } });
+  }
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ data: null, error: { message: 'Invalid JSON.' } });
+  }
+  return next(err);
+});
 
 // Lazy server-side Supabase client (uses secret env vars, never exposed to browser)
 let cachedSupabase = null;
@@ -139,13 +172,13 @@ app.post('/api/db/query', async (req, res) => {
     // Phase A guardrails (real auth is Phase B): per-IP rate limits and
     // wildcard/limit caps so the gateway cannot be bulk-scraped or used
     // for substring enumeration of patient/doctor data. Limits are
-    // generous — the app polls the queue every ~7s per device.
+    // generous — the app polls the queue every ~15s per device.
     const isMutation = operations.some((op) =>
       ['insert', 'upsert', 'update', 'delete'].includes(op?.method)
     );
     if (
-      gatewayRateLimited(`gw:${req.ip}`, 900, 60 * 1000) ||
-      (isMutation && gatewayRateLimited(`gw-mut:${req.ip}`, 300, 60 * 1000))
+      gatewayRateLimited(`gw:${req.ip}`, 600, 60 * 1000) ||
+      (isMutation && gatewayRateLimited(`gw-mut:${req.ip}`, 200, 60 * 1000))
     ) {
       return res.status(429).json({
         data: null,
@@ -216,6 +249,18 @@ app.post('/api/db/query', async (req, res) => {
     }
 
     const db = getServerSupabase();
+
+    // Public online booking spam guard: a patient booking create from a
+    // tokenless caller is limited per IP (a real patient books once or
+    // twice; staff manual serials carry a token and are exempt).
+    if (isMutation && !claims && detectOnlineBookingWrite(table, operations)) {
+      if (gatewayRateLimited(`gw-book:${req.ip}`, 20, 60 * 60 * 1000)) {
+        return res.status(429).json({
+          data: null,
+          error: { message: 'Too many appointment requests. Please retry later.' }
+        });
+      }
+    }
 
     // Online appointment on/off: a doctor who turned it off must not
     // receive new patient bookings, even if the booking page is bypassed
@@ -342,6 +387,18 @@ app.post('/api/db/query', async (req, res) => {
     }
 
     const result = await query;
+    if (isMutation && !result.error && table === 'prescriptions') {
+      // Keep the 30s settings/team caches honest: a write to either
+      // shared row through this instance invalidates immediately.
+      const writtenIds = operations
+        .filter((op) => ['insert', 'upsert', 'update'].includes(op?.method))
+        .flatMap((op) => (Array.isArray(op.args?.[0]) ? op.args[0] : [op.args?.[0]]))
+        .map((r) => String(r?.id || ''));
+      const eqId = operations.find((op) => op?.method === 'eq' && op.args?.[0] === 'id')?.args?.[1];
+      if (eqId !== undefined) writtenIds.push(String(eqId));
+      if (writtenIds.includes(APPOINTMENT_SETTINGS_ROW)) invalidateAppointmentSettingsCache();
+      if (writtenIds.includes(TEAM_ACCOUNTS_ROW)) invalidateTeamMembersCache();
+    }
     if (claims?.role === 'team' && isMutation && !result.error) {
       const { action, target } = describeGatewayMutation(table, operations, teamRequiredPermissions);
       await appendTeamActivity(getServerSupabase(), {
@@ -368,7 +425,7 @@ app.post('/api/db/query', async (req, res) => {
 
 registerSitemapRoute(app, getServerSupabase);
 registerAuthRoutes(app, getServerSupabase);
-registerTeamRoutes(app, getServerSupabase, { getTokenClaims, hashPassword });
+registerTeamRoutes(app, getServerSupabase, { getTokenClaims, hashPassword: hashPasswordAsync });
 registerSmsRoutes(app, getServerSupabase);
 
 export default app;

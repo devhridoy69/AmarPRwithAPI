@@ -33,6 +33,50 @@ import {
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64, saltBytes: 16 };
 
+const scryptAsync = (password, salt, keylen, opts) =>
+  new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, opts, (err, derived) =>
+      err ? reject(err) : resolve(derived)
+    );
+  });
+
+// Async variants used by every request path: scryptSync blocks the whole
+// event loop for ~50-100ms per login, async runs on the libuv threadpool.
+// Hash format is identical, so old stored hashes verify unchanged.
+export async function hashPasswordAsync(password) {
+  const salt = crypto.randomBytes(SCRYPT.saltBytes);
+  const hash = await scryptAsync(String(password), salt, SCRYPT.keylen, {
+    N: SCRYPT.N,
+    r: SCRYPT.r,
+    p: SCRYPT.p
+  });
+  return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString('base64'), hash.toString('base64')].join('$');
+}
+
+export async function verifyPasswordAsync(candidate, stored) {
+  if (stored === null || stored === undefined || stored === '') {
+    return { ok: false, needsUpgrade: false };
+  }
+  if (isHashedPassword(stored)) {
+    try {
+      const [, n, r, p, saltB64, hashB64] = String(stored).split('$');
+      const expected = Buffer.from(hashB64, 'base64');
+      const actual = await scryptAsync(String(candidate), Buffer.from(saltB64, 'base64'), expected.length, {
+        N: Number(n),
+        r: Number(r),
+        p: Number(p)
+      });
+      return { ok: crypto.timingSafeEqual(actual, expected), needsUpgrade: false };
+    } catch {
+      return { ok: false, needsUpgrade: false };
+    }
+  }
+  const ok =
+    timingSafeStringEqual(candidate, stored) ||
+    timingSafeStringEqual(String(candidate).trim(), String(stored).trim());
+  return { ok, needsUpgrade: ok };
+}
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(SCRYPT.saltBytes);
   const hash = crypto.scryptSync(String(password), salt, SCRYPT.keylen, {
@@ -593,7 +637,7 @@ export function registerAuthRoutes(app, getDb) {
   const loginLockout = new FailureLockout({ maxFailures: 5, lockMs: 15 * 60 * 1000 });
 
   function guard(req, res, keyPhone) {
-    if (rateLimited(`auth:${req.ip}`, 60, 15 * 60 * 1000)) {
+    if (rateLimited(`auth:${req.ip}`, 30, 15 * 60 * 1000)) {
       res.status(429).json({ success: false, error: 'Too many attempts. Please retry shortly.' });
       return null;
     }
@@ -629,7 +673,7 @@ export function registerAuthRoutes(app, getDb) {
       // Team member (sub admin / marketing officer) login with own ID.
       const member = await findTeamMember(db, phone).catch(() => null);
       if (member) {
-        if (!verifyPassword(password, member.password_hash).ok) {
+        if (!(await verifyPasswordAsync(password, member.password_hash)).ok) {
           loginLockout.recordFailure(g.key);
           return res.status(401).json({ success: false, error: 'invalid_credentials' });
         }
@@ -684,7 +728,7 @@ export function registerAuthRoutes(app, getDb) {
         loginLockout.recordFailure(g.key);
         return res.status(401).json({ success: false, error: 'invalid_credentials' });
       }
-      const check = verifyPassword(password, data.password_hash ?? data.password);
+      const check = await verifyPasswordAsync(password, data.password_hash ?? data.password);
       if (!check.ok) {
         loginLockout.recordFailure(g.key);
         return res.status(401).json({ success: false, error: 'invalid_credentials' });
@@ -695,7 +739,7 @@ export function registerAuthRoutes(app, getDb) {
       if (check.needsUpgrade) {
         await db
           .from('doctor_users')
-          .update({ password_hash: hashPassword(password.trim() === password ? password : password) })
+          .update({ password_hash: await hashPasswordAsync(password) })
           .eq('phone', phone);
       }
 
@@ -736,7 +780,7 @@ export function registerAuthRoutes(app, getDb) {
 
       let ok = false;
       if (stored) {
-        const check = verifyPassword(password, stored);
+        const check = await verifyPasswordAsync(password, stored);
         ok = check.ok;
         if (ok && check.needsUpgrade) {
           await db
@@ -745,7 +789,7 @@ export function registerAuthRoutes(app, getDb) {
               {
                 id: 'sys_admin_auth',
                 date: new Date().toISOString().split('T')[0],
-                full_data: { ...data.full_data, password_hash: hashPassword(password), updated_at: new Date().toISOString() }
+                full_data: { ...data.full_data, password_hash: await hashPasswordAsync(password), updated_at: new Date().toISOString() }
               },
               { onConflict: 'id' }
             );
@@ -799,12 +843,12 @@ export function registerAuthRoutes(app, getDb) {
       const storedPin = data.full_data?.assistant_pin;
       let ok = false;
       if (storedPin) {
-        const check = verifyPassword(pin, storedPin);
+        const check = await verifyPasswordAsync(pin, storedPin);
         ok = check.ok;
         if (ok && check.needsUpgrade) {
           await db
             .from('doctor_users')
-            .update({ full_data: { ...(data.full_data || {}), assistant_pin: hashPassword(pin) } })
+            .update({ full_data: { ...(data.full_data || {}), assistant_pin: await hashPasswordAsync(pin) } })
             .eq('phone', phone);
         }
       } else {
@@ -837,14 +881,14 @@ export function registerAuthRoutes(app, getDb) {
       if (!g) return;
       const db = getDb();
       const { data, error } = await db.from('doctor_users').select('*').eq('phone', phone).maybeSingle();
-      if (error || !data || !verifyPassword(current, data.password_hash ?? data.password).ok) {
+      if (error || !data || !(await verifyPasswordAsync(current, data.password_hash ?? data.password)).ok) {
         loginLockout.recordFailure(g.key);
         return res.status(401).json({ success: false, error: 'invalid_credentials' });
       }
       loginLockout.recordSuccess(g.key);
       const { error: upErr } = await db
         .from('doctor_users')
-        .update({ password_hash: hashPassword(next) })
+        .update({ password_hash: await hashPasswordAsync(next) })
         .eq('phone', phone);
       if (upErr) return res.status(500).json({ success: false, error: 'server_error', fallback: true });
       return res.json({ success: true });
@@ -872,7 +916,7 @@ export function registerAuthRoutes(app, getDb) {
         .maybeSingle();
       const stored = data?.full_data?.password_hash;
       const ok = stored
-        ? verifyPassword(current, stored).ok
+        ? (await verifyPasswordAsync(current, stored)).ok
         : timingSafeStringEqual(current, DEFAULT_ADMIN_PASSWORD);
       if (!ok) {
         loginLockout.recordFailure(g.key);
@@ -885,7 +929,7 @@ export function registerAuthRoutes(app, getDb) {
           date: new Date().toISOString().split('T')[0],
           full_data: {
             ...(data?.full_data || {}),
-            password_hash: hashPassword(next),
+            password_hash: await hashPasswordAsync(next),
             admin_phone: '01780960370',
             updated_at: new Date().toISOString()
           }
@@ -918,7 +962,7 @@ export function registerAuthRoutes(app, getDb) {
       if (error || !data) return res.status(404).json({ success: false, error: 'doctor_not_found' });
       const { error: upErr } = await db
         .from('doctor_users')
-        .update({ full_data: { ...(data.full_data || {}), assistant_pin: hashPassword(pin) } })
+        .update({ full_data: { ...(data.full_data || {}), assistant_pin: await hashPasswordAsync(pin) } })
         .eq('phone', claims.phone);
       if (upErr) return res.status(500).json({ success: false, error: 'server_error', fallback: true });
       return res.json({ success: true });

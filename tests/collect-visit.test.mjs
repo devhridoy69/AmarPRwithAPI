@@ -6,7 +6,8 @@ import {
   isPendingOnlineBooking,
   planCollectVisit,
   afterCollectAction,
-  paidBadgeLabel
+  paidBadgeLabel,
+  printOutcome
 } from '../src/lib/collectVisit.js';
 
 const pending = {
@@ -61,4 +62,14 @@ test('after collect: print slip always, Today Serial only for today', () => {
   assert.deepEqual(afterCollectAction({ ...pending, appointmentDate: '2026-12-25' }, '2026-12-20'), {
     showPrintSlip: true, goToTodaySerial: false
   });
+});
+
+test('suppressed print popup keeps slip open; real dialog closes it', () => {
+  // Browser suppressed window.print() (no beforeprint): slip must
+  // stay open with manual Print, not vanish to Today's Serial.
+  assert.equal(printOutcome({ beforePrintFired: false }), 'keep-slip-open');
+  assert.equal(printOutcome({}), 'keep-slip-open');
+  assert.equal(printOutcome(), 'keep-slip-open');
+  // Real dialog opened and closed (printed or cancelled): close slip.
+  assert.equal(printOutcome({ beforePrintFired: true }), 'close-slip');
 });

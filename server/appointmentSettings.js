@@ -8,7 +8,18 @@
 // NOTE: src/lib/appointmentSettings.js mirrors the normalize helpers
 // for the client. Keep the two in sync.
 
+import { createTtlCache } from './cache.js';
+
 export const APPOINTMENT_SETTINGS_ROW = 'sys_doctor_appointment_settings';
+
+// 30s cache of the settings map so each online booking check does not
+// re-read the shared row. Gateway writes to the row invalidate it on
+// this instance (see app.js); other instances converge within 30s.
+const settingsCache = createTtlCache(30 * 1000);
+
+export function invalidateAppointmentSettingsCache() {
+  settingsCache.invalidate();
+}
 
 export const DEFAULT_APPOINTMENT_CLOSED_NOTICE =
   'Online appointment is temporarily closed. Please visit the chamber directly.';
@@ -107,12 +118,17 @@ export async function checkOnlineBookingAllowed({ table, operations, claims, db 
         .maybeSingle();
       if (existing) return { allowed: true };
     }
-    const { data } = await db
-      .from('prescriptions')
-      .select('full_data')
-      .eq('id', APPOINTMENT_SETTINGS_ROW)
-      .maybeSingle();
-    const setting = appointmentSettingFor(data?.full_data, write.doctorPhone);
+    let settingsMap = settingsCache.get();
+    if (settingsMap === undefined) {
+      const { data } = await db
+        .from('prescriptions')
+        .select('full_data')
+        .eq('id', APPOINTMENT_SETTINGS_ROW)
+        .maybeSingle();
+      settingsMap = data?.full_data || {};
+      settingsCache.set(settingsMap);
+    }
+    const setting = appointmentSettingFor(settingsMap, write.doctorPhone);
     if (setting.enabled) return { allowed: true };
     return { allowed: false, notice: appointmentClosedNotice(setting) };
   } catch {

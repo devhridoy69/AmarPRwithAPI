@@ -35,20 +35,28 @@ export function isOriginAllowed(origin, allowedOrigins) {
 
 // Sliding-window rate limiter. In-memory, so limits are per serverless
 // instance — a speed bump against abuse, not a hard quota.
+const RATE_LIMIT_MAX_KEYS = 10000;
+
 export function createRateLimiter() {
-  const hits = new Map();
+  const hits = new Map(); // key -> { times: number[], windowMs }
   return function rateLimited(key, max, windowMs, now = Date.now()) {
-    const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    const entry = hits.get(key);
+    const arr = (entry?.times || []).filter((t) => now - t < windowMs);
     if (arr.length >= max) {
-      hits.set(key, arr);
+      hits.set(key, { times: arr, windowMs });
       return true;
     }
     arr.push(now);
-    hits.set(key, arr);
-    // Occasional cleanup so the map cannot grow without bound.
-    if (hits.size > 10000) {
+    hits.set(key, { times: arr, windowMs });
+    // Cleanup so the map cannot grow without bound. Each key expires on
+    // its OWN window (the old sweep wrongly used the current call's
+    // window for every key). Hard cap evicts oldest-inserted keys.
+    if (hits.size > RATE_LIMIT_MAX_KEYS) {
       for (const [k, v] of hits) {
-        if (v.every((t) => now - t >= windowMs)) hits.delete(k);
+        if (v.times.every((t) => now - t >= v.windowMs)) hits.delete(k);
+      }
+      while (hits.size > RATE_LIMIT_MAX_KEYS) {
+        hits.delete(hits.keys().next().value);
       }
     }
     return false;

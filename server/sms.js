@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { FailureLockout } from './security.js';
-import { getTokenClaims, isEnforceMode, verifyPassword } from './auth.js';
+import { getTokenClaims, isEnforceMode, verifyPasswordAsync } from './auth.js';
 import { loadTeamMembers, expandPermissions } from './team.js';
 
 // ------------------------------------------------------------------
@@ -140,17 +140,41 @@ function isBlockedHost(hostname = '') {
 
 // Simple in-memory rate limits & sent-key fallback (per serverless instance)
 const hits = new Map();
-const memSentFollowups = new Set();
+// Sent follow-up keys with timestamps: pruned after 7 days and hard-capped
+// so a long-lived standalone/cPanel process cannot grow this without bound
+// (the durable record is sent_followup_keys in the database row).
+const memSentFollowups = new Map(); // key -> sentAt ms
+const MEM_SENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MEM_SENT_MAX = 5000;
+
+function rememberSentFollowup(key, now = Date.now()) {
+  memSentFollowups.set(key, now);
+  if (memSentFollowups.size > MEM_SENT_MAX) {
+    for (const [k, at] of memSentFollowups) {
+      if (now - at >= MEM_SENT_TTL_MS) memSentFollowups.delete(k);
+    }
+    while (memSentFollowups.size > MEM_SENT_MAX) {
+      memSentFollowups.delete(memSentFollowups.keys().next().value);
+    }
+  }
+}
 
 function rateLimited(key, max, windowMs) {
   const now = Date.now();
-  const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  const entry = hits.get(key);
+  const arr = (entry?.times || []).filter((t) => now - t < windowMs);
   if (arr.length >= max) {
-    hits.set(key, arr);
+    hits.set(key, { times: arr, windowMs });
     return true;
   }
   arr.push(now);
-  hits.set(key, arr);
+  hits.set(key, { times: arr, windowMs });
+  if (hits.size > 10000) {
+    for (const [k, v] of hits) {
+      if (v.times.every((t) => now - t >= v.windowMs)) hits.delete(k);
+    }
+    while (hits.size > 10000) hits.delete(hits.keys().next().value);
+  }
   return false;
 }
 
@@ -212,7 +236,7 @@ async function markSentFollowupKeys(db, phone, existingMap, newKeys) {
   }
   for (const k of newKeys) {
     merged[k] = nowIso;
-    memSentFollowups.add(`${phone}::${k}`);
+    rememberSentFollowup(`${phone}::${k}`);
   }
 
   try {
@@ -312,7 +336,7 @@ export async function runAutoFollowupDispatch(getDb, filterDoctorPhone = null) {
         });
 
         try {
-          memSentFollowups.add(`${phone}::${key}`);
+          rememberSentFollowup(`${phone}::${key}`);
           const result = await dispatchGatewaySms(row, number, message);
           if (result.ok) {
             newKeys.push(key);
@@ -350,7 +374,7 @@ export function registerSmsRoutes(app, getDb) {
       .select('*')
       .eq('phone', p)
       .maybeSingle();
-    if (error || !data || !verifyPassword(password, data.password_hash ?? data.password).ok) return null;
+    if (error || !data || !(await verifyPasswordAsync(password, data.password_hash ?? data.password)).ok) return null;
     return data;
   }
 
@@ -614,7 +638,7 @@ export function registerSmsRoutes(app, getDb) {
       const sentMap = row?.sent_followup_keys || {};
       const memPrefix = `${phone}::`;
       const keysSet = new Set(Object.keys(sentMap));
-      for (const mk of memSentFollowups) {
+      for (const mk of memSentFollowups.keys()) {
         if (mk.startsWith(memPrefix)) keysSet.add(mk.slice(memPrefix.length));
       }
       res.json({

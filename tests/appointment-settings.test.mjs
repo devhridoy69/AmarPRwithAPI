@@ -8,7 +8,8 @@ import {
 } from '../src/lib/appointmentSettings.js';
 import {
   detectOnlineBookingWrite,
-  checkOnlineBookingAllowed
+  checkOnlineBookingAllowed,
+  invalidateAppointmentSettingsCache
 } from '../server/appointmentSettings.js';
 import { isPublicGatewayOperation, authorizeGateway } from '../server/auth.js';
 
@@ -133,6 +134,7 @@ const onlineWrite = {
 };
 
 test('server blocks new online booking while off, with the doctor notice', async () => {
+  invalidateAppointmentSettingsCache();
   const db = stubDb({ settingsMap: { [PHONE]: { enabled: false, notice: 'Chamber closed this week.' } } });
   const res = await checkOnlineBookingAllowed({ ...onlineWrite, claims: null, db });
   assert.equal(res.allowed, false);
@@ -147,6 +149,7 @@ test('server blocks new online booking while off, with the doctor notice', async
 });
 
 test('server allows booking when on / no setting / staff token / existing record edit', async () => {
+  invalidateAppointmentSettingsCache();
   const offDb = stubDb({ settingsMap: { [PHONE]: { enabled: false, notice: 'Closed.' } } });
   // Assistant manual serial (staff token) unaffected.
   assert.equal(
@@ -167,11 +170,13 @@ test('server allows booking when on / no setting / staff token / existing record
     true
   );
   // No setting = ON.
+  invalidateAppointmentSettingsCache();
   assert.equal(
     (await checkOnlineBookingAllowed({ ...onlineWrite, claims: null, db: stubDb() })).allowed,
     true
   );
   // Explicitly ON.
+  invalidateAppointmentSettingsCache();
   const onDb = stubDb({ settingsMap: { [PHONE]: { enabled: true, notice: '' } } });
   assert.equal(
     (await checkOnlineBookingAllowed({ ...onlineWrite, claims: null, db: onDb })).allowed,
