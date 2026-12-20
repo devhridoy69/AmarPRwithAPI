@@ -9,6 +9,7 @@ import {
   APPOINTMENT_SETTINGS_ROW
 } from './appointmentSettings.js';
 import { gzipApiResponses } from './compression.js';
+import { createQueueCache, isQueuePollQuery, queueCacheKey } from './queueCache.js';
 import { registerSitemapRoute } from './sitemap.js';
 import {
   resolveAllowedOrigins,
@@ -61,6 +62,12 @@ app.use(
 );
 
 const gatewayRateLimited = createRateLimiter();
+
+// Queue polling support: short per-instance cache + content hash so
+// unchanged polls cost no database query and almost no bytes. Only
+// requests explicitly marked x-queue-poll use it; every other read
+// (collect/save re-checks, history, public lookup) stays fresh.
+const queueCache = createQueueCache();
 
 // Dual-mode visibility: count legacy (tokenless, non-public) gateway calls.
 const legacyGatewayHits = { count: 0, lastLogAt: 0 };
@@ -370,6 +377,25 @@ app.post('/api/db/query', async (req, res) => {
       }
     }
 
+    // Queue poll fast path (after auth above, so scope is enforced):
+    // serve the 3s cache, or a tiny unchanged reply when the client's
+    // known hash still matches. Cache key includes caller scope so a
+    // result is never shared across different authorizations.
+    const isQueuePoll =
+      req.headers['x-queue-poll'] === '1' && isQueuePollQuery(table, operations);
+    const queueKey = isQueuePoll
+      ? queueCacheKey(table, operations, claims ? `${claims.role}:${claims.phone || ''}` : 'legacy')
+      : null;
+    if (isQueuePoll) {
+      const cached = queueCache.get(queueKey);
+      if (cached) {
+        if (req.headers['x-known-hash'] && req.headers['x-known-hash'] === cached.hash) {
+          return res.status(200).json({ data: null, error: null, count: null, unchanged: true, hash: cached.hash });
+        }
+        return res.status(200).json({ data: cached.data, error: null, count: null, hash: cached.hash });
+      }
+    }
+
     let query = db.from(table);
 
     for (const op of operations) {
@@ -387,6 +413,18 @@ app.post('/api/db/query', async (req, res) => {
     }
 
     const result = await query;
+    // Any queue-affecting write drops the poll cache on this instance,
+    // so the next poll re-reads and the new/changed patient shows.
+    if (isMutation && !result.error && (table === 'chamber_appointments' || table === 'prescriptions')) {
+      queueCache.invalidateAll();
+    }
+    if (isQueuePoll && !result.error) {
+      const entry = queueCache.set(queueKey, result.data ?? null);
+      if (req.headers['x-known-hash'] && req.headers['x-known-hash'] === entry.hash) {
+        return res.status(200).json({ data: null, error: null, count: null, unchanged: true, hash: entry.hash });
+      }
+      return res.status(200).json({ data: entry.data, error: null, count: result.count ?? null, hash: entry.hash });
+    }
     if (isMutation && !result.error && table === 'prescriptions') {
       // Keep the 30s settings/team caches honest: a write to either
       // shared row through this instance invalidates immediately.

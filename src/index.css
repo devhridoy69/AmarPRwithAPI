@@ -720,3 +720,31 @@
 .admin-light *::-webkit-scrollbar-thumb { background: #b9d2cc; border-color: #f2f6f5; }
 .admin-light [class*="bg-teal-500/5"] { background-color: #ffffff !important; border-color: #cfe3de !important; box-shadow: 0 1px 3px rgba(14,78,95,.07); }
 .admin-light [class*="bg-black/70"], .admin-light [class*="bg-black/80"] { background-color: rgba(10, 53, 66, 0.55) !important; }
+
+/* Assistant Queue chip strip: fluid sideways scroll, no visible scrollbar */
+.queue-chip-scroll {
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+.queue-chip-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.queue-chip {
+  scroll-snap-align: start;
+  animation: queue-chip-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform;
+}
+@keyframes queue-chip-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .queue-chip-scroll { scroll-behavior: auto; }
+  .queue-chip { animation: none; }
+}

@@ -598,25 +598,41 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     return max + 1;
   }, [todayQueue]);
 
-  // Load appointments (Today's normal serial queue + selected date + all upcoming online bookings)
-  const loadQueueData = async (phone, dateStr) => {
+  // Load appointments (Today's normal serial queue + selected date + all upcoming online bookings).
+  // Background polls (options.poll) use the server cache/hash fast path,
+  // skip the loading spinner, and only re-render on real change.
+  // The 15s poll includes the upcoming scan; includeUpcoming=false can
+  // skip it, and every action refreshes the advance list immediately.
+  const queueJsonRef = useRef({});
+  const loadQueueData = async (phone, dateStr, options = {}) => {
     if (!phone) return;
-    setLoadingQueue(true);
+    if (!options.poll) setLoadingQueue(true);
     try {
+      const fetchOpts = options.poll ? { poll: true } : {};
       const [todayList, selectedList, allUpcoming] = await Promise.all([
-        fetchAppointmentsFromCloud(phone, todayStr),
-        dateStr === todayStr ? Promise.resolve(null) : fetchAppointmentsFromCloud(phone, dateStr),
-        fetchUpcomingAppointmentsFromCloud(phone)
+        fetchAppointmentsFromCloud(phone, todayStr, fetchOpts),
+        dateStr === todayStr ? Promise.resolve(null) : fetchAppointmentsFromCloud(phone, dateStr, fetchOpts),
+        options.includeUpcoming === false
+          ? Promise.resolve(null)
+          : fetchUpcomingAppointmentsFromCloud(phone, fetchOpts)
       ]);
-      setTodayQueue(todayList);
-      setApptList(dateStr === todayStr ? todayList : (selectedList || []));
-      const onlineOnly = (allUpcoming || []).filter(
-        item => item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')
-      );
-      setUpcomingOnlineList(onlineOnly);
+      const setIfChanged = (key, value, setter) => {
+        const json = JSON.stringify(value);
+        if (queueJsonRef.current[key] === json) return;
+        queueJsonRef.current[key] = json;
+        setter(value);
+      };
+      setIfChanged('today', todayList, setTodayQueue);
+      setIfChanged('appt', dateStr === todayStr ? todayList : (selectedList || []), setApptList);
+      if (allUpcoming !== null) {
+        const onlineOnly = (allUpcoming || []).filter(
+          item => item.bookingSource === 'online' || String(item.notes || '').toLowerCase().includes('online')
+        );
+        setIfChanged('upcoming', onlineOnly, setUpcomingOnlineList);
+      }
     } catch (e) {
     } finally {
-      setLoadingQueue(false);
+      if (!options.poll) setLoadingQueue(false);
     }
   };
 
@@ -689,7 +705,9 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     } catch {}
   };
 
-  // Auto-fetch and background poll (every 15 seconds) for live multi-device sync
+  // Auto-fetch and background poll for live multi-device sync:
+  // queue every 5s (smart cache/hash), upcoming every 15s,
+  // doctor details every 60s (they rarely change).
   useEffect(() => {
     if (!session?.doctorPhone) return;
 
@@ -722,17 +740,26 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
     loadFollowUpData(session.doctorPhone);
     triggerAutoFollowupCheck(session.doctorPhone);
 
-    // 15s poll (was 8s), paused while the tab is hidden; returning to
-    // the tab or a queue event refreshes immediately.
+    // 15s smart queue poll (upcoming scan rides each poll, keeping
+    // its 15s cadence), paused while the tab is hidden; returning
+    // to the tab or a queue event refreshes fresh immediately.
     const pollNow = () => {
-      syncDoctorDetails();
-      loadQueueData(session.doctorPhone, activeTab === 'appointments' ? selectedApptDate : todayStr);
+      loadQueueData(
+        session.doctorPhone,
+        activeTab === 'appointments' ? selectedApptDate : todayStr,
+        { poll: true, includeUpcoming: true }
+      );
     };
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') pollNow();
     }, 15000);
+    const doctorInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') syncDoctorDetails();
+    }, 60000);
     const handleVisiblePoll = () => {
-      if (document.visibilityState === 'visible') pollNow();
+      if (document.visibilityState === 'visible') {
+        loadQueueData(session.doctorPhone, activeTab === 'appointments' ? selectedApptDate : todayStr);
+      }
     };
     document.addEventListener('visibilitychange', handleVisiblePoll);
 
@@ -749,6 +776,7 @@ export const AssistantPortal = ({ onBackToDoctor = null, initialDoctorPhone = ''
 
     return () => {
       clearInterval(interval);
+      clearInterval(doctorInterval);
       clearInterval(autoSmsInterval);
       window.removeEventListener('amar_rx_queue_updated', handleQueueEvent);
       document.removeEventListener('visibilitychange', handleVisiblePoll);

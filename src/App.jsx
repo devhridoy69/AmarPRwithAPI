@@ -139,6 +139,10 @@ export function App() {
   // cancel write does, it would briefly resurrect the serial (and its
   // fee in Today's Collection). Remembering the ids keeps it cancelled.
   const cancelledQueueIdsRef = useRef(new Set());
+  // Manual queue refresh (Patient Information header button): forces a
+  // fresh queue fetch only — no page reload, form untouched.
+  const [isQueueRefreshing, setIsQueueRefreshing] = useState(false);
+  const refreshQueueRef = useRef(null);
   const [appUpdates, setAppUpdates] = useState([]);
   const [isUpdatesModalOpen, setIsUpdatesModalOpen] = useState(false);
   const [lastSeenUpdateId, setLastSeenUpdateId] = useState(() => {
@@ -420,21 +424,38 @@ export function App() {
     const docPhone = currentUser?.phone || doctor?.phone;
     if (!docPhone) return;
 
-    const syncQueue = async () => {
+    let lastQueueJson = '';
+    const syncQueue = async (poll = false, manual = false) => {
+      // Manual refresh: no poll flag, so the request bypasses the
+      // server short cache + hash/unchanged fast path and always
+      // reads the assistant's latest entries from cloud.
+      if (manual) setIsQueueRefreshing(true);
       try {
-        const list = await fetchAppointmentsFromCloud(docPhone, getTodayDateString());
-        setTodayQueue(list.map(item =>
+        const list = await fetchAppointmentsFromCloud(
+          docPhone, getTodayDateString(), poll ? { poll: true } : {}
+        );
+        const mapped = list.map(item =>
           cancelledQueueIdsRef.current.has(item.id) ? { ...item, status: 'cancelled' } : item
-        ));
-      } catch (e) {}
+        );
+        // Unchanged queue: skip setState so the workspace does not
+        // re-render every poll tick.
+        const json = JSON.stringify(mapped);
+        if (json === lastQueueJson) return;
+        lastQueueJson = json;
+        setTodayQueue(mapped);
+      } catch (e) {} finally {
+        if (manual) setIsQueueRefreshing(false);
+      }
     };
+    refreshQueueRef.current = () => syncQueue(false, true);
 
     syncQueue();
-    // 15s poll (was 7s), paused while hidden. Queue events (collect /
-    // serial changes on this device) and returning to the tab refresh
-    // immediately, so chamber flow still feels instant.
+    // 15s smart poll: server short cache + hash make unchanged polls
+    // tiny and database-free. Paused while hidden; queue events,
+    // returning to the tab, and the manual Refresh button refresh
+    // fresh immediately.
     const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') syncQueue();
+      if (document.visibilityState === 'visible') syncQueue(true);
     }, 15000);
 
     const handleQueueEvt = (e) => {
@@ -450,6 +471,7 @@ export function App() {
 
     return () => {
       clearInterval(interval);
+      refreshQueueRef.current = null;
       window.removeEventListener('amar_rx_queue_updated', handleQueueEvt);
       document.removeEventListener('visibilitychange', handleVisibleQueue);
     };
@@ -1987,6 +2009,8 @@ export function App() {
                   onCancelEdit={() => setEditingRecordId(null)}
                   onReset={() => handleNewPrescription(true)}
                   queue={todayQueue}
+                  onRefreshQueue={() => refreshQueueRef.current?.()}
+                  isQueueRefreshing={isQueueRefreshing}
                   onSelectQueuePatient={handleLoadQueuePatient}
                   onOpenAssistantModal={() => setIsDoctorAssistantModalOpen(true)}
                 />

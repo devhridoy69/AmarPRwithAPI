@@ -1,6 +1,6 @@
-import React from 'react';
-import { User, Calendar, Hash, HeartPulse, Scale, RefreshCw, Phone } from 'lucide-react';
-import { activeQueuePatients, nextWaitingPatient, queueChipLabel } from '../lib/queuePatient';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { User, Calendar, Hash, HeartPulse, Scale, RefreshCw, Phone, ChevronLeft, ChevronRight } from 'lucide-react';
+import { activeQueuePatients, queueChipLabel } from '../lib/queuePatient';
 
 export const PatientInfoBar = ({ 
   patient, 
@@ -9,6 +9,8 @@ export const PatientInfoBar = ({
   isEditing = false, 
   onCancelEdit = null,
   queue = [],
+  onRefreshQueue = null,
+  isQueueRefreshing = false,
   onSelectQueuePatient = null,
   onOpenAssistantModal = null
 }) => {
@@ -24,8 +26,70 @@ export const PatientInfoBar = ({
   // whose fee is not collected yet stay out of the live queue.
   const waitingPatients = activeQueuePatients(queue);
   const activeQueue = waitingPatients;
-  const nextPatient = nextWaitingPatient(queue);
   const nextSerial = waitingPatients.reduce((m, i) => (m === null || Number(i.serialNo) < m ? Number(i.serialNo) : m), null);
+  const selectedQueueId = waitingPatients.find((p) => p.status === 'in_consultation')?.id || null;
+  const hasQueue = waitingPatients.length > 0;
+
+  // --- Queue chip strip: arrow scrolling with fluid motion ---
+  const stripRef = useRef(null);
+  const [stripState, setStripState] = useState({ overflow: false, canLeft: false, canRight: false });
+
+  const updateStripState = useCallback(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setStripState({
+      overflow: max > 4,
+      canLeft: el.scrollLeft > 4,
+      canRight: el.scrollLeft < max - 4
+    });
+  }, []);
+
+  useEffect(() => {
+    updateStripState();
+    const el = stripRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(updateStripState);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateStripState, waitingPatients.length]);
+
+  // Mouse wheel over the strip scrolls it sideways (only while it can
+  // still move that way, so page scrolling is never trapped).
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return undefined;
+    const onWheel = (event) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 4) return;
+      const next = el.scrollLeft + event.deltaY;
+      if (next <= 0 || next >= max) return;
+      event.preventDefault();
+      el.scrollLeft = next;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [hasQueue]);
+
+  // Keep the in-chamber (selected) chip in view, gliding to it.
+  useEffect(() => {
+    if (!selectedQueueId || !stripRef.current) return;
+    const chip = stripRef.current.querySelector(`[data-queue-chip="${CSS.escape(String(selectedQueueId))}"]`);
+    chip?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [selectedQueueId]);
+
+  const scrollStrip = (direction) => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * Math.max(180, el.clientWidth * 0.7), behavior: 'smooth' });
+  };
+
+  const arrowClass = (enabled) => `shrink-0 w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border shadow-xs transition-all duration-300 ${
+    enabled
+      ? 'bg-white text-teal-800 border-teal-300 hover:bg-teal-700 hover:text-white hover:border-teal-700 hover:shadow-md active:scale-90 cursor-pointer'
+      : 'bg-white/50 text-slate-300 border-teal-100 opacity-40 scale-95 pointer-events-none'
+  }`;
 
   return (
     <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-3.5 sm:p-4 mb-4 transition-all">
@@ -54,6 +118,20 @@ export const PatientInfoBar = ({
           )}
         </div>
         <div className="flex items-center gap-2">
+          {onRefreshQueue && (
+            <button
+              type="button"
+              onClick={onRefreshQueue}
+              disabled={isQueueRefreshing}
+              aria-label="Refresh queue"
+              aria-busy={isQueueRefreshing}
+              className="text-[11px] text-teal-800 bg-white hover:bg-teal-50 border border-teal-200 hover:border-teal-400 w-7 h-7 sm:w-auto sm:px-2 rounded-full sm:rounded-lg font-bold flex items-center justify-center gap-1 shadow-2xs transition-all duration-300 hover:shadow-md active:scale-90 disabled:opacity-70 disabled:cursor-wait cursor-pointer"
+              title="Refresh queue — load the assistant's latest patients"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-teal-700 ${isQueueRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{isQueueRefreshing ? 'Refreshing' : 'Refresh'}</span>
+            </button>
+          )}
           {onOpenAssistantModal && (
             <button
               type="button"
@@ -93,53 +171,101 @@ export const PatientInfoBar = ({
 
       {/* Assistant Live Queue Selector Bar (Direct 1-Click Auto Fill from Chamber Front Desk) */}
       {waitingPatients.length > 0 && (
-        <div className="mb-3 p-2 bg-gradient-to-r from-teal-50/90 via-emerald-50/80 to-slate-50 border border-teal-300 rounded-xl flex flex-wrap items-center justify-between gap-2 shadow-2xs">
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="mb-3 px-2 py-2 bg-gradient-to-r from-teal-50/90 via-emerald-50/80 to-slate-50 border border-teal-300/80 rounded-2xl flex items-center gap-2 shadow-2xs">
+          <div className="flex items-center gap-2 shrink-0 pl-1">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            <span className="text-[11px] font-bold text-teal-950">
-              Assistant Queue (1-Click Fill):
+            <span className="text-[11px] font-bold text-teal-950 whitespace-nowrap">
+              Assistant Queue<span className="hidden md:inline"> (1-Click Fill)</span>:
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 flex-1 min-w-[200px]">
-            {waitingPatients.slice(0, 6).map(p => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onSelectQueuePatient && onSelectQueuePatient(p)}
-                className="px-2 py-1 bg-white hover:bg-teal-700 hover:text-white text-slate-800 text-[11px] font-bold rounded-lg border border-teal-200 shadow-2xs transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 shrink-0"
-                title={`ক্লিক করলে ${p.patientName}-এর নাম, বয়স, ওজন ও বিপি স্বয়ংক্রিয়ভাবে পূরণ হয়ে যাবে`}
-              >
-                <span className="bg-teal-100 text-teal-900 px-1 py-0.2 rounded font-black text-[9px]">
-                  #{p.serialNo}
-                </span>
-                <span>{p.patientName}</span>
-                {queueChipLabel(p) && (
-                  <span className="bg-emerald-600 text-white text-[9px] px-1.5 py-0.2 rounded-full font-bold">{queueChipLabel(p)}</span>
-                )}
-                {p.status === 'in_consultation' && (
-                  <span className="bg-teal-100 text-teal-800 text-[9px] px-1.5 py-0.2 rounded-full font-bold">In Chamber</span>
-                )}
-                {p.age && <span className="opacity-70 text-[10px]">({p.age}{p.ageUnit})</span>}
-                {p.bp && <span className="text-rose-600 text-[10px]">BP:{p.bp}</span>}
-              </button>
-            ))}
+          {stripState.overflow && (
+            <button
+              type="button"
+              onClick={() => scrollStrip(-1)}
+              disabled={!stripState.canLeft}
+              className={arrowClass(stripState.canLeft)}
+              aria-label="Scroll queue left"
+              title="Previous patients"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          )}
+
+          <div
+            ref={stripRef}
+            onScroll={updateStripState}
+            className="queue-chip-scroll flex items-center gap-2 overflow-x-auto flex-1 min-w-0 py-1 px-0.5"
+            style={stripState.overflow ? {
+              maskImage: `linear-gradient(to right, ${stripState.canLeft ? 'transparent, black 28px' : 'black, black'}, ${stripState.canRight ? 'black calc(100% - 28px), transparent' : 'black, black'})`,
+              WebkitMaskImage: `linear-gradient(to right, ${stripState.canLeft ? 'transparent, black 28px' : 'black, black'}, ${stripState.canRight ? 'black calc(100% - 28px), transparent' : 'black, black'})`
+            } : undefined}
+          >
+            {waitingPatients.map((p, index) => {
+              const selected = p.status === 'in_consultation';
+              const label = queueChipLabel(p);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  data-queue-chip={p.id}
+                  aria-pressed={selected}
+                  onClick={() => onSelectQueuePatient && onSelectQueuePatient(p)}
+                  style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+                  className={`queue-chip group flex items-center gap-2 shrink-0 max-w-[240px] pl-1.5 pr-3 py-1.5 rounded-full border text-left transition-all duration-300 ease-out cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
+                    selected
+                      ? 'bg-gradient-to-r from-teal-700 to-emerald-600 border-teal-700 text-white shadow-md shadow-teal-600/25 scale-[1.02]'
+                      : 'bg-white/95 border-teal-200/90 text-slate-800 shadow-2xs hover:border-teal-400 hover:shadow-md hover:shadow-teal-600/10 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]'
+                  }`}
+                  title={`Click to fill ${p.patientName}'s name, age, weight and BP automatically`}
+                >
+                  <span className={`shrink-0 min-w-7 h-7 px-1 rounded-full flex items-center justify-center text-[11px] font-black transition-colors duration-300 ${
+                    selected ? 'bg-white text-teal-800' : 'bg-teal-700 text-white group-hover:bg-emerald-600'
+                  }`}>
+                    #{p.serialNo}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[12px] font-bold leading-tight">{p.patientName}</span>
+                    {(p.age || p.bp) && (
+                      <span className={`block truncate text-[10px] leading-tight ${selected ? 'text-teal-50/90' : 'text-slate-500'}`}>
+                        {p.age ? `${p.age}${p.ageUnit || ''}` : ''}
+                        {p.age && p.bp ? ' • ' : ''}
+                        {p.bp ? <span className={selected ? '' : 'text-rose-600 font-semibold'}>BP {p.bp}</span> : ''}
+                      </span>
+                    )}
+                  </span>
+                  {label && (
+                    <span className={`shrink-0 inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide ${
+                      selected ? 'bg-emerald-400/90 text-emerald-950' : 'bg-emerald-600 text-white'
+                    }`}>
+                      <span className={`w-1 h-1 rounded-full ${selected ? 'bg-emerald-900' : 'bg-white'}`}></span>
+                      {label}
+                    </span>
+                  )}
+                  {selected && (
+                    <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded-full font-black uppercase tracking-wide bg-white/20 text-white border border-white/40">
+                      In Chamber
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {nextPatient && (
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => onSelectQueuePatient && onSelectQueuePatient(nextPatient)}
-                className="px-2.5 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1"
-                title="Load next waiting patient into prescription"
-              >
-                <span>Next Patient ➔</span>
-              </button>
-            </div>
+          {stripState.overflow && (
+            <button
+              type="button"
+              onClick={() => scrollStrip(1)}
+              disabled={!stripState.canRight}
+              className={arrowClass(stripState.canRight)}
+              aria-label="Scroll queue right"
+              title="More patients"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           )}
         </div>
       )}

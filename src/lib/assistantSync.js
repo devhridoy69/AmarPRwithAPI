@@ -324,7 +324,7 @@ export async function verifyAssistantLogin(doctorPhone, assistantPin) {
  * Fetch Appointments and Queue for a given doctor & date
  * Handles dual-fallback (chamber_appointments table -> prescriptions table -> localStorage)
  */
-export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getTodayDateString()) {
+export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getTodayDateString(), options = {}) {
   const phone = cleanPhone(doctorPhone);
   if (!phone) return [];
 
@@ -334,20 +334,24 @@ export async function fetchAppointmentsFromCloud(doctorPhone, dateStr = getToday
 
   const prefix = `appt_${phone}_${dateStr}_`;
 
-  // Fetch from BOTH dedicated chamber_appointments table and prescriptions fallback in parallel
+  // Fetch from BOTH dedicated chamber_appointments table and prescriptions fallback in parallel.
+  // Background polls (options.poll) use the server short cache + hash
+  // fast path; every other caller reads fresh. Both copies are always
+  // fetched: chamber/source/fee live only in prescriptions.full_data.
+  const markPoll = (builder) => (options.poll ? builder.poll() : builder);
   try {
     const [apptRes, prescRes] = await Promise.all([
-      supabase
+      markPoll(supabase
         .from(APPT_TABLE)
-        .select('*')
+        .select('*'))
         .eq('doctor_phone', phone)
         .eq('appointment_date', dateStr)
         .order('serial_no', { ascending: true })
         .then(r => r)
         .catch(() => ({ data: null, error: true })),
-      supabase
+      markPoll(supabase
         .from('prescriptions')
-        .select('id, full_data')
+        .select('id, full_data'))
         .ilike('id', `${prefix}%`)
         .then(r => r)
         .catch(() => ({ data: null, error: true }))
@@ -816,7 +820,7 @@ export async function deleteAppointmentFromCloud(id, doctorPhone, dateStr = getT
  * Fetch all upcoming appointments (today and future dates) for a doctor,
  * especially useful for seeing all online serials booked across upcoming dates.
  */
-export async function fetchUpcomingAppointmentsFromCloud(doctorPhone) {
+export async function fetchUpcomingAppointmentsFromCloud(doctorPhone, options = {}) {
   const phone = cleanPhone(doctorPhone);
   if (!phone) return [];
 
@@ -824,19 +828,20 @@ export async function fetchUpcomingAppointmentsFromCloud(doctorPhone) {
   const mergedMap = new Map();
   const prefix = `appt_${phone}_`;
 
+  const markPoll = (builder) => (options.poll ? builder.poll() : builder);
   try {
     const [apptRes, prescRes] = await Promise.all([
-      supabase
+      markPoll(supabase
         .from(APPT_TABLE)
-        .select('*')
+        .select('*'))
         .eq('doctor_phone', phone)
         .gte('appointment_date', today)
         .order('appointment_date', { ascending: true })
         .then(r => r)
         .catch(() => ({ data: null, error: true })),
-      supabase
+      markPoll(supabase
         .from('prescriptions')
-        .select('id, date, full_data')
+        .select('id, date, full_data'))
         .ilike('id', `${prefix}%`)
         .gte('date', today)
         .then(r => r)

@@ -35,11 +35,19 @@ function isAdminSessionActive() {
   }
 }
 
+// Queue-poll hash memory: query key -> { hash, data }. A poll sends
+// its known hash; the server replies { unchanged: true } (tiny) when
+// the queue has not changed, and we hand back the remembered data.
+// Any mutation through this client drops the memory so the next read
+// is full and fresh.
+const pollHashMemory = new Map();
+
 class ApiQueryBuilder {
   constructor(table) {
     this._table = table;
     this._operations = [];
     this._promise = null;
+    this._poll = false;
 
     for (const method of CHAINABLE_METHODS) {
       this[method] = (...args) => {
@@ -49,12 +57,31 @@ class ApiQueryBuilder {
     }
   }
 
+  // Mark a read as a background queue poll (15s): enables the server
+  // short cache + hash/unchanged fast path. Never use for reads that
+  // must be fresh (collect/save re-checks).
+  poll() {
+    this._poll = true;
+    return this;
+  }
+
   _execute() {
     if (!this._promise) {
+      const pollKey = this._poll
+        ? `${this._table}|${JSON.stringify(this._operations)}`
+        : null;
+      const isMutation = this._operations.some((op) =>
+        ['insert', 'upsert', 'update', 'delete'].includes(op.method)
+      );
       const doFetch = (withToken) => {
         const headers = { 'Content-Type': 'application/json' };
         if (isAdminSessionActive()) {
           headers['x-admin-request'] = 'true';
+        }
+        if (this._poll) {
+          headers['x-queue-poll'] = '1';
+          const known = pollHashMemory.get(pollKey);
+          if (known?.hash) headers['x-known-hash'] = known.hash;
         }
         if (withToken) Object.assign(headers, authHeaders());
         return fetch(`${API_BASE_URL}/api/db/query`, {
@@ -86,6 +113,20 @@ class ApiQueryBuilder {
               error: json?.error || { message: `API request failed (${res.status})` },
               count: null
             };
+          }
+          if (isMutation && !json?.error) pollHashMemory.clear();
+          if (this._poll && json?.unchanged) {
+            const known = pollHashMemory.get(pollKey);
+            if (known) return { data: known.data, error: null, count: null, unchanged: true };
+            // Hash matched but we hold no copy (should not happen):
+            // drop the hash and refetch full once.
+            pollHashMemory.delete(pollKey);
+            this._poll = false;
+            this._promise = null;
+            return this._execute();
+          }
+          if (this._poll && json?.hash) {
+            pollHashMemory.set(pollKey, { hash: json.hash, data: json?.data ?? null });
           }
           return {
             data: json?.data ?? null,
