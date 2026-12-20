@@ -525,9 +525,8 @@ export function App() {
     if (qPatient.bp) {
       setVitals(v => ({ ...v, bp: qPatient.bp }));
     }
-    if (qPatient.weight) {
-      setVitals(v => ({ ...v, weight: qPatient.weight }));
-    }
+    // Weight stays only in the header Wt field (patient.weight above).
+    // Do NOT copy it into vitals — that duplicated it under O/E on print.
 
     // Auto mark ONLY this patient as 'in_consultation' (Prescribing) and revert any other in_consultation to 'waiting' (Pending)
     const docPhone = currentUser?.phone || doctor?.phone;

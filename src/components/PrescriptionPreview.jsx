@@ -275,7 +275,7 @@ export const PrescriptionPreview = ({
 
             <div className="flex items-center gap-1">
               <span className="text-slate-400">ID / Rx:</span>
-              <span className="font-mono font-bold text-slate-800">{patient.rxId || (previewOnly ? '—' : 'RX-1001')}</span>
+              <span className="font-mono font-semibold text-slate-500 text-[8.5px] tracking-tight whitespace-nowrap">{patient.rxId || (previewOnly ? '—' : 'RX-1001')}</span>
             </div>
 
             {patient.weight && (
@@ -332,7 +332,7 @@ export const PrescriptionPreview = ({
                   )}
 
                   {/* On Examination (O/E) */}
-                  {(vitals.bp || vitals.pulse || vitals.temp || vitals.spo2 || vitals.rbs || vitals.weight || vitals.heart || vitals.lungs || vitals.abdomen || (Array.isArray(vitals.customOE) && vitals.customOE.length > 0)) && (
+                  {(vitals.bp || vitals.pulse || vitals.temp || vitals.spo2 || vitals.rbs || vitals.heart || vitals.lungs || vitals.abdomen || (Array.isArray(vitals.customOE) && vitals.customOE.length > 0)) && (
                     <div>
                       <h3 className="font-bold uppercase tracking-wider text-teal-900 border-b border-teal-200 pb-0.5 mb-1.5">
                         O / E :
@@ -366,13 +366,7 @@ export const PrescriptionPreview = ({
                             </span>
                           </div>
                         )}
-                        {vitals.weight && (
-                          <div>
-                            Weight: <span className="font-semibold text-slate-900">
-                              {vitals.weight.trim().toUpperCase() === 'N' ? 'N' : (vitals.weight.toLowerCase().includes('g') ? vitals.weight : `${vitals.weight} kg`)}
-                            </span>
-                          </div>
-                        )}
+                        {/* Weight shows only in header Wt, never duplicated in O/E */}
                         {vitals.rbs && (
                           <div>
                             RBS: <span className="font-semibold text-slate-900">
