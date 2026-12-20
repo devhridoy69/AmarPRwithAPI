@@ -85,6 +85,27 @@ export const PatientInfoBar = ({
     el.scrollBy({ left: direction * Math.max(180, el.clientWidth * 0.7), behavior: 'smooth' });
   };
 
+  // Tap vs swipe: a finger drag that slides the strip must not also
+  // load the patient under the finger when it lifts. Native scrolling
+  // usually cancels the click, but some Android WebViews/PWAs still
+  // fire it — remember where the touch started and swallow the click
+  // if the finger (or the strip) moved more than a tap's worth.
+  const touchStartRef = useRef(null);
+  const onStripTouchStart = (event) => {
+    const touch = event.touches?.[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, scrollLeft: stripRef.current?.scrollLeft || 0 };
+  };
+  const selectQueuePatient = (p) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (start) {
+      const scrolled = Math.abs((stripRef.current?.scrollLeft || 0) - start.scrollLeft);
+      if (scrolled > 8) return;
+    }
+    if (onSelectQueuePatient) onSelectQueuePatient(p);
+  };
+
   const arrowClass = (enabled) => `shrink-0 w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border shadow-xs transition-all duration-300 ${
     enabled
       ? 'bg-white text-teal-800 border-teal-300 hover:bg-teal-700 hover:text-white hover:border-teal-700 hover:shadow-md active:scale-90 cursor-pointer'
@@ -178,7 +199,7 @@ export const PatientInfoBar = ({
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
             <span className="text-[11px] font-bold text-teal-950 whitespace-nowrap">
-              Assistant Queue<span className="hidden md:inline"> (1-Click Fill)</span>:
+              Assistant Queue:
             </span>
           </div>
 
@@ -199,6 +220,7 @@ export const PatientInfoBar = ({
           <div
             ref={stripRef}
             onScroll={updateStripState}
+            onTouchStart={onStripTouchStart}
             className="queue-chip-scroll flex items-center gap-2 overflow-x-auto flex-1 min-w-0 py-1 px-0.5"
             style={stripState.overflow ? {
               maskImage: `linear-gradient(to right, ${stripState.canLeft ? 'transparent, black 16px' : 'black, black'}, ${stripState.canRight ? 'black calc(100% - 16px), transparent' : 'black, black'})`,
@@ -214,7 +236,7 @@ export const PatientInfoBar = ({
                   type="button"
                   data-queue-chip={p.id}
                   aria-pressed={selected}
-                  onClick={() => onSelectQueuePatient && onSelectQueuePatient(p)}
+                  onClick={() => selectQueuePatient(p)}
                   style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                   className={`queue-chip group flex items-center gap-2 shrink-0 max-w-[calc(100vw-6.5rem)] sm:max-w-[240px] pl-1.5 pr-2.5 sm:pr-3 py-1.5 rounded-full border text-left transition-all duration-300 ease-out cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 ${
                     selected

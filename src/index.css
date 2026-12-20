@@ -721,14 +721,19 @@
 .admin-light [class*="bg-teal-500/5"] { background-color: #ffffff !important; border-color: #cfe3de !important; box-shadow: 0 1px 3px rgba(14,78,95,.07); }
 .admin-light [class*="bg-black/70"], .admin-light [class*="bg-black/80"] { background-color: rgba(10, 53, 66, 0.55) !important; }
 
-/* Assistant Queue chip strip: fluid sideways scroll, no visible scrollbar */
+/* Assistant Queue chip strip: fluid sideways scroll, no visible scrollbar.
+   Touch: native horizontal swipe must win. Explicit pan-x/pan-y on the
+   strip AND the chip buttons (global touch-action: manipulation on
+   html/body/buttons can make some mobile browsers/PWAs treat the swipe
+   as a tap), momentum scrolling, and NO scroll-snap on coarse pointers —
+   snap proximity kept pulling a short swipe back to the first chip, so
+   on the phone the strip felt impossible to slide. Desktop keeps snap. */
 .queue-chip-scroll {
-  scroll-behavior: smooth;
   scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+  touch-action: pan-x pan-y;
 }
 .queue-chip-scroll::-webkit-scrollbar {
   display: none;
@@ -736,9 +741,19 @@
   height: 0;
 }
 .queue-chip {
-  scroll-snap-align: start;
   animation: queue-chip-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   will-change: transform;
+  touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .queue-chip-scroll {
+    scroll-behavior: smooth;
+    scroll-snap-type: x proximity;
+  }
+  .queue-chip { scroll-snap-align: start; }
 }
 @keyframes queue-chip-in {
   from { opacity: 0; transform: translateY(6px) scale(0.97); }
