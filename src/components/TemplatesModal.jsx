@@ -91,6 +91,7 @@ export const TemplatesModal = ({
       createdAt: new Date().toISOString(),
       diagnosis: templateDiagnosis.trim() || currentPrescription?.diagnosis || '',
       complaints: currentPrescription?.complaints ? [...currentPrescription.complaints] : [],
+      pastHistory: currentPrescription?.pastHistory ? [...currentPrescription.pastHistory] : [],
       vitals: currentPrescription?.vitals ? { ...currentPrescription.vitals } : {},
       investigations: currentPrescription?.investigations ? [...currentPrescription.investigations] : [],
       medicines: currentPrescription?.medicines ? [...currentPrescription.medicines] : [],
@@ -157,7 +158,8 @@ export const TemplatesModal = ({
   const hasCurrentPrescriptionData = currentPrescription && (
     (currentPrescription.medicines && currentPrescription.medicines.length > 0) ||
     currentPrescription.diagnosis ||
-    (currentPrescription.complaints && currentPrescription.complaints.length > 0)
+    (currentPrescription.complaints && currentPrescription.complaints.length > 0) ||
+    (currentPrescription.pastHistory && currentPrescription.pastHistory.length > 0)
   );
 
   return (
@@ -431,6 +433,7 @@ export const TemplatesModal = ({
                           category: tpl.category || 'Custom',
                           diagnosis: tpl.diagnosis || '',
                           complaints: Array.isArray(tpl.complaints) ? tpl.complaints.map(c => ({ ...c })) : [],
+                          pastHistory: Array.isArray(tpl.pastHistory) ? tpl.pastHistory.map(c => ({ ...c })) : [],
                           vitals: tpl.vitals ? { ...tpl.vitals } : {},
                           adviceText: Array.isArray(tpl.advice) ? tpl.advice.join('\n') : '',
                           investigationsText: Array.isArray(tpl.investigations) ? tpl.investigations.join(', ') : '',
@@ -527,6 +530,7 @@ export const TemplatesModal = ({
                   category: editingTemplate.category.trim() || 'Custom',
                   diagnosis: editingTemplate.diagnosis.trim(),
                   complaints: (editingTemplate.complaints || []).filter(c => c.text && c.text.trim()),
+                  pastHistory: (editingTemplate.pastHistory || []).filter(c => c.text && c.text.trim()),
                   vitals: editingTemplate.vitals || {},
                   investigations: editingTemplate.investigationsText
                     ? editingTemplate.investigationsText.split(',').map(s => s.trim()).filter(Boolean)
@@ -655,6 +659,65 @@ export const TemplatesModal = ({
                           onClick={() => {
                             const next = (editingTemplate.complaints || []).filter((_, idx) => idx !== cIdx);
                             setEditingTemplate({ ...editingTemplate, complaints: next });
+                          }}
+                          className="col-span-2 p-1 text-rose-500 hover:bg-rose-50 rounded-lg flex items-center justify-center cursor-pointer"
+                          title="Remove"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+
+              {/* Past History Editor */}
+              <div className="space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-700">Past History ({(editingTemplate.pastHistory || []).length})</label>
+                  <button
+                    type="button"
+                    onClick={() => setEditingTemplate({
+                      ...editingTemplate,
+                      pastHistory: [...(editingTemplate.pastHistory || []), { text: '', duration: '' }]
+                    })}
+                    className="px-2.5 py-1 bg-white text-teal-700 border border-teal-200 rounded-lg font-bold text-[11px] hover:bg-teal-50 cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" /> Add Past History
+                  </button>
+                </div>
+                {(editingTemplate.pastHistory || []).length > 0 && (
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pt-1">
+                    {(editingTemplate.pastHistory || []).map((c, cIdx) => (
+                      <div key={cIdx} className="grid grid-cols-12 gap-1.5 items-center">
+                        <input
+                          type="text"
+                          value={c.text || ''}
+                          onChange={(e) => {
+                            const next = [...(editingTemplate.pastHistory || [])];
+                            next[cIdx] = { ...next[cIdx], text: e.target.value };
+                            setEditingTemplate({ ...editingTemplate, pastHistory: next });
+                          }}
+                          placeholder="Past history"
+                          className="col-span-6 px-2 py-1 bg-white border border-slate-200 rounded-lg"
+                        />
+                        <input
+                          type="text"
+                          value={c.duration || ''}
+                          onChange={(e) => {
+                            const next = [...(editingTemplate.pastHistory || [])];
+                            next[cIdx] = { ...next[cIdx], duration: e.target.value };
+                            setEditingTemplate({ ...editingTemplate, pastHistory: next });
+                          }}
+                          placeholder="Duration (optional)"
+                          className="col-span-4 px-2 py-1 bg-white border border-slate-200 rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (editingTemplate.pastHistory || []).filter((_, idx) => idx !== cIdx);
+                            setEditingTemplate({ ...editingTemplate, pastHistory: next });
                           }}
                           className="col-span-2 p-1 text-rose-500 hover:bg-rose-50 rounded-lg flex items-center justify-center cursor-pointer"
                           title="Remove"

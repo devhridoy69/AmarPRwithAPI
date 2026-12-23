@@ -62,6 +62,7 @@ export function mergeTemplate(current, tpl) {
   return {
     diagnosis: keepOrFill(cur.diagnosis, template.diagnosis),
     complaints: unionList(cur.complaints, template.complaints, complaintKey),
+    pastHistory: unionList(cur.pastHistory, template.pastHistory, complaintKey),
     vitals: mergeVitals(cur.vitals, template.vitals),
     investigations: unionList(cur.investigations, template.investigations, stringKey),
     medicines: unionList(cur.medicines, template.medicines, medicineKey),

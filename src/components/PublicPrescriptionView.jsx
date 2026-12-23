@@ -561,6 +561,7 @@ export const PublicPrescriptionView = ({ rxId = null, bookDoctorPhone = null, bo
                 doctor={doctor}
                 patient={patient}
                 complaints={prescription.complaints || []}
+                pastHistory={prescription.pastHistory || []}
                 vitals={prescription.vitals || {}}
                 diagnosis={prescription.diagnosis || ''}
                 investigations={prescription.investigations || []}

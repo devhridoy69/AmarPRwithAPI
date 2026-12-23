@@ -24,6 +24,14 @@ export const COMMON_COMPLAINTS = [
   { en: 'Elevated blood sugar', bn: 'রক্তে গ্লুকোজ বৃদ্ধি', defaultDuration: '1 month' }
 ];
 
+// Common Past History entries (doctor can delete/add own; saved per doctor)
+export const COMMON_PAST_HISTORY = [
+  'Diabetes Mellitus', 'Hypertension', 'Bronchial Asthma', 'COPD',
+  'Ischaemic Heart Disease', 'Heart Failure', 'Stroke', 'Chronic Kidney Disease',
+  'Epilepsy', 'Pulmonary Tuberculosis', 'Hepatitis', 'Peptic Ulcer Disease',
+  'Thyroid Disorder', 'Allergy', 'Previous Surgery', 'No significant past history'
+];
+
 export const COMPLAINT_DURATIONS = [
   '1 day', '2 days', '3 days', '4 days', '5 days', '7 days', '10 days', '15 days', '1 month', '2 months', '3 months', '6 months'
 ];

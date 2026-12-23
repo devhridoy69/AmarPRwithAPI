@@ -3,7 +3,7 @@ import {
   Activity, Stethoscope, FileText, Plus, X, HeartPulse, 
   Thermometer, CheckCircle2, ChevronDown, ChevronUp, History, Sparkles, Search
 } from 'lucide-react';
-import { COMMON_COMPLAINTS, COMPLAINT_DURATIONS } from '../data/complaintsData';
+import { COMMON_COMPLAINTS, COMMON_PAST_HISTORY, COMPLAINT_DURATIONS } from '../data/complaintsData';
 import { COMMON_INVESTIGATIONS, COMMON_DIAGNOSES } from '../data/investigationsData';
 import { fetchInvestigationsChart, fetchDoctorPresetsFromCloud, saveDoctorPresetsToCloud } from '../lib/supabase';
 
@@ -13,6 +13,7 @@ const RECENT_INVESTIGATIONS_KEY = 'amar_rx_recent_investigations';
 
 export const ClinicalSection = ({ 
   complaints, onUpdateComplaints,
+  pastHistory = [], onUpdatePastHistory = () => {},
   vitals, onUpdateVitals,
   diagnosis, onUpdateDiagnosis,
   investigations, onUpdateInvestigations,
@@ -21,11 +22,15 @@ export const ClinicalSection = ({
   const userPhone = currentUser?.phone || 'default';
   const COMPLAINTS_PRESET_KEY = `amar_rx_complaints_${userPhone}`;
   const DIAGNOSES_PRESET_KEY = `amar_rx_diagnoses_${userPhone}`;
+  const PAST_HISTORY_PRESET_KEY = `amar_rx_past_history_${userPhone}`;
 
   // Local input states for custom additions
   const [customComplaint, setCustomComplaint] = useState('');
   const [selectedDuration, setSelectedDuration] = useState('');
   const [customDays, setCustomDays] = useState('0');
+  const [customPastHistory, setCustomPastHistory] = useState('');
+  const [selectedPastDuration, setSelectedPastDuration] = useState('');
+  const [customPastDays, setCustomPastDays] = useState('0');
   const [customDiagnosis, setCustomDiagnosis] = useState('');
   const [customInvestigation, setCustomInvestigation] = useState('');
   const [investigationSearch, setInvestigationSearch] = useState('');
@@ -58,6 +63,15 @@ export const ClinicalSection = ({
     return COMMON_DIAGNOSES;
   });
 
+  // Doctor custom past-history list (saved entries, like complaints)
+  const [pastHistoryList, setPastHistoryList] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PAST_HISTORY_PRESET_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+    } catch (e) {}
+    return [...COMMON_PAST_HISTORY];
+  });
+
   // Fetch cloud presets on mount/user change
   useEffect(() => {
     if (userPhone && userPhone !== 'default') {
@@ -66,6 +80,10 @@ export const ClinicalSection = ({
           if (Array.isArray(cloudPresets.complaints) && cloudPresets.complaints.length > 0) {
             setComplaintsList(cloudPresets.complaints);
             try { localStorage.setItem(COMPLAINTS_PRESET_KEY, JSON.stringify(cloudPresets.complaints)); } catch (e) {}
+          }
+          if (Array.isArray(cloudPresets.pastHistory) && cloudPresets.pastHistory.length > 0) {
+            setPastHistoryList(cloudPresets.pastHistory);
+            try { localStorage.setItem(PAST_HISTORY_PRESET_KEY, JSON.stringify(cloudPresets.pastHistory)); } catch (e) {}
           }
           if (Array.isArray(cloudPresets.diagnoses) && cloudPresets.diagnoses.length > 0) {
             setDiagnosesList(cloudPresets.diagnoses);
@@ -91,6 +109,7 @@ export const ClinicalSection = ({
   
   // Collapse toggles for mobile compactness
   const [isComplaintsOpen, setIsComplaintsOpen] = useState(true);
+  const [isPastHistoryOpen, setIsPastHistoryOpen] = useState(true);
   const [isVitalsOpen, setIsVitalsOpen] = useState(true);
   const [isInvOpen, setIsInvOpen] = useState(true);
 
@@ -145,6 +164,7 @@ export const ClinicalSection = ({
   }, []);
 
   const [pendingComplaint, setPendingComplaint] = useState(null);
+  const [pendingKind, setPendingKind] = useState('complaint'); // 'complaint' | 'pastHistory'
   const [pendingCustomNum, setPendingCustomNum] = useState('');
   const [pendingCustomUnit, setPendingCustomUnit] = useState('days');
 
@@ -222,6 +242,61 @@ export const ClinicalSection = ({
 
   const removeComplaint = (index) => {
     onUpdateComplaints(complaints.filter((_, i) => i !== index));
+  };
+
+  // Past History — same pattern as Chief Complaints: select saved entry,
+  // optional days/duration (or none), manual entry saved to doctor library.
+  const handleTogglePastHistory = (text, defaultDur = '') => {
+    if (!text || !text.trim()) return;
+    const cleanText = text.trim();
+    const existingIndex = pastHistory.findIndex(c => c.text === cleanText);
+    if (existingIndex !== -1) {
+      onUpdatePastHistory(pastHistory.filter((_, i) => i !== existingIndex));
+    } else {
+      const dur = selectedPastDuration.trim() || defaultDur.trim() || '';
+      onUpdatePastHistory([...pastHistory, { text: cleanText, duration: dur }]);
+    }
+    setCustomPastHistory('');
+    setSelectedPastDuration('');
+    setCustomPastDays('0');
+  };
+
+  const handleAddPresetPastHistory = (text) => {
+    if (!text || !text.trim()) return;
+    const clean = text.trim();
+    if (pastHistoryList.includes(clean)) return;
+    const updated = [...pastHistoryList, clean];
+    setPastHistoryList(updated);
+    try {
+      localStorage.setItem(PAST_HISTORY_PRESET_KEY, JSON.stringify(updated));
+      saveDoctorPresetsToCloud(userPhone, { pastHistory: updated });
+    } catch (e) {}
+  };
+
+  const handleRemovePresetPastHistory = (text, e) => {
+    if (e) e.stopPropagation();
+    if (!window.confirm(`Are you sure you want to delete "${text}" permanently?`)) return;
+    const updated = pastHistoryList.filter(item => item !== text);
+    setPastHistoryList(updated);
+    try {
+      localStorage.setItem(PAST_HISTORY_PRESET_KEY, JSON.stringify(updated));
+      saveDoctorPresetsToCloud(userPhone, { pastHistory: updated });
+    } catch (e) {}
+  };
+
+  const addPastHistory = (text, dur = selectedPastDuration) => {
+    handleTogglePastHistory(text, dur);
+    if (text && text.trim()) handleAddPresetPastHistory(text.trim());
+  };
+
+  const removePastHistory = (index) => {
+    onUpdatePastHistory(pastHistory.filter((_, i) => i !== index));
+  };
+
+  // Duration modal serves both C/C and Past History
+  const handleTogglePending = (text, dur = '') => {
+    if (pendingKind === 'pastHistory') handleTogglePastHistory(text, dur);
+    else handleToggleComplaint(text, dur);
   };
 
   // Helper to parse comma/slash-separated diagnoses into a clean array
@@ -369,6 +444,7 @@ export const ClinicalSection = ({
                             handleToggleComplaint(compText, '');
                             if (pendingComplaint === compText) setPendingComplaint(null);
                           } else {
+                            setPendingKind('complaint');
                             setPendingComplaint(compText);
                             setPendingCustomNum('');
                             setPendingCustomUnit('days');
@@ -394,142 +470,6 @@ export const ClinicalSection = ({
                 })}
               </div>
             </div>
-
-            {/* Popup Duration Selector Modal (like Medicine modal) when a complaint tag is clicked */}
-            {pendingComplaint && (
-              <div
-                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-                onClick={() => setPendingComplaint(null)}
-              >
-                <div
-                  className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-4 sm:p-5 space-y-3.5 text-slate-800"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">
-                        Chief Complaint Duration
-                      </span>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {pendingComplaint}
-                      </h3>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleToggleComplaint(pendingComplaint, '');
-                          setPendingComplaint(null);
-                        }}
-                        className="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
-                      >
-                        No Duration
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingComplaint(null)}
-                        className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg text-xs font-bold cursor-pointer"
-                        title="Close"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Days Bar */}
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-                      Days
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {['1 day', '2 days', '3 days', '5 days', '7 days', '10 days', '14 days', '15 days', '21 days'].map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => {
-                            handleToggleComplaint(pendingComplaint, d);
-                            setPendingComplaint(null);
-                          }}
-                          className="px-2.5 py-1.5 bg-slate-50 hover:bg-rose-600 hover:text-white text-slate-700 border border-slate-200 hover:border-rose-600 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          {d}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Months Bar */}
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-                      Months / Year
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {['1 month', '2 months', '3 months', '6 months', '1 year'].map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => {
-                            handleToggleComplaint(pendingComplaint, m);
-                            setPendingComplaint(null);
-                          }}
-                          className="px-2.5 py-1.5 bg-slate-50 hover:bg-rose-600 hover:text-white text-slate-700 border border-slate-200 hover:border-rose-600 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          {m}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Custom Day / Month Add Option */}
-                  <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-                      Custom Duration
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min="1"
-                        max="999"
-                        value={pendingCustomNum}
-                        onChange={(e) => setPendingCustomNum(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && pendingCustomNum && Number(pendingCustomNum) > 0) {
-                            e.preventDefault();
-                            const unitLabel = Number(pendingCustomNum) === 1 ? pendingCustomUnit.replace(/s$/, '') : pendingCustomUnit;
-                            handleToggleComplaint(pendingComplaint, `${pendingCustomNum} ${unitLabel}`);
-                            setPendingComplaint(null);
-                          }
-                        }}
-                        placeholder=""
-                        className="w-24 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-rose-500"
-                        autoFocus
-                      />
-                      <select
-                        value={pendingCustomUnit}
-                        onChange={(e) => setPendingCustomUnit(e.target.value)}
-                        className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer"
-                      >
-                        <option value="days">Days</option>
-                        <option value="months">Months</option>
-                        <option value="years">Years</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!pendingCustomNum || Number(pendingCustomNum) <= 0) return;
-                          const unitLabel = Number(pendingCustomNum) === 1 ? pendingCustomUnit.replace(/s$/, '') : pendingCustomUnit;
-                          handleToggleComplaint(pendingComplaint, `${pendingCustomNum} ${unitLabel}`);
-                          setPendingComplaint(null);
-                        }}
-                        className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
-                      >
-                        + Add
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Custom Complaint Input + Duration + Custom Days */}
             <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
@@ -619,6 +559,294 @@ export const ClinicalSection = ({
           </div>
         )}
       </div>
+
+
+      {/* 1b. Past History */}
+      <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all">
+        <div
+          className="flex items-center justify-between cursor-pointer pb-2 border-b border-slate-100"
+          onClick={() => setIsPastHistoryOpen(!isPastHistoryOpen)}
+        >
+          <div className="flex items-center gap-2">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              Past History
+              <span className="text-[11px] bg-amber-50 text-amber-700 font-semibold px-2 py-0.5 rounded-full">
+                {pastHistory.length}
+              </span>
+            </h3>
+          </div>
+          <button type="button" className="text-slate-400 hover:text-slate-600">
+            {isPastHistoryOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {isPastHistoryOpen && (
+          <div className="pt-3 space-y-3">
+            <div>
+              <p className="text-xs text-slate-500 font-medium mb-2">
+                Click any tag below to add past history instantly (1-click):
+              </p>
+              <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-1.5 bg-slate-50/70 rounded-xl border border-slate-200/60">
+                {[...pastHistoryList].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })).map((itemText) => {
+                  const isSelected = pastHistory.some(c => c.text === itemText);
+                  return (
+                    <span
+                      key={itemText}
+                      className={`inline-flex items-center rounded-lg border transition-all shadow-2xs group ${
+                        isSelected
+                          ? 'bg-amber-600 text-white border-amber-700 shadow-2xs font-semibold'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            handleTogglePastHistory(itemText, '');
+                            if (pendingComplaint === itemText) setPendingComplaint(null);
+                          } else {
+                            setPendingKind('pastHistory');
+                            setPendingComplaint(itemText);
+                            setPendingCustomNum('');
+                            setPendingCustomUnit('days');
+                          }
+                        }}
+                        className="px-2.5 py-1 text-xs cursor-pointer"
+                        title={isSelected ? `${itemText} (Click to remove)` : `${itemText} (Click to select duration)`}
+                      >
+                        {itemText}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleRemovePresetPastHistory(itemText, e)}
+                        className={`pr-1.5 pl-0.5 text-xs font-bold cursor-pointer transition-colors ${
+                          isSelected ? 'text-amber-200 hover:text-white' : 'text-slate-300 hover:text-rose-500'
+                        }`}
+                        title="তালিকায় থেকে স্থায়ীভাবে মুছুন"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Manual Past History Input + optional Duration */}
+            <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
+              <input
+                type="text"
+                value={customPastHistory}
+                onChange={(e) => setCustomPastHistory(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addPastHistory(customPastHistory)}
+                placeholder="Type past history in English..."
+                className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
+              />
+              <select
+                value={selectedPastDuration}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedPastDuration(val);
+                  const match = val.match(/^(\d+)\s*days?$/i);
+                  setCustomPastDays(match ? match[1] : '');
+                }}
+                className="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                <option value="">Without Days (No duration)</option>
+                {COMPLAINT_DURATIONS.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+              <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200 rounded-lg px-1 py-0.5 shrink-0">
+                <input
+                  type="number"
+                  min="0"
+                  max="365"
+                  placeholder=""
+                  value={customPastDays}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomPastDays(val);
+                    setSelectedPastDuration(val && Number(val) > 0 ? `${val} days` : '');
+                  }}
+                  className="w-11 text-center text-xs font-bold text-amber-800 bg-transparent outline-none"
+                  title="কাস্টম দিন লিখুন (যেমন: 4, 8, 20)"
+                />
+                <span className="text-[10px] text-slate-500 font-medium pr-0.5">days</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => addPastHistory(customPastHistory)}
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
+            </div>
+
+            {pastHistory.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {pastHistory.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between px-3 py-1.5 bg-amber-50/50 border border-amber-100 rounded-lg text-xs text-slate-800"
+                  >
+                    <span className="font-medium">
+                      • {item.text}
+                      {item.duration ? (
+                        <> — <span className="text-amber-700 font-semibold">{item.duration}</span></>
+                      ) : null}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removePastHistory(idx)}
+                      className="text-slate-400 hover:text-rose-600 transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+            {/* Popup Duration Selector Modal (like Medicine modal) when a complaint tag is clicked */}
+            {pendingComplaint && (
+              <div
+                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+                onClick={() => setPendingComplaint(null)}
+              >
+                <div
+                  className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-4 sm:p-5 space-y-3.5 text-slate-800"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">
+                        {pendingKind === 'pastHistory' ? 'Past History Duration' : 'Chief Complaint Duration'}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {pendingComplaint}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleTogglePending(pendingComplaint, '');
+                          setPendingComplaint(null);
+                        }}
+                        className="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
+                      >
+                        No Duration
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingComplaint(null)}
+                        className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg text-xs font-bold cursor-pointer"
+                        title="Close"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Days Bar */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      Days
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['1 day', '2 days', '3 days', '5 days', '7 days', '10 days', '14 days', '15 days', '21 days'].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            handleTogglePending(pendingComplaint, d);
+                            setPendingComplaint(null);
+                          }}
+                          className="px-2.5 py-1.5 bg-slate-50 hover:bg-rose-600 hover:text-white text-slate-700 border border-slate-200 hover:border-rose-600 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Months Bar */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      Months / Year
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['1 month', '2 months', '3 months', '6 months', '1 year'].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => {
+                            handleTogglePending(pendingComplaint, m);
+                            setPendingComplaint(null);
+                          }}
+                          className="px-2.5 py-1.5 bg-slate-50 hover:bg-rose-600 hover:text-white text-slate-700 border border-slate-200 hover:border-rose-600 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Custom Day / Month Add Option */}
+                  <div className="pt-2.5 border-t border-slate-100 space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      Custom Duration
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="1"
+                        max="999"
+                        value={pendingCustomNum}
+                        onChange={(e) => setPendingCustomNum(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && pendingCustomNum && Number(pendingCustomNum) > 0) {
+                            e.preventDefault();
+                            const unitLabel = Number(pendingCustomNum) === 1 ? pendingCustomUnit.replace(/s$/, '') : pendingCustomUnit;
+                            handleTogglePending(pendingComplaint, `${pendingCustomNum} ${unitLabel}`);
+                            setPendingComplaint(null);
+                          }
+                        }}
+                        placeholder=""
+                        className="w-24 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-rose-500"
+                        autoFocus
+                      />
+                      <select
+                        value={pendingCustomUnit}
+                        onChange={(e) => setPendingCustomUnit(e.target.value)}
+                        className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+                      >
+                        <option value="days">Days</option>
+                        <option value="months">Months</option>
+                        <option value="years">Years</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!pendingCustomNum || Number(pendingCustomNum) <= 0) return;
+                          const unitLabel = Number(pendingCustomNum) === 1 ? pendingCustomUnit.replace(/s$/, '') : pendingCustomUnit;
+                          handleTogglePending(pendingComplaint, `${pendingCustomNum} ${unitLabel}`);
+                          setPendingComplaint(null);
+                        }}
+                        className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
 
       {/* 2. On Examination (O/E) Vitals & Diagnosis */}
       <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all">

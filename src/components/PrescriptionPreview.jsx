@@ -15,6 +15,7 @@ export const PrescriptionPreview = ({
   doctor = {}, 
   patient = {}, 
   complaints = [], 
+  pastHistory = [], 
   vitals = {}, 
   diagnosis = '', 
   investigations = [], 
@@ -331,6 +332,25 @@ export const PrescriptionPreview = ({
                       </h3>
                       <ul className="space-y-1 text-slate-700">
                         {complaints.map((c, i) => (
+                          <li key={i} className="leading-snug">
+                            • {c.text}
+                            {c.duration ? (
+                              <span className="text-slate-500 font-normal"> ({c.duration})</span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Past History */}
+                  {pastHistory.length > 0 && (
+                    <div>
+                      <h3 className="font-bold uppercase tracking-wider text-teal-900 border-b border-teal-200 pb-0.5 mb-1.5 flex items-center justify-between">
+                        <span>Past History :</span>
+                      </h3>
+                      <ul className="space-y-1 text-slate-700">
+                        {pastHistory.map((c, i) => (
                           <li key={i} className="leading-snug">
                             • {c.text}
                             {c.duration ? (

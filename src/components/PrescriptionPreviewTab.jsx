@@ -222,6 +222,7 @@ export const PrescriptionPreviewTab = () => {
             doctor={data.doctor || {}}
             patient={data.patient || {}}
             complaints={data.complaints || []}
+            pastHistory={data.pastHistory || []}
             vitals={data.vitals || {}}
             diagnosis={data.diagnosis || ''}
             investigations={data.investigations || []}

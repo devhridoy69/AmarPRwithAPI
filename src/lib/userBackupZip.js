@@ -116,7 +116,10 @@ export async function exportUserBackupZip(currentUser, localRecords = []) {
       readJsonLS(`amar_rx_complaints_${phone}`, null),
     diagnoses:
       cloudPresets?.diagnoses ||
-      readJsonLS(`amar_rx_diagnoses_${phone}`, null)
+      readJsonLS(`amar_rx_diagnoses_${phone}`, null),
+    pastHistory:
+      cloudPresets?.pastHistory ||
+      readJsonLS(`amar_rx_past_history_${phone}`, null)
   };
 
   const printSettings =

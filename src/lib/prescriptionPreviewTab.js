@@ -41,6 +41,7 @@ export const previewFormFingerprint = (form = {}) =>
   JSON.stringify({
     patient: form.patient || {},
     complaints: form.complaints || [],
+    pastHistory: form.pastHistory || [],
     vitals: form.vitals || {},
     diagnosis: form.diagnosis || '',
     investigations: form.investigations || [],

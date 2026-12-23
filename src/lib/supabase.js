@@ -585,6 +585,7 @@ export function slimPrescriptionPayload(record, doctorPhone = null) {
     patient: cleanPatient,
     doctor: cleanDoc,
     complaints: record.complaints || [],
+    pastHistory: record.pastHistory || [],
     vitals: record.vitals || {},
     diagnosis: record.diagnosis || '',
     investigations: record.investigations || [],
@@ -1421,6 +1422,7 @@ export async function saveDoctorCustomDrugsToCloud(phone, customDrugs) {
  * - Injection/IV routes chips
  * - Saline flow rates chips
  * - Chief complaints custom items
+ * - Past history custom items
  * - Diagnoses custom items
  * - Investigations custom items
  * - Advice custom items

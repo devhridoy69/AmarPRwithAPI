@@ -278,6 +278,7 @@ export function App() {
 
   // Clinical State (Default blank for doctor to fill up)
   const [complaints, setComplaints] = useState([]);
+  const [pastHistory, setPastHistory] = useState([]);
   const [vitals, setVitals] = useState(() => ({
     bp: restoredQueueSnapshot?.patient?.bp || '',
     pulse: '',
@@ -829,6 +830,7 @@ export function App() {
       doctor: { ...doctor }, // Save current doctor details so public QR view displays full doctor header
       doctorProfile: { ...doctor },
       complaints: [...complaints],
+      pastHistory: [...pastHistory],
       vitals: { ...vitals },
       diagnosis,
       investigations: [...investigations],
@@ -896,6 +898,18 @@ export function App() {
           ];
         });
         localStorage.setItem(RECENT_COMPLAINTS_KEY, JSON.stringify(mergedComplaints.slice(0, 10)));
+      }
+
+      // 1b. Recent Past History
+      if (pastHistory && pastHistory.length > 0) {
+        const RECENT_PAST_HISTORY_KEY = 'amar_rx_recent_past_history';
+        const savedPast = JSON.parse(localStorage.getItem(RECENT_PAST_HISTORY_KEY) || '[]');
+        let mergedPast = [...savedPast];
+        pastHistory.forEach(item => {
+          if (!item.text) return;
+          mergedPast = [{ text: item.text }, ...mergedPast.filter(c => c.text !== item.text)];
+        });
+        localStorage.setItem(RECENT_PAST_HISTORY_KEY, JSON.stringify(mergedPast.slice(0, 10)));
       }
 
       // 2. Recent Diagnoses
@@ -976,6 +990,7 @@ export function App() {
     setEditingRecordId(record.id);
     if (record.patient) setPatient(record.patient);
     if (record.complaints) setComplaints(record.complaints);
+    setPastHistory(record.pastHistory || []);
     if (record.vitals) setVitals(record.vitals);
     setDiagnosis(record.diagnosis || '');
     if (record.investigations) setInvestigations(record.investigations);
@@ -1403,11 +1418,12 @@ export function App() {
   // info is never touched. See src/lib/templateMerge.js.
   const handleApplyTemplate = (tpl) => {
     const merged = mergeTemplate(
-      { diagnosis, complaints, vitals, investigations, medicines, adviceList, nextVisit, specialNote },
+      { diagnosis, complaints, pastHistory, vitals, investigations, medicines, adviceList, nextVisit, specialNote },
       tpl
     );
     setDiagnosis(merged.diagnosis);
     setComplaints(merged.complaints);
+    setPastHistory(merged.pastHistory);
     setVitals(merged.vitals);
     setInvestigations(merged.investigations);
     setMedicines(merged.medicines);
@@ -1442,6 +1458,7 @@ export function App() {
       bookingSource: ''
     });
     setComplaints([]);
+    setPastHistory([]);
     setVitals({ bp: '', pulse: '', temp: '', weight: '', spo2: '', rbs: '', heart: '', lungs: '', abdomen: '', customOE: [] });
     setDiagnosis('');
     setInvestigations([]);
@@ -1540,6 +1557,7 @@ export function App() {
       doctor,
       patient,
       complaints,
+      pastHistory,
       vitals,
       diagnosis,
       investigations,
@@ -1565,7 +1583,7 @@ export function App() {
     }
     previewTabsRef.current.set(token, {
       fingerprint: previewFormFingerprint({
-        patient, complaints, vitals, diagnosis, investigations,
+        patient, complaints, pastHistory, vitals, diagnosis, investigations,
         medicines, adviceList, nextVisit, specialNote,
       }),
       savedRxId: null,
@@ -1607,7 +1625,7 @@ export function App() {
       return;
     }
     const currentFingerprint = previewFormFingerprint({
-      patient, complaints, vitals, diagnosis, investigations,
+      patient, complaints, pastHistory, vitals, diagnosis, investigations,
       medicines, adviceList, nextVisit, specialNote,
     });
     if (currentFingerprint !== entry.fingerprint) {
@@ -2024,6 +2042,8 @@ export function App() {
                 <ClinicalSection
                   complaints={complaints}
                   onUpdateComplaints={setComplaints}
+                  pastHistory={pastHistory}
+                  onUpdatePastHistory={setPastHistory}
                   vitals={vitals}
                   onUpdateVitals={setVitals}
                   diagnosis={diagnosis}
@@ -2075,6 +2095,7 @@ export function App() {
                 doctor={doctor}
                 patient={patient}
                 complaints={complaints}
+                pastHistory={pastHistory}
                 vitals={vitals}
                 diagnosis={diagnosis}
                 investigations={investigations}
@@ -2117,6 +2138,7 @@ export function App() {
         currentUser={currentUser}
         currentPrescription={{
           complaints,
+          pastHistory,
           vitals,
           diagnosis,
           investigations,
