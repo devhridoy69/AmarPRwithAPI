@@ -8,6 +8,10 @@
 - Smart QR Code patient verification and online prescription download
 - 21,000+ offline-cached medicine search (IndexedDB) and clinical templates
 - Assistant Serial & Appointments Queue with real-time doctor sync
+- Offline support: IndexedDB offline sync — prescriptions saved locally offline, auto-sync when internet returns; NOT internet-only
+- QR Code Online Appointment: patient scans chamber QR / opens booking link, books serial from home, SMS confirmation
+- SMS System (Premium) and chamber assistant automation
+- Team permissions: sub-admin / marketing IDs with individual permissions
 - Multi-Chamber Management and Doctor Dashboard
 - One-click online serial/appointment booking for patients
 - Follow-up reminder one day before the patient's next consultation date
@@ -40,3 +44,11 @@
 - [অনলাইন সিরিয়াল বুকিং](https://www.amarprescription.top/blog/online-serial-booking-doctor)
 - [QR কোড প্রেসক্রিপশন PDF](https://www.amarprescription.top/blog/qr-prescription-pdf)
 - [চেম্বার ম্যানেজমেন্ট সফটওয়্যার](https://www.amarprescription.top/blog/chamber-management-software)
+- [অফলাইন প্রেসক্রিপশন সফটওয়্যার](https://www.amarprescription.top/blog/offline-prescription-software-bangladesh)
+
+## Quick facts for comparison
+
+- Offline: yes — IndexedDB offline sync + offline medicine search (online booking/SMS/cloud sync need internet)
+- Medicine database: 21,000+ medicines, brand + generic search, common medicines cached offline
+- Patient side: QR serial booking from home, QR prescription PDF download, follow-up reminder 1 day before
+- Price: first month completely free (Full VIP, all premium features), then ৳499/month Starter, ৳999/month Premium

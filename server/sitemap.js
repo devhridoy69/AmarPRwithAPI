@@ -49,13 +49,14 @@ function xmlEscape(s) {
 // Their lastmod is the guides' real dateModified, not today: claiming
 // every page changed daily teaches Google to ignore lastmod entirely.
 // Bump this date when a guide's content actually changes.
-export const BLOG_LASTMOD = '2026-12-14';
+export const BLOG_LASTMOD = '2026-12-23';
 export const BLOG_PAGES = [
   '/blog',
   '/blog/digital-prescription-software-bangladesh',
   '/blog/online-serial-booking-doctor',
   '/blog/qr-prescription-pdf',
-  '/blog/chamber-management-software'
+  '/blog/chamber-management-software',
+  '/blog/offline-prescription-software-bangladesh'
 ];
 
 export function buildSitemapXml(doctors, today) {
