@@ -7,6 +7,8 @@ import AdviceSection from './components/AdviceSection';
 import PrescriptionPreview from './components/PrescriptionPreview';
 import AuthModal from './components/AuthModal';
 import MobileSectionTabs from './components/MobileSectionTabs';
+import { EzStepIndicator, EzStepButtons } from './components/EzStepNav';
+import { EZ_STEPS, clampEzStep, nextEzStep, prevEzStep, ezStepWarning } from './lib/ezSteps';
 const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'));
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
@@ -562,8 +564,9 @@ export function App() {
   });
   const [editingRecordId, setEditingRecordId] = useState(null); // Track if currently editing a saved record
   const [saveStatusFeedback, setSaveStatusFeedback] = useState(null); // 'saved' | 'updated' | 'error'
-  const [viewMode, setViewMode] = useState('split'); // 'split' | 'editor' | 'preview'
+  const [viewMode, setViewMode] = useState('split'); // 'split' | 'editor' | 'preview' | 'ez'
   const [mobileTab, setMobileTab] = useState('medicines'); // 'patient' | 'clinical' | 'medicines' | 'advice'
+  const [ezStep, setEzStep] = useState(0); // EZ wizard step index (see lib/ezSteps)
 
   // Separate local storage records key per logged-in doctor
   const getDoctorStorageKey = (phone) => {
@@ -1993,8 +1996,13 @@ export function App() {
           : 'flex-1 max-w-7xl'
       }`}>
         
+        {/* EZ mode step indicator */}
+        {viewMode === 'ez' && (
+          <EzStepIndicator step={ezStep} onSelectStep={(s) => setEzStep(clampEzStep(s))} />
+        )}
+
         {/* Mobile Tab Navigator (visible on small screens when in editor view) */}
-        {viewMode !== 'preview' && (
+        {(viewMode === 'editor' || viewMode === 'split') && (
           <MobileSectionTabs
             activeTab={mobileTab}
             onSelectTab={setMobileTab}
@@ -2013,8 +2021,8 @@ export function App() {
             : 'grid grid-cols-1 gap-6'
         }`}>
           
-          {/* LEFT: Editor Pane */}
-          {(viewMode === 'editor' || viewMode === 'split') && (
+          {/* LEFT: Editor Pane (EZ: one section per step, same shared state) */}
+          {(viewMode === 'editor' || viewMode === 'split' || (viewMode === 'ez' && EZ_STEPS[clampEzStep(ezStep)].id !== 'preview')) && (
             <div className={`no-print space-y-4 ${
               viewMode === 'split' 
                 ? 'lg:col-span-7 xl:col-span-6 h-full overflow-y-auto pr-2' 
@@ -2022,7 +2030,7 @@ export function App() {
             }`}>
               
               {/* Patient Demographics */}
-              <div className={`transition-all ${mobileTab !== 'patient' ? 'hidden md:block' : 'block'}`}>
+              <div className={`transition-all ${viewMode === 'ez' ? (EZ_STEPS[clampEzStep(ezStep)].id === 'patient' ? 'block' : 'hidden') : mobileTab !== 'patient' ? 'hidden md:block' : 'block'}`}>
                 <PatientInfoBar
                   patient={patient}
                   onChange={setPatient}
@@ -2038,7 +2046,7 @@ export function App() {
               </div>
 
               {/* Clinical Symptoms, Examination & Investigations */}
-              <div className={`transition-all ${mobileTab !== 'clinical' ? 'hidden md:block' : 'block'}`}>
+              <div className={`transition-all ${viewMode === 'ez' ? (EZ_STEPS[clampEzStep(ezStep)].id === 'clinical' ? 'block' : 'hidden') : mobileTab !== 'clinical' ? 'hidden md:block' : 'block'}`}>
                 <ClinicalSection
                   complaints={complaints}
                   onUpdateComplaints={setComplaints}
@@ -2055,7 +2063,7 @@ export function App() {
               </div>
 
               {/* Medicine Section (Fast prescribing with 1/2 Cup & Stacked Fraction) */}
-              <div className={`transition-all ${mobileTab !== 'medicines' ? 'hidden md:block' : 'block'}`}>
+              <div className={`transition-all ${viewMode === 'ez' ? (EZ_STEPS[clampEzStep(ezStep)].id === 'medicines' ? 'block' : 'hidden') : mobileTab !== 'medicines' ? 'hidden md:block' : 'block'}`}>
                 <MedicineSection
                   medicines={medicines}
                   onAddMedicine={handleAddMedicine}
@@ -2067,7 +2075,7 @@ export function App() {
               </div>
 
               {/* Advice & Next Consultation Date */}
-              <div className={`transition-all ${mobileTab !== 'advice' ? 'hidden md:block' : 'block'}`}>
+              <div className={`transition-all ${viewMode === 'ez' ? (EZ_STEPS[clampEzStep(ezStep)].id === 'advice' ? 'block' : 'hidden') : mobileTab !== 'advice' ? 'hidden md:block' : 'block'}`}>
                 <AdviceSection
                   adviceList={adviceList}
                   onUpdateAdvice={setAdviceList}
@@ -2084,7 +2092,7 @@ export function App() {
 
           {/* RIGHT: Live Prescription Preview (WYSIWYG) - Always mounted for seamless print */}
           <div className={`${
-            viewMode === 'preview' || viewMode === 'split' ? 'block' : 'hidden print:block'
+            viewMode === 'preview' || viewMode === 'split' || (viewMode === 'ez' && EZ_STEPS[clampEzStep(ezStep)].id === 'preview') ? 'block' : 'hidden print:block'
           } print:w-full print:max-w-full print:block print:overflow-visible ${
             viewMode === 'split' 
               ? 'lg:col-span-5 xl:col-span-6 h-full overflow-y-auto print:overflow-visible pl-1 print:pl-0' 
@@ -2118,6 +2126,16 @@ export function App() {
           </div>
 
         </div>
+
+        {/* EZ mode big Previous / Next */}
+        {viewMode === 'ez' && (
+          <EzStepButtons
+            step={ezStep}
+            warning={ezStepWarning(ezStep, patient)}
+            onPrev={() => { setEzStep(prevEzStep(ezStep)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onNext={() => { setEzStep(nextEzStep(ezStep)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          />
+        )}
 
       </main>
 

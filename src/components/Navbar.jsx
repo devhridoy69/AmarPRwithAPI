@@ -3,7 +3,7 @@ import {
   Eye, Edit3, Columns, Sun, Moon, Type,
   LayoutDashboard, LogIn, LogOut, ShieldAlert,
   RotateCcw, Sparkles, Wifi, WifiOff, CloudUpload,
-  ChevronDown, Building2, Plus, Check, Trash2, Settings, User, Crown, Lock, Users, Bell
+  ChevronDown, Building2, Plus, Check, Trash2, Settings, User, Crown, Lock, Users, Bell, ListOrdered
 } from 'lucide-react';
 import { getPlanPermissions } from '../data/plansConfig';
 
@@ -121,6 +121,20 @@ export const Navbar = ({
             <Eye className="w-3.5 h-3.5" />
             <span>Preview & Print</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => onSetViewMode('ez')}
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg transition-all cursor-pointer ${
+              viewMode === 'ez'
+                ? 'bg-teal-600 text-white shadow-xs font-bold'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+            title="EZ step-by-step mode (Next / Previous)"
+          >
+            <ListOrdered className="w-3.5 h-3.5" />
+            <span>EZ</span>
+          </button>
         </div>
 
         {/* Mobile View Toggle */}
@@ -129,10 +143,19 @@ export const Navbar = ({
             type="button"
             onClick={() => onSetViewMode('editor')}
             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-              viewMode !== 'preview' ? 'bg-white text-teal-900 shadow-xs' : 'text-slate-600'
+              viewMode === 'editor' || viewMode === 'split' ? 'bg-white text-teal-900 shadow-xs' : 'text-slate-600'
             }`}
           >
             Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => onSetViewMode('ez')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+              viewMode === 'ez' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            EZ
           </button>
           <button
             type="button"
