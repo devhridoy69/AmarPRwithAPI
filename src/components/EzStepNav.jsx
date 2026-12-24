@@ -72,7 +72,7 @@ export const EzStepButtons = ({ step, onPrev, onNext, warning = '' }) => {
         </span>
         {last ? (
           <span className="flex-1 sm:flex-none flex items-center justify-center min-h-[52px] px-5 rounded-xl bg-teal-50 text-teal-800 text-sm font-extrabold">
-            ✓ Last step — Save / Print upore
+            ✓ Last step — Save / Print above
           </span>
         ) : (
           <button

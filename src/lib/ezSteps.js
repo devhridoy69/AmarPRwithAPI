@@ -19,7 +19,7 @@ export const isLastEzStep = (step) => clampEzStep(step) === EZ_STEPS.length - 1;
 // Warn (never hard-block) when leaving Patient Information without a name.
 export const ezStepWarning = (step, patient) => {
   if (EZ_STEPS[clampEzStep(step)]?.id === 'patient' && !String(patient?.name || '').trim()) {
-    return 'Patient name dewa hoy ni — Next e jete parba, kintu Save/Print er age name lagbe.';
+    return 'Patient name is missing — you can continue, but a name is required before Save/Print.';
   }
   return '';
 };
