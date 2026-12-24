@@ -9,6 +9,7 @@ import AuthModal from './components/AuthModal';
 import MobileSectionTabs from './components/MobileSectionTabs';
 import { EzStepIndicator, EzStepButtons } from './components/EzStepNav';
 import { EZ_STEPS, EZ_CLINICAL_STEP_IDS, clampEzStep, nextEzStep, prevEzStep, ezStepWarning } from './lib/ezSteps';
+import { viewModeStorageKey, parseViewModePref, makeViewModePref, pickViewModePref, normalizeViewMode } from './lib/viewModePref';
 const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'));
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
@@ -53,6 +54,8 @@ import {
   saveDoctorProfileToCloud,
   fetchPrintSettingsFromCloud,
   savePrintSettingsToCloud,
+  fetchDoctorPresetsFromCloud,
+  saveDoctorPresetsToCloud,
   fetchPlansSyncFromCloud,
   fetchDoctorUsageCountFromCloud,
   saveDoctorUsageCountToCloud,
@@ -564,9 +567,64 @@ export function App() {
   });
   const [editingRecordId, setEditingRecordId] = useState(null); // Track if currently editing a saved record
   const [saveStatusFeedback, setSaveStatusFeedback] = useState(null); // 'saved' | 'updated' | 'error'
-  const [viewMode, setViewMode] = useState('split'); // 'split' | 'editor' | 'preview' | 'ez'
+  // Last selected workspace mode (Editor/Split/Preview/EZ) is remembered
+  // per doctor: localStorage for instant restore, cloud presets so a
+  // login on another device continues from the same mode.
+  const [initialViewPref] = useState(() => {
+    try {
+      const phone = JSON.parse(localStorage.getItem('amar_rx_current_user') || '{}')?.phone;
+      return parseViewModePref(localStorage.getItem(viewModeStorageKey(phone)));
+    } catch (e) { return null; }
+  });
+  const [viewMode, setViewMode] = useState(initialViewPref?.viewMode || 'split'); // 'split' | 'editor' | 'preview' | 'ez'
   const [mobileTab, setMobileTab] = useState('medicines'); // 'patient' | 'clinical' | 'medicines' | 'advice'
-  const [ezStep, setEzStep] = useState(0); // EZ wizard step index (see lib/ezSteps)
+  const [ezStep, setEzStep] = useState(clampEzStep(initialViewPref?.ezStep || 0)); // EZ wizard step index (see lib/ezSteps)
+  const viewPrefRef = useRef(initialViewPref);
+  const persistViewPref = (mode, step) => {
+    const pref = makeViewModePref(mode, clampEzStep(step));
+    viewPrefRef.current = pref;
+    try { localStorage.setItem(viewModeStorageKey(currentUser?.phone), JSON.stringify(pref)); } catch (e) {}
+    if (currentUser?.phone) saveDoctorPresetsToCloud(currentUser.phone, { workspaceView: pref });
+  };
+  const handleSetViewMode = (mode) => {
+    const next = normalizeViewMode(mode);
+    setViewMode(next);
+    persistViewPref(next, ezStep);
+  };
+  const handleSetEzStep = (step) => {
+    const next = clampEzStep(step);
+    setEzStep(next);
+    persistViewPref(viewMode, next);
+  };
+  // On login: restore this doctor's saved mode (local first, then cloud
+  // if another device chose a newer one).
+  useEffect(() => {
+    const phone = currentUser?.phone;
+    if (!phone) return;
+    let local = null;
+    try { local = parseViewModePref(localStorage.getItem(viewModeStorageKey(phone))); } catch (e) {}
+    if (local) {
+      viewPrefRef.current = local;
+      setViewMode(local.viewMode);
+      setEzStep(clampEzStep(local.ezStep));
+    }
+    let cancelled = false;
+    fetchDoctorPresetsFromCloud(phone).then((presets) => {
+      if (cancelled) return;
+      const cloud = parseViewModePref(presets?.workspaceView);
+      const chosen = pickViewModePref(viewPrefRef.current, cloud);
+      if (!chosen) return;
+      if (cloud && chosen === cloud) {
+        viewPrefRef.current = cloud;
+        setViewMode(cloud.viewMode);
+        setEzStep(clampEzStep(cloud.ezStep));
+        try { localStorage.setItem(viewModeStorageKey(phone), JSON.stringify(cloud)); } catch (e) {}
+      } else if (!cloud || chosen.updatedAt > cloud.updatedAt) {
+        saveDoctorPresetsToCloud(phone, { workspaceView: chosen });
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [currentUser?.phone]);
 
   // Separate local storage records key per logged-in doctor
   const getDoctorStorageKey = (phone) => {
@@ -1943,7 +2001,7 @@ export function App() {
           {/* Top Navbar */}
           <Navbar
             viewMode={viewMode}
-            onSetViewMode={setViewMode}
+            onSetViewMode={handleSetViewMode}
             onOpenDashboard={() => setIsDashboardOpen(true)}
             onOpenDoctorSettings={() => setIsDoctorModalOpen(true)}
             onOpenTemplates={() => setIsTemplatesModalOpen(true)}
@@ -1998,7 +2056,7 @@ export function App() {
         
         {/* EZ mode step indicator */}
         {viewMode === 'ez' && (
-          <EzStepIndicator step={ezStep} onSelectStep={(s) => setEzStep(clampEzStep(s))} />
+          <EzStepIndicator step={ezStep} onSelectStep={handleSetEzStep} />
         )}
 
         {/* Mobile Tab Navigator (visible on small screens when in editor view) */}
@@ -2133,8 +2191,8 @@ export function App() {
           <EzStepButtons
             step={ezStep}
             warning={ezStepWarning(ezStep, patient)}
-            onPrev={() => { setEzStep(prevEzStep(ezStep)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-            onNext={() => { setEzStep(nextEzStep(ezStep)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onPrev={() => { handleSetEzStep(prevEzStep(ezStep)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onNext={() => { handleSetEzStep(nextEzStep(ezStep)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           />
         )}
 
