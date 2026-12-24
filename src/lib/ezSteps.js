@@ -1,13 +1,21 @@
 // EZ mode: step-by-step prescription wizard.
 // Same shared editor state as Editor/Split/Preview — EZ only changes
 // which section is visible, so switching modes loses nothing.
+// One section per step, in editor order.
 export const EZ_STEPS = [
-  { id: 'patient', label: 'Patient Information' },
-  { id: 'clinical', label: 'Complaints & Examination' },
-  { id: 'medicines', label: 'Medicines (Rx)' },
-  { id: 'advice', label: 'Advice' },
-  { id: 'preview', label: 'Preview & Print' },
+  { id: 'patient', label: 'Patient Information', shortLabel: 'Patient' },
+  { id: 'complaints', label: 'Chief Complaints', shortLabel: 'Complaints' },
+  { id: 'pastHistory', label: 'Past History', shortLabel: 'Past History' },
+  { id: 'examination', label: 'On Examination (O/E)', shortLabel: 'O/E' },
+  { id: 'diagnosis', label: 'Diagnosis', shortLabel: 'Diagnosis' },
+  { id: 'investigations', label: 'Investigations', shortLabel: 'Tests' },
+  { id: 'medicines', label: 'Medicines (Rx)', shortLabel: 'Medicines' },
+  { id: 'advice', label: 'Advice', shortLabel: 'Advice' },
+  { id: 'preview', label: 'Preview & Print', shortLabel: 'Preview' },
 ];
+
+// Steps served by ClinicalSection (one card each).
+export const EZ_CLINICAL_STEP_IDS = ['complaints', 'pastHistory', 'examination', 'diagnosis', 'investigations'];
 
 export const clampEzStep = (step) =>
   Math.min(Math.max(Number(step) || 0, 0), EZ_STEPS.length - 1);

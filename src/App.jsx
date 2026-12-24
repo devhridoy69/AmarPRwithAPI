@@ -8,7 +8,7 @@ import PrescriptionPreview from './components/PrescriptionPreview';
 import AuthModal from './components/AuthModal';
 import MobileSectionTabs from './components/MobileSectionTabs';
 import { EzStepIndicator, EzStepButtons } from './components/EzStepNav';
-import { EZ_STEPS, clampEzStep, nextEzStep, prevEzStep, ezStepWarning } from './lib/ezSteps';
+import { EZ_STEPS, EZ_CLINICAL_STEP_IDS, clampEzStep, nextEzStep, prevEzStep, ezStepWarning } from './lib/ezSteps';
 const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'));
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
@@ -2046,7 +2046,7 @@ export function App() {
               </div>
 
               {/* Clinical Symptoms, Examination & Investigations */}
-              <div className={`transition-all ${viewMode === 'ez' ? (EZ_STEPS[clampEzStep(ezStep)].id === 'clinical' ? 'block' : 'hidden') : mobileTab !== 'clinical' ? 'hidden md:block' : 'block'}`}>
+              <div className={`transition-all ${viewMode === 'ez' ? (EZ_CLINICAL_STEP_IDS.includes(EZ_STEPS[clampEzStep(ezStep)].id) ? 'block' : 'hidden') : mobileTab !== 'clinical' ? 'hidden md:block' : 'block'}`}>
                 <ClinicalSection
                   complaints={complaints}
                   onUpdateComplaints={setComplaints}
@@ -2059,6 +2059,7 @@ export function App() {
                   investigations={investigations}
                   onUpdateInvestigations={setInvestigations}
                   currentUser={currentUser}
+                  onlySection={viewMode === 'ez' ? EZ_STEPS[clampEzStep(ezStep)].id : null}
                 />
               </div>
 

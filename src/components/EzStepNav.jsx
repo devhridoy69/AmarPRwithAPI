@@ -34,8 +34,8 @@ export const EzStepIndicator = ({ step, onSelectStep }) => {
             }`}
           >
             {i < current ? <Check className="w-3.5 h-3.5 shrink-0" /> : <span className="shrink-0">{i + 1}.</span>}
-            <span className="truncate hidden sm:inline">{s.label}</span>
-            <span className="truncate sm:hidden">{s.label.split(' ')[0]}</span>
+            <span className="truncate hidden lg:inline">{s.label}</span>
+            <span className="truncate lg:hidden">{s.shortLabel || s.label}</span>
           </button>
         ))}
       </div>

@@ -1,20 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EZ_STEPS, clampEzStep, nextEzStep, prevEzStep, isLastEzStep, ezStepWarning } from '../src/lib/ezSteps.js';
+import { EZ_STEPS, EZ_CLINICAL_STEP_IDS, clampEzStep, nextEzStep, prevEzStep, isLastEzStep, ezStepWarning } from '../src/lib/ezSteps.js';
 
-test('EZ steps: patient first, preview/print last', () => {
-  assert.deepEqual(EZ_STEPS.map(s => s.id), ['patient', 'clinical', 'medicines', 'advice', 'preview']);
+test('EZ steps: one section per step, patient first, preview/print last', () => {
+  assert.deepEqual(EZ_STEPS.map(s => s.id), [
+    'patient', 'complaints', 'pastHistory', 'examination', 'diagnosis',
+    'investigations', 'medicines', 'advice', 'preview',
+  ]);
+  assert.deepEqual(EZ_CLINICAL_STEP_IDS, ['complaints', 'pastHistory', 'examination', 'diagnosis', 'investigations']);
+  assert.ok(EZ_STEPS.every(s => s.label && s.shortLabel));
 });
 
 test('EZ next/previous clamp at ends', () => {
   assert.equal(nextEzStep(0), 1);
-  assert.equal(nextEzStep(4), 4);
+  assert.equal(nextEzStep(8), 8);
   assert.equal(prevEzStep(0), 0);
-  assert.equal(prevEzStep(4), 3);
-  assert.equal(clampEzStep(99), 4);
+  assert.equal(prevEzStep(8), 7);
+  assert.equal(clampEzStep(99), 8);
   assert.equal(clampEzStep(-2), 0);
-  assert.equal(isLastEzStep(4), true);
-  assert.equal(isLastEzStep(3), false);
+  assert.equal(isLastEzStep(8), true);
+  assert.equal(isLastEzStep(7), false);
 });
 
 test('EZ patient-name warning only on patient step, never blocks', () => {

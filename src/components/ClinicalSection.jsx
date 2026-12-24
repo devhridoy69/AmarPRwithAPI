@@ -18,8 +18,10 @@ export const ClinicalSection = ({
   vitals, onUpdateVitals,
   diagnosis, onUpdateDiagnosis,
   investigations, onUpdateInvestigations,
-  currentUser = null
+  currentUser = null,
+  onlySection = null // EZ mode: show one section only ('complaints'|'pastHistory'|'examination'|'diagnosis'|'investigations')
 }) => {
+  const showSection = (id) => !onlySection || onlySection === id;
   const userPhone = currentUser?.phone || 'default';
   const COMPLAINTS_PRESET_KEY = `amar_rx_complaints_${userPhone}`;
   const DIAGNOSES_PRESET_KEY = `amar_rx_diagnoses_${userPhone}`;
@@ -401,7 +403,7 @@ export const ClinicalSection = ({
     <div className="space-y-4 mb-5">
       
       {/* 1. Chief Complaints (C/C) */}
-      <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all">
+      <div className={`${showSection('complaints') ? '' : 'hidden'} bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all`}>
         <div 
           className="flex items-center justify-between cursor-pointer pb-2 border-b border-slate-100"
           onClick={() => setIsComplaintsOpen(!isComplaintsOpen)}
@@ -419,7 +421,7 @@ export const ClinicalSection = ({
           </button>
         </div>
 
-        {isComplaintsOpen && (
+        {(isComplaintsOpen || onlySection) && (
           <div className="pt-3 space-y-3">
             {/* Quick 1-Click Complaint Tags (Pure English Only) */}
             <div>
@@ -563,7 +565,7 @@ export const ClinicalSection = ({
 
 
       {/* 1b. Past History */}
-      <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all">
+      <div className={`${showSection('pastHistory') ? '' : 'hidden'} bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all`}>
         <div
           className="flex items-center justify-between cursor-pointer pb-2 border-b border-slate-100"
           onClick={() => setIsPastHistoryOpen(!isPastHistoryOpen)}
@@ -581,7 +583,7 @@ export const ClinicalSection = ({
           </button>
         </div>
 
-        {isPastHistoryOpen && (
+        {(isPastHistoryOpen || onlySection) && (
           <div className="pt-3 space-y-3">
             <div>
               <p className="text-xs text-slate-500 font-medium mb-2">
@@ -850,14 +852,14 @@ export const ClinicalSection = ({
 
 
       {/* 2. On Examination (O/E) Vitals & Diagnosis */}
-      <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all">
+      <div className={`${showSection('examination') || showSection('diagnosis') ? '' : 'hidden'} bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all`}>
         <div 
           className="flex items-center justify-between cursor-pointer pb-2 border-b border-slate-100"
           onClick={() => setIsVitalsOpen(!isVitalsOpen)}
         >
           <div className="flex items-center gap-2">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              On Examination (O/E) & Diagnosis
+              {onlySection === 'diagnosis' ? 'Diagnosis' : onlySection === 'examination' ? 'On Examination (O/E)' : 'On Examination (O/E) & Diagnosis'}
             </h3>
           </div>
           <button type="button" className="text-slate-400 hover:text-slate-600">
@@ -865,9 +867,10 @@ export const ClinicalSection = ({
           </button>
         </div>
 
-        {isVitalsOpen && (
+        {(isVitalsOpen || onlySection) && (
           <div className="pt-3 space-y-3.5">
             
+            <div className={showSection('examination') ? 'space-y-3.5' : 'hidden'}>
             {/* Quick Normal Vitals preset */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-600">Vitals & Systemic Exam:</span>
@@ -1048,8 +1051,10 @@ export const ClinicalSection = ({
               />
             </div>
 
+            </div>
+
             {/* Diagnosis (Dx) Section with Manual Entry & Recent Suggestions */}
-            <div className="pt-2 border-t border-slate-100 space-y-2">
+            <div className={`${showSection('diagnosis') ? '' : 'hidden'} pt-2 border-t border-slate-100 space-y-2`}>
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-slate-700">
                   Provisional / Confirmed Diagnosis:
@@ -1194,7 +1199,7 @@ export const ClinicalSection = ({
       </div>
 
       {/* 3. Investigations Advised (Inv) */}
-      <div className="bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all">
+      <div className={`${showSection('investigations') ? '' : 'hidden'} bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 rounded-2xl border border-emerald-200/80 border-l-4 border-l-emerald-600 shadow-xs p-4 transition-all`}>
         <div 
           className="flex items-center justify-between cursor-pointer pb-2 border-b border-slate-100"
           onClick={() => setIsInvOpen(!isInvOpen)}
@@ -1212,7 +1217,7 @@ export const ClinicalSection = ({
           </button>
         </div>
 
-        {isInvOpen && (
+        {(isInvOpen || onlySection) && (
           <div className="pt-3 space-y-3">
             
             {/* Recent Suggestions for Investigations (Limit 10) */}
