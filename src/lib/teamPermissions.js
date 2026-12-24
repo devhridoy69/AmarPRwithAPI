@@ -179,3 +179,24 @@ export function adminCan(adminUser, permission) {
 export function isMainAdmin(adminUser) {
   return adminUser?.role === 'admin';
 }
+
+// Data scoping: main admin sees every doctor; a team member only the
+// doctors they added (createdBy stamped by the server gateway; legacy
+// doctors without a creator are main-admin only). The server enforces
+// this on every read/write — these helpers only keep local caches /
+// merged local lists from showing foreign doctors in the panel.
+export function adminScopeId(adminUser) {
+  if (!adminUser) return '';
+  return adminUser.role === 'admin' ? 'admin_master' : String(adminUser.id || '');
+}
+
+export function isOwnDoctorRecord(adminUser, record) {
+  if (isMainAdmin(adminUser)) return true;
+  if (adminUser?.role !== 'team') return false;
+  return Boolean(record?.createdBy) && record.createdBy === adminScopeId(adminUser);
+}
+
+export function scopeDoctorRecords(adminUser, records) {
+  const list = Array.isArray(records) ? records : [];
+  return isMainAdmin(adminUser) ? list : list.filter((r) => isOwnDoctorRecord(adminUser, r));
+}

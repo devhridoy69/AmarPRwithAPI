@@ -763,3 +763,42 @@
   .queue-chip-scroll { scroll-behavior: auto; }
   .queue-chip { animation: none; }
 }
+
+/* ================= Admin Panel: mobile user-friendliness (<=767px) =================
+   Desktop/tablet untouched. Fixes found in 2026-12-24 audit:
+   tiny tap targets (py-0.5/py-1.5 chips, p-1 icon buttons), 10-12px text,
+   inputs <16px causing iOS auto-zoom on focus, long mono links/IDs
+   overflowing cards, modals using vh (mobile browser chrome overlap). */
+@media (max-width: 767px) {
+  /* Readable text: bump the smallest sizes up one step */
+  .admin-panel .text-\[9px\],
+  .admin-panel .text-\[10px\] { font-size: 11px !important; }
+  .admin-panel .text-\[11px\] { font-size: 12px !important; }
+  .admin-panel .text-xs { font-size: 13px !important; line-height: 1.45 !important; }
+
+  /* Finger-sized tap targets (WCAG ~40px min for admin actions) */
+  .admin-panel button { min-height: 40px; }
+  .admin-panel button[class*="p-1"],
+  .admin-panel button[class*="p-1.5"] { min-width: 40px; }
+  .admin-panel label:has(> input[type="checkbox"]) { min-height: 40px; }
+  .admin-panel input[type="checkbox"],
+  .admin-panel input[type="radio"] { width: 18px; height: 18px; flex-shrink: 0; }
+
+  /* No iOS/Android focus auto-zoom; comfortable form fields */
+  .admin-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .admin-panel select,
+  .admin-panel textarea { font-size: 16px !important; min-height: 44px; }
+  .admin-panel textarea { min-height: 72px; }
+
+  /* Long emails / booking links / IDs wrap instead of overflowing cards */
+  .admin-panel .font-mono { overflow-wrap: anywhere; word-break: break-word; }
+  .admin-panel img { max-width: 100%; }
+
+  /* Sub-modals: use dynamic viewport height so browser chrome never
+     covers the Save/Cancel footer; keep a small screen margin */
+  .admin-panel .fixed.inset-0 > div[class*="max-h-"] { max-height: 92dvh !important; }
+  .admin-panel .fixed.inset-0 > div[class*="rounded-"] { max-width: calc(100vw - 16px); }
+
+  /* Bottom breathing room above phone gesture bar */
+  .admin-panel { padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

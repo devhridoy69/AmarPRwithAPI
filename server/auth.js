@@ -541,7 +541,7 @@ function authorizeTeam(table, operations, claims) {
     const rowIds = rows.map((r) => String(r?.id || '')).filter(Boolean);
     const targetIds = [...(idEq !== undefined ? [String(idEq)] : []), ...(inValues(operations, 'id') || []), ...rowIds];
     // Team accounts / audit / main-admin credentials: never via gateway.
-    if (targetIds.some((id) => [TEAM_ACCOUNTS_ROW, TEAM_ACTIVITY_ROW, 'sys_admin_auth'].includes(id))) {
+    if (targetIds.some((id) => [TEAM_ACCOUNTS_ROW, TEAM_ACTIVITY_ROW, 'sys_admin_auth', 'sys_doctor_owners', 'sys_landing_doctor_owners'].includes(id))) {
       return deny('team_admin_only');
     }
     const sysReadPerm = (id) => {

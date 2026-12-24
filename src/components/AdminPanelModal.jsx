@@ -38,7 +38,7 @@ import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CAT
 import { DEFAULT_LANDING_PRICING, normalizeLandingPricing, newLandingPlan } from '../data/landingPricing';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 import { TeamManagementModal } from './TeamManagement';
-import { adminCan, isMainAdmin } from '../lib/teamPermissions';
+import { adminCan, isMainAdmin, adminScopeId, scopeDoctorRecords } from '../lib/teamPermissions';
 
 export const AdminPanelModal = ({ 
   isOpen, 
@@ -248,8 +248,32 @@ export const AdminPanelModal = ({
         adminFetchPrescriptionsStats(),
         fetchAllDoctorUsageMapFromCloud()
       ]);
-      setRxStats(stats);
-      setUsageMap(cloudUsage || {});
+      if (mainAdmin) {
+        setRxStats(stats);
+        setUsageMap(cloudUsage || {});
+      } else {
+        // Team scope: progress numbers only for own doctors (server
+        // filters too; this drops local-cache counts of other doctors).
+        const ownPhones = new Set(
+          scopeDoctorRecords(adminUser, await adminFetchAllUsers())
+            .map((u) => String(u.phone || '').trim().replace(/\s+/g, ''))
+        );
+        const countsByDoctor = {};
+        for (const [phone, count] of Object.entries(stats.countsByDoctor || {})) {
+          if (ownPhones.has(phone)) countsByDoctor[phone] = count;
+        }
+        const prescriptions = (stats.prescriptions || []).filter((r) => ownPhones.has(r.doctorPhone));
+        setRxStats({
+          totalCount: Object.values(countsByDoctor).reduce((a, b) => a + b, 0),
+          countsByDoctor,
+          prescriptions
+        });
+        const usage = {};
+        for (const [phone, count] of Object.entries(cloudUsage || {})) {
+          if (ownPhones.has(phone)) usage[phone] = count;
+        }
+        setUsageMap(usage);
+      }
     } catch (e) {
       console.warn('Failed to load rx stats:', e);
     } finally {
@@ -261,7 +285,9 @@ export const AdminPanelModal = ({
     setLoading(true);
     try {
       const data = await adminFetchAllUsers();
-      setUsers(data);
+      // Team members only see doctors they added (server enforces too;
+      // this also drops foreign doctors merged from local cache).
+      setUsers(scopeDoctorRecords(adminUser, data));
     } catch (err) {
       console.error('Failed to load users for admin:', err);
     } finally {
@@ -278,7 +304,7 @@ export const AdminPanelModal = ({
         // only a null return (no cloud row / cache yet) keeps the seed list.
         const categories = normalizeLandingCategories(data.categories);
         setLandingCategories(categories);
-        setLandingDoctors(normalizeLandingDoctors(data.doctors, categories));
+        setLandingDoctors(scopeDoctorRecords(adminUser, normalizeLandingDoctors(data.doctors, categories)));
       }
       // No cloud row yet: keep the empty DEFAULT_LANDING_DOCTORS until
       // the admin saves a list for the first time (never seed demo doctors).
@@ -1044,7 +1070,15 @@ export const AdminPanelModal = ({
       chamberName: landingDoctorForm.chamberName.trim(),
       chamberAddress: landingDoctorForm.chamberAddress.trim(),
       bio: landingDoctorForm.bio.trim(),
-      phone: landingDoctorForm.phone.trim()
+      phone: landingDoctorForm.phone.trim(),
+      // Creator scope: editing keeps the original creator; a new doctor
+      // belongs to whoever added them (server stamps authoritatively).
+      createdBy: editingLandingDoctorId
+        ? (landingDoctors.find((d) => d.id === editingLandingDoctorId)?.createdBy || adminScopeId(adminUser))
+        : adminScopeId(adminUser),
+      createdByName: editingLandingDoctorId
+        ? (landingDoctors.find((d) => d.id === editingLandingDoctorId)?.createdByName || adminUser?.full_name || '')
+        : (adminUser?.full_name || '')
     };
     const nextList = editingLandingDoctorId
       ? landingDoctors.map((d) => (d.id === editingLandingDoctorId ? record : d))
@@ -1235,7 +1269,7 @@ export const AdminPanelModal = ({
         )}
 
         {/* ======================= LEFT SIDEBAR (Slide-over Drawer on Android/Mobile, Fixed Sidebar on Tablet/Desktop) ======================= */}
-        <div className={`fixed inset-y-0 left-0 z-50 w-72 shadow-2xl transform transition-transform duration-200 ease-out ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:translate-x-0 md:flex md:w-64 md:shadow-none bg-[#0a3542] border-r border-white/5 p-4 flex flex-col justify-between shrink-0 overflow-y-auto`}>
+        <div className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl transform transition-transform duration-200 ease-out ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:translate-x-0 md:flex md:w-64 md:shadow-none bg-[#0a3542] border-r border-white/5 p-4 flex flex-col justify-between shrink-0 overflow-y-auto`}>
           <div className="space-y-5">
             {/* Brand Logo & Switcher */}
             <div className="flex items-center justify-between px-1">
@@ -1787,6 +1821,11 @@ export const AdminPanelModal = ({
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white/5 text-slate-300 border border-white/10">
                             ৳{doc.fee}
                           </span>
+                          {mainAdmin && doc.createdByName ? (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                              Added by: {doc.createdByName}
+                            </span>
+                          ) : null}
                         </div>
                         <div className="text-slate-400">{doc.specialty}</div>
                         {doc.degrees ? (
@@ -1985,6 +2024,11 @@ export const AdminPanelModal = ({
                         <span className="font-bold text-sm text-white">
                           {user.full_name || 'Dr. User'}
                         </span>
+                        {mainAdmin && user.createdByName ? (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                            Added by: {user.createdByName}
+                          </span>
+                        ) : null}
 
                         {/* Prescriptions Saved Badge with Click-to-view */}
                         <button

@@ -405,6 +405,9 @@ export function normalizeLandingDoctor(doc, categories) {
     bio: String(d.bio || d.about || '').trim().slice(0, 1000),
     phone: String(d.phone || '').trim().slice(0, 30),
     appointment_phone: String(d.appointment_phone || '').trim().slice(0, 30),
+    // Creator annotation added by the gateway for admin/team reads only
+    // (never stored in the public blob); kept so the panel can scope.
+    ...(d.createdBy ? { createdBy: String(d.createdBy), createdByName: String(d.createdByName || '') } : {}),
   };
 }
 

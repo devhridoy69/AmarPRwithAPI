@@ -38,6 +38,21 @@ import {
   requiredDoctorUpdatePermissions,
   requiredSysWritePermissions
 } from './team.js';
+import {
+  DOCTOR_OWNERS_ROW,
+  LANDING_DOCTOR_OWNERS_ROW,
+  loadOwnerMaps,
+  saveOwnerMap,
+  stampOwners,
+  removeOwners,
+  isOwnKey,
+  scopeDoctorUserRows,
+  scopePrescriptionRows,
+  scopeAppointmentRows,
+  scopeSysRowData,
+  mergeTeamSysWrite,
+  landingWriteDiff
+} from './doctorScope.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -380,11 +395,126 @@ app.post('/api/db/query', async (req, res) => {
       }
     }
 
+    // Admin-panel data scoping: a team member only sees/touches doctors
+    // they added (main admin sees all; legacy unowned doctors are main-
+    // admin only). Ownership maps are loaded once for admin/team calls
+    // on the scoped tables; writes are merged/checked here, reads are
+    // filtered on the result below.
+    let ownerMaps = null;
+    const pendingOwnerChanges = {
+      doctorStamp: [], doctorRemove: [], landingStamp: [], landingRemove: []
+    };
+    if ((claims?.role === 'admin' || claims?.role === 'team') &&
+        ['doctor_users', 'prescriptions', 'chamber_appointments'].includes(table)) {
+      try {
+        ownerMaps = await loadOwnerMaps(db);
+      } catch {
+        if (claims.role === 'team') {
+          return res.status(503).json({ data: null, error: { message: 'Scope check failed.' } });
+        }
+      }
+    }
+    if (ownerMaps && isMutation) {
+      const payloadRows = operations
+        .filter((op) => ['insert', 'upsert', 'update'].includes(op?.method))
+        .flatMap((op) => (Array.isArray(op.args?.[0]) ? op.args[0] : [op.args?.[0]]))
+        .filter((r) => r && typeof r === 'object');
+      const notOwn = () => res.status(403).json({
+        data: null,
+        error: { message: 'This doctor was added by someone else.', code: 'not_own_doctor' }
+      });
+
+      if (table === 'doctor_users') {
+        const eqPhone = operations.find((op) => op?.method === 'eq' && op.args?.[0] === 'phone')?.args?.[1];
+        const eqId = operations.find((op) => op?.method === 'eq' && op.args?.[0] === 'id')?.args?.[1];
+        const orArg = operations.find((op) => op?.method === 'or')?.args?.[0] || '';
+        const orPhone = String(orArg).match(/phone\.eq\.([^,]+)/)?.[1];
+        const orId = String(orArg).match(/id\.eq\.([^,]+)/)?.[1];
+        const targetPhones = [...new Set(
+          [...payloadRows.map((r) => r.phone), eqPhone, orPhone]
+            .map((p) => String(p || '').trim().replace(/\s+/g, ''))
+            .filter(Boolean)
+        )];
+        const targetIds = [...new Set([eqId, orId].filter(Boolean).map(String))];
+        let existing = [];
+        if (targetPhones.length) {
+          const { data } = await db.from('doctor_users').select('id, phone').in('phone', targetPhones);
+          existing = data || [];
+        }
+        if (targetIds.length) {
+          const { data } = await db.from('doctor_users').select('id, phone').in('id', targetIds);
+          existing = [...existing, ...(data || [])];
+        }
+        const isDelete = operations.some((op) => op?.method === 'delete');
+        if (claims.role === 'team' && existing.some((row) => !isOwnKey(ownerMaps.doctorOwners, row.phone, claims))) {
+          return notOwn();
+        }
+        if (isDelete) {
+          pendingOwnerChanges.doctorRemove.push(...existing.map((row) => row.phone));
+        } else {
+          // Stamp only genuinely new doctors; first creator wins.
+          const existingPhones = new Set(existing.map((row) => String(row.phone || '').trim().replace(/\s+/g, '')));
+          pendingOwnerChanges.doctorStamp.push(
+            ...targetPhones.filter((phone) => !existingPhones.has(phone))
+          );
+        }
+      }
+
+      if (table === 'prescriptions') {
+        // Deleting a doctor's prescriptions: own doctors only for team.
+        const doctorPhoneEq = operations.find(
+          (op) => op?.method === 'eq' && op.args?.[0] === 'full_data->>doctorPhone'
+        )?.args?.[1];
+        if (claims.role === 'team' && operations.some((op) => op?.method === 'delete') &&
+            doctorPhoneEq !== undefined &&
+            !isOwnKey(ownerMaps.doctorOwners, doctorPhoneEq, claims)) {
+          return notOwn();
+        }
+        // Shared sys_* blob writes: merge a team member's slice into the
+        // stored blob so other doctors/entries are never wiped, and
+        // track landing-doctor creators.
+        for (const row of payloadRows) {
+          const rowId = String(row.id || '');
+          if (!rowId.startsWith('sys_')) continue;
+          if (rowId === DOCTOR_OWNERS_ROW || rowId === LANDING_DOCTOR_OWNERS_ROW) {
+            return res.status(403).json({
+              data: null,
+              error: { message: 'Not authorized for this data.', code: 'owner_rows_admin_only' }
+            });
+          }
+          const { data: current } = await db
+            .from('prescriptions').select('full_data').eq('id', rowId).maybeSingle();
+          if (claims.role === 'team') {
+            const merged = mergeTeamSysWrite(rowId, current?.full_data, row.full_data, ownerMaps, claims);
+            if (merged.error) return notOwn();
+            row.full_data = merged.data;
+            if (rowId === 'sys_landing_doctors') {
+              pendingOwnerChanges.landingStamp.push(...merged.addedKeys);
+              pendingOwnerChanges.landingRemove.push(...merged.removedKeys);
+            }
+          } else if (rowId === 'sys_landing_doctors') {
+            const diff = landingWriteDiff(current?.full_data, row.full_data);
+            pendingOwnerChanges.landingStamp.push(...diff.addedKeys);
+            pendingOwnerChanges.landingRemove.push(...diff.removedKeys);
+            // Creator fields are gateway annotation only, never stored in
+            // the public blob.
+            if (Array.isArray(row.full_data?.doctors)) {
+              row.full_data = {
+                ...row.full_data,
+                doctors: row.full_data.doctors.map(({ createdBy: _cb, createdByName: _cbn, ...doc }) => doc)
+              };
+            }
+          }
+        }
+      }
+    }
+
     // Queue poll fast path (after auth above, so scope is enforced):
     // serve the 3s cache, or a tiny unchanged reply when the client's
     // known hash still matches. Cache key includes caller scope so a
     // result is never shared across different authorizations.
     const isQueuePoll =
+      claims?.role !== 'team' &&
       req.headers['x-queue-poll'] === '1' && isQueuePollQuery(table, operations);
     const queueKey = isQueuePoll
       ? queueCacheKey(table, operations, claims ? `${claims.role}:${claims.phone || ''}` : 'legacy')
@@ -440,6 +570,31 @@ app.post('/api/db/query', async (req, res) => {
       if (writtenIds.includes(APPOINTMENT_SETTINGS_ROW)) invalidateAppointmentSettingsCache();
       if (writtenIds.includes(TEAM_ACCOUNTS_ROW)) invalidateTeamMembersCache();
     }
+    // Persist creator stamps / removals after a successful write. A stamp
+    // failure never fails the doctor creation itself, but is logged: the
+    // doctor would stay main-admin-only until re-added/assigned.
+    if (ownerMaps && isMutation && !result.error &&
+        (pendingOwnerChanges.doctorStamp.length || pendingOwnerChanges.doctorRemove.length ||
+         pendingOwnerChanges.landingStamp.length || pendingOwnerChanges.landingRemove.length)) {
+      try {
+        if (pendingOwnerChanges.doctorStamp.length || pendingOwnerChanges.doctorRemove.length) {
+          ownerMaps.doctorOwners = removeOwners(
+            stampOwners(ownerMaps.doctorOwners, pendingOwnerChanges.doctorStamp, claims),
+            pendingOwnerChanges.doctorRemove
+          );
+          await saveOwnerMap(db, DOCTOR_OWNERS_ROW, ownerMaps.doctorOwners);
+        }
+        if (pendingOwnerChanges.landingStamp.length || pendingOwnerChanges.landingRemove.length) {
+          ownerMaps.landingOwners = removeOwners(
+            stampOwners(ownerMaps.landingOwners, pendingOwnerChanges.landingStamp, claims),
+            pendingOwnerChanges.landingRemove
+          );
+          await saveOwnerMap(db, LANDING_DOCTOR_OWNERS_ROW, ownerMaps.landingOwners);
+        }
+      } catch (err) {
+        console.error('[doctor scope] owner stamp failed:', err?.message || err);
+      }
+    }
     if (claims?.role === 'team' && isMutation && !result.error) {
       const { action, target } = describeGatewayMutation(table, operations, teamRequiredPermissions);
       await appendTeamActivity(getServerSupabase(), {
@@ -450,8 +605,36 @@ app.post('/api/db/query', async (req, res) => {
         target
       });
     }
+    // Scope admin/team reads (and mutation echoes) to the caller's doctors.
+    let scopedData = result.data ?? null;
+    if (ownerMaps && scopedData && !result.error) {
+      if (table === 'doctor_users') {
+        scopedData = scopeDoctorUserRows(scopedData, ownerMaps.doctorOwners, claims);
+      } else if (table === 'chamber_appointments') {
+        scopedData = scopeAppointmentRows(scopedData, ownerMaps.doctorOwners, claims);
+      } else if (table === 'prescriptions') {
+        const scopeRow = (row) => {
+          if (!row || typeof row !== 'object') return row;
+          if (String(row.id || '').startsWith('sys_')) {
+            return { ...row, full_data: scopeSysRowData(String(row.id), row.full_data, ownerMaps, claims) };
+          }
+          return row;
+        };
+        const rows = Array.isArray(scopedData) ? scopedData.map(scopeRow) : scopeRow(scopedData);
+        const patientRows = (Array.isArray(rows) ? rows : [rows])
+          .filter((row) => row && !String(row.id || '').startsWith('sys_'));
+        if (claims.role === 'team' && patientRows.length) {
+          const kept = new Set(scopePrescriptionRows(patientRows, ownerMaps.doctorOwners, claims));
+          scopedData = Array.isArray(rows)
+            ? rows.filter((row) => String(row?.id || '').startsWith('sys_') || kept.has(row))
+            : kept.has(rows) ? rows : null;
+        } else {
+          scopedData = rows;
+        }
+      }
+    }
     return res.status(200).json({
-      data: sanitizeGatewayResult(table, result.data ?? null, claims, enforce),
+      data: sanitizeGatewayResult(table, scopedData, claims, enforce),
       error: result.error ? { message: result.error.message, code: result.error.code } : null,
       count: result.count ?? null
     });

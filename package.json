@@ -10,7 +10,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test tests/security.test.mjs tests/doctor-slug.test.mjs tests/sitemap.test.mjs tests/preview-tab.test.mjs tests/team.test.mjs tests/booking-chamber.test.mjs tests/appointment-settings.test.mjs tests/favorite-medicines.test.mjs tests/collect-visit.test.mjs tests/speed-security.test.mjs tests/queue-patient.test.mjs tests/queue-poll.test.mjs tests/public-landing.test.mjs tests/code128.test.mjs tests/fluid-print.test.mjs tests/past-history.test.mjs"
+    "test": "node --test tests/security.test.mjs tests/doctor-slug.test.mjs tests/sitemap.test.mjs tests/preview-tab.test.mjs tests/team.test.mjs tests/booking-chamber.test.mjs tests/appointment-settings.test.mjs tests/favorite-medicines.test.mjs tests/collect-visit.test.mjs tests/speed-security.test.mjs tests/queue-patient.test.mjs tests/queue-poll.test.mjs tests/public-landing.test.mjs tests/code128.test.mjs tests/fluid-print.test.mjs tests/past-history.test.mjs tests/doctor-scope.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
