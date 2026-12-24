@@ -34,6 +34,7 @@ import {
   insertFavorite
 } from '../lib/favoriteMedicines';
 import { resolvePresetList, addTombstone, removeTombstone, shouldAutoSavePreset } from '../lib/presetList';
+import { computeDropdownPlacement } from '../lib/dropdownPlacement';
 
 const RECENT_MEDICINES_KEY = 'amar_rx_recent_medicines';
 
@@ -2221,19 +2222,28 @@ export const MedicineSection = ({
     setDragOverMedIdx(null);
   };
 
-  // Smart dropdown flip detection (upwards or downwards based on viewport space)
-  const [dropdownOpensUp, setDropdownOpensUp] = useState(false);
+  // Smart dropdown placement: below if space, else above capped to the
+  // space under the fixed header so the top never clips (tablet view).
+  const [dropdownLayout, setDropdownLayout] = useState({ opensUp: false, maxHeight: 320 });
 
   useEffect(() => {
-    if (showSuggestions && searchInputRef.current) {
+    if (!showSuggestions) return;
+    const measure = () => {
+      if (!searchInputRef.current) return;
       const rect = searchInputRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      if (spaceBelow < 300 && rect.top > 280) {
-        setDropdownOpensUp(true);
-      } else {
-        setDropdownOpensUp(false);
-      }
-    }
+      setDropdownLayout(computeDropdownPlacement({
+        inputTop: rect.top,
+        inputBottom: rect.bottom,
+        viewportHeight: window.innerHeight,
+      }));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
   }, [showSuggestions, combinedSuggestions.length]);
 
   return (
@@ -2350,8 +2360,9 @@ export const MedicineSection = ({
           {showSuggestions && searchTerm.trim().length > 0 && (
             <div 
               ref={suggestionsRef}
-              className={`med-dropdown-scroll absolute z-40 left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-2xl max-h-80 overflow-y-auto ${
-                dropdownOpensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+              style={{ maxHeight: dropdownLayout.maxHeight }}
+              className={`med-dropdown-scroll absolute z-[60] left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-2xl overflow-y-auto overscroll-contain ${
+                dropdownLayout.opensUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
               }`}
             >
               <div className="p-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50 text-[11px] text-slate-500 sticky top-0 z-10">
