@@ -33,6 +33,7 @@ import {
   moveFavorite,
   insertFavorite
 } from '../lib/favoriteMedicines';
+import { resolvePresetList, addTombstone, removeTombstone, shouldAutoSavePreset } from '../lib/presetList';
 
 const RECENT_MEDICINES_KEY = 'amar_rx_recent_medicines';
 
@@ -134,39 +135,38 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
   });
 
   const INST_KEY = `amar_rx_instructions_${userPhone}`;
+  const INST_DELETED_KEY = `amar_rx_instructions_deleted_${userPhone}`;
   const DOSE_KEY = `amar_rx_quick_doses_${userPhone}`;
 
-  // Load custom instructions list with defaults from localStorage
+  // Saved list is authoritative once it exists (even empty) — deleted chips
+  // never resurrect. Defaults only for doctors who never customized.
   const [customInsts, setCustomInsts] = React.useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(INST_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) {
-        const merged = [...saved];
-        DEFAULT_INSTRUCTIONS.forEach(inst => {
-          if (!merged.includes(inst)) merged.push(inst);
-        });
-        return merged;
-      }
-      return DEFAULT_INSTRUCTIONS;
+      return resolvePresetList(JSON.parse(localStorage.getItem(INST_KEY) || 'null'), DEFAULT_INSTRUCTIONS);
     } catch {
-      return DEFAULT_INSTRUCTIONS;
+      return [...DEFAULT_INSTRUCTIONS];
     }
   });
+  const [deletedInsts, setDeletedInsts] = React.useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(INST_DELETED_KEY) || 'null');
+      return Array.isArray(saved) ? saved : [];
+    } catch { return []; }
+  });
+  const persistInsts = (updated, deleted = deletedInsts) => {
+    try {
+      localStorage.setItem(INST_KEY, JSON.stringify(updated));
+      localStorage.setItem(INST_DELETED_KEY, JSON.stringify(deleted));
+      saveDoctorPresetsToCloud(userPhone, { instructions: updated, instructionsDeleted: deleted });
+    } catch {}
+  };
 
   // Load quick doses list with defaults from localStorage
   const [quickDoses, setQuickDoses] = React.useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(DOSE_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) {
-        const merged = [...saved];
-        DEFAULT_QUICK_DOSES.forEach(d => {
-          if (!merged.includes(d)) merged.push(d);
-        });
-        return merged;
-      }
-      return DEFAULT_QUICK_DOSES;
+      return resolvePresetList(JSON.parse(localStorage.getItem(DOSE_KEY) || 'null'), DEFAULT_QUICK_DOSES);
     } catch {
-      return DEFAULT_QUICK_DOSES;
+      return [...DEFAULT_QUICK_DOSES];
     }
   });
 
@@ -197,13 +197,9 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
   const UNIT_KEY = `amar_rx_units_${userPhone}`;
   const [unitsList, setUnitsList] = React.useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(UNIT_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) {
-        return saved;
-      }
-      return DEFAULT_UNITS;
+      return resolvePresetList(JSON.parse(localStorage.getItem(UNIT_KEY) || 'null'), DEFAULT_UNITS);
     } catch {
-      return DEFAULT_UNITS;
+      return [...DEFAULT_UNITS];
     }
   });
 
@@ -237,13 +233,9 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
   const ROUTE_KEY = `amar_rx_inj_routes_${userPhone}`;
   const [routesList, setRoutesList] = React.useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(ROUTE_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) {
-        return saved;
-      }
-      return INJ_IV_ROUTES;
+      return resolvePresetList(JSON.parse(localStorage.getItem(ROUTE_KEY) || 'null'), INJ_IV_ROUTES);
     } catch {
-      return INJ_IV_ROUTES;
+      return [...INJ_IV_ROUTES];
     }
   });
 
@@ -275,13 +267,9 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
   const SALINE_KEY = `amar_rx_saline_rates_${userPhone}`;
   const [salineRatesList, setSalineRatesList] = React.useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(SALINE_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) {
-        return saved;
-      }
-      return SALINE_RATES;
+      return resolvePresetList(JSON.parse(localStorage.getItem(SALINE_KEY) || 'null'), SALINE_RATES);
     } catch {
-      return SALINE_RATES;
+      return [...SALINE_RATES];
     }
   });
 
@@ -334,7 +322,7 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
 
     const result = [];
     preferred.forEach(u => {
-      if (!result.includes(u)) result.push(u);
+      if (unitsList.includes(u) && !result.includes(u)) result.push(u);
     });
     if (form.unit && !result.includes(form.unit)) {
       result.push(form.unit);
@@ -397,36 +385,29 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
   // Auto-save instruction to recent list on blur (if non-empty & not duplicate)
   const handleInstructionBlur = () => {
     const text = (form.instruction || '').trim();
-    if (!text || customInsts.includes(text)) return;
+    if (!shouldAutoSavePreset(text, customInsts, deletedInsts)) return;
     const updated = [text, ...customInsts.filter(i => i !== text)].slice(0, 30);
     setCustomInsts(updated);
-    try { 
-      localStorage.setItem(INST_KEY, JSON.stringify(updated));
-      saveDoctorPresetsToCloud(userPhone, { instructions: updated });
-    } catch {}
+    persistInsts(updated);
   };
 
   // Remove from custom list
   const removeCustomInst = (item, e) => {
     e.stopPropagation();
     const updated = customInsts.filter(i => i !== item);
+    const deleted = addTombstone(deletedInsts, item);
     setCustomInsts(updated);
-    try { 
-      localStorage.setItem(INST_KEY, JSON.stringify(updated));
-      saveDoctorPresetsToCloud(userPhone, { instructions: updated });
-    } catch {}
+    setDeletedInsts(deleted);
+    persistInsts(updated, deleted);
   };
 
   const handleConfirm = () => {
     // Auto-save instruction on confirm too
     const text = (form.instruction || '').trim();
-    if (text && !customInsts.includes(text)) {
+    if (shouldAutoSavePreset(text, customInsts, deletedInsts)) {
       const updated = [text, ...customInsts].slice(0, 30);
       setCustomInsts(updated);
-      try { 
-        localStorage.setItem(INST_KEY, JSON.stringify(updated));
-        saveDoctorPresetsToCloud(userPhone, { instructions: updated });
-      } catch {}
+      persistInsts(updated);
     }
     const dosage = buildDosage(form.slots, form.doses);
     onConfirm({ ...form, dosage, id: med.id || ('rx-med-' + Date.now()) });
@@ -940,11 +921,10 @@ function MedicineEditModal({ med, onClose, onConfirm, isEdit = false, userPhone 
                     const text = form.instruction.trim();
                     if (!text || customInsts.includes(text)) return;
                     const updated = [text, ...customInsts].slice(0, 30);
+                    const deleted = removeTombstone(deletedInsts, text);
                     setCustomInsts(updated);
-                    try { 
-                      localStorage.setItem(INST_KEY, JSON.stringify(updated));
-                      saveDoctorPresetsToCloud(userPhone, { instructions: updated });
-                    } catch {}
+                    setDeletedInsts(deleted);
+                    persistInsts(updated, deleted);
                   }}
                   className="text-xs text-teal-700 hover:text-teal-900 font-bold bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg border border-teal-200 flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                   title="এই নিয়মটি নিচের তালিকায় সেভ করে রাখুন"
@@ -1483,6 +1463,9 @@ export const MedicineSection = ({
         if (cloudPresets && typeof cloudPresets === 'object') {
           if (Array.isArray(cloudPresets.instructions)) {
             try { localStorage.setItem(`amar_rx_instructions_${userPhone}`, JSON.stringify(cloudPresets.instructions)); } catch (e) {}
+          }
+          if (Array.isArray(cloudPresets.instructionsDeleted)) {
+            try { localStorage.setItem(`amar_rx_instructions_deleted_${userPhone}`, JSON.stringify(cloudPresets.instructionsDeleted)); } catch (e) {}
           }
           if (Array.isArray(cloudPresets.quickDoses)) {
             try { localStorage.setItem(`amar_rx_quick_doses_${userPhone}`, JSON.stringify(cloudPresets.quickDoses)); } catch (e) {}

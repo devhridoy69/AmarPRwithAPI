@@ -6,6 +6,7 @@ import {
 import { COMMON_COMPLAINTS, COMMON_PAST_HISTORY, COMPLAINT_DURATIONS } from '../data/complaintsData';
 import { COMMON_INVESTIGATIONS, COMMON_DIAGNOSES } from '../data/investigationsData';
 import { fetchInvestigationsChart, fetchDoctorPresetsFromCloud, saveDoctorPresetsToCloud } from '../lib/supabase';
+import { resolvePresetList, cloudPresetList } from '../lib/presetList';
 
 const RECENT_COMPLAINTS_KEY = 'amar_rx_recent_complaints';
 const RECENT_DIAGNOSES_KEY = 'amar_rx_recent_diagnoses';
@@ -48,8 +49,8 @@ export const ClinicalSection = ({
   // Doctor custom complaints list (allows adding/removing preset tags)
   const [complaintsList, setComplaintsList] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(COMPLAINTS_PRESET_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) return saved;
+      // Saved list authoritative even when empty — deleted tags stay deleted.
+      return resolvePresetList(JSON.parse(localStorage.getItem(COMPLAINTS_PRESET_KEY) || 'null'), COMMON_COMPLAINTS.map(c => c.en));
     } catch (e) {}
     return COMMON_COMPLAINTS.map(c => c.en);
   });
@@ -57,8 +58,8 @@ export const ClinicalSection = ({
   // Doctor custom diagnoses list (allows adding/removing preset tags)
   const [diagnosesList, setDiagnosesList] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(DIAGNOSES_PRESET_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) return saved;
+      // Saved list authoritative even when empty — deleted tags stay deleted.
+      return resolvePresetList(JSON.parse(localStorage.getItem(DIAGNOSES_PRESET_KEY) || 'null'), COMMON_DIAGNOSES);
     } catch (e) {}
     return COMMON_DIAGNOSES;
   });
@@ -66,8 +67,8 @@ export const ClinicalSection = ({
   // Doctor custom past-history list (saved entries, like complaints)
   const [pastHistoryList, setPastHistoryList] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(PAST_HISTORY_PRESET_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) return saved;
+      // Saved list authoritative even when empty — deleted tags stay deleted.
+      return resolvePresetList(JSON.parse(localStorage.getItem(PAST_HISTORY_PRESET_KEY) || 'null'), [...COMMON_PAST_HISTORY]);
     } catch (e) {}
     return [...COMMON_PAST_HISTORY];
   });
@@ -77,15 +78,15 @@ export const ClinicalSection = ({
     if (userPhone && userPhone !== 'default') {
       fetchDoctorPresetsFromCloud(userPhone).then(cloudPresets => {
         if (cloudPresets && typeof cloudPresets === 'object') {
-          if (Array.isArray(cloudPresets.complaints) && cloudPresets.complaints.length > 0) {
+          if (cloudPresetList(cloudPresets.complaints)) {
             setComplaintsList(cloudPresets.complaints);
             try { localStorage.setItem(COMPLAINTS_PRESET_KEY, JSON.stringify(cloudPresets.complaints)); } catch (e) {}
           }
-          if (Array.isArray(cloudPresets.pastHistory) && cloudPresets.pastHistory.length > 0) {
+          if (cloudPresetList(cloudPresets.pastHistory)) {
             setPastHistoryList(cloudPresets.pastHistory);
             try { localStorage.setItem(PAST_HISTORY_PRESET_KEY, JSON.stringify(cloudPresets.pastHistory)); } catch (e) {}
           }
-          if (Array.isArray(cloudPresets.diagnoses) && cloudPresets.diagnoses.length > 0) {
+          if (cloudPresetList(cloudPresets.diagnoses)) {
             setDiagnosesList(cloudPresets.diagnoses);
             try { localStorage.setItem(DIAGNOSES_PRESET_KEY, JSON.stringify(cloudPresets.diagnoses)); } catch (e) {}
           }

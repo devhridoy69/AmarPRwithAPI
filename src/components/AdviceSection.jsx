@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ShieldAlert, Plus, X, Calendar, CheckSquare, Sparkles, History } from 'lucide-react';
 import { COMMON_ADVICE, FOLLOW_UP_PRESETS } from '../data/adviceData';
 import { fetchDoctorPresetsFromCloud, saveDoctorPresetsToCloud } from '../lib/supabase';
+import { resolvePresetList, cloudPresetList } from '../lib/presetList';
 
 const RECENT_ADVICE_KEY = 'amar_rx_recent_advice';
 
@@ -20,8 +21,7 @@ export const AdviceSection = ({
   // Doctor custom advice preset list (allows persistent addition & deletion across devices)
   const [advicesList, setAdvicesList] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(ADVICE_PRESET_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) return saved;
+      return resolvePresetList(JSON.parse(localStorage.getItem(ADVICE_PRESET_KEY) || 'null'), COMMON_ADVICE.map(item => item.bn));
     } catch (e) {}
     return COMMON_ADVICE.map(item => item.bn);
   });
@@ -29,8 +29,7 @@ export const AdviceSection = ({
   // Doctor custom next visit / follow-up presets
   const [followUpPresets, setFollowUpPresets] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(FOLLOWUP_PRESET_KEY) || 'null');
-      if (Array.isArray(saved) && saved.length > 0) return saved;
+      return resolvePresetList(JSON.parse(localStorage.getItem(FOLLOWUP_PRESET_KEY) || 'null'), FOLLOW_UP_PRESETS.map(p => ({ label: p.label, value: p.customText || p.label })));
     } catch (e) {}
     return FOLLOW_UP_PRESETS.map(p => ({ label: p.label, value: p.customText || p.label }));
   });
@@ -40,11 +39,11 @@ export const AdviceSection = ({
     if (userPhone && userPhone !== 'default') {
       fetchDoctorPresetsFromCloud(userPhone).then(cloudPresets => {
         if (cloudPresets && typeof cloudPresets === 'object') {
-          if (Array.isArray(cloudPresets.advices) && cloudPresets.advices.length > 0) {
+          if (cloudPresetList(cloudPresets.advices)) {
             setAdvicesList(cloudPresets.advices);
             try { localStorage.setItem(ADVICE_PRESET_KEY, JSON.stringify(cloudPresets.advices)); } catch (e) {}
           }
-          if (Array.isArray(cloudPresets.followUps) && cloudPresets.followUps.length > 0) {
+          if (cloudPresetList(cloudPresets.followUps)) {
             setFollowUpPresets(cloudPresets.followUps);
             try { localStorage.setItem(FOLLOWUP_PRESET_KEY, JSON.stringify(cloudPresets.followUps)); } catch (e) {}
           }
