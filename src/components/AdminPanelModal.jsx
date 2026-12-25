@@ -38,7 +38,7 @@ import { DEFAULT_LANDING_DOCTORS, LANDING_DOCTOR_CATEGORIES, BUILTIN_LANDING_CAT
 import { DEFAULT_LANDING_PRICING, normalizeLandingPricing, newLandingPlan } from '../data/landingPricing';
 import { getBookingCode, buildBookingUrl } from '../lib/smsClient';
 import { TeamManagementModal } from './TeamManagement';
-import { adminCan, isMainAdmin, adminScopeId, scopeDoctorRecords } from '../lib/teamPermissions';
+import { adminCan, isMainAdmin, adminScopeId, scopeDoctorRecords, canViewAllDoctors } from '../lib/teamPermissions';
 
 export const AdminPanelModal = ({ 
   isOpen, 
@@ -1821,7 +1821,7 @@ export const AdminPanelModal = ({
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white/5 text-slate-300 border border-white/10">
                             ৳{doc.fee}
                           </span>
-                          {mainAdmin && doc.createdByName ? (
+                          {(mainAdmin || canViewAllDoctors(adminUser)) && doc.createdByName ? (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
                               Added by: {doc.createdByName}
                             </span>
@@ -2024,7 +2024,7 @@ export const AdminPanelModal = ({
                         <span className="font-bold text-sm text-white">
                           {user.full_name || 'Dr. User'}
                         </span>
-                        {mainAdmin && user.createdByName ? (
+                        {(mainAdmin || canViewAllDoctors(adminUser)) && user.createdByName ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
                             Added by: {user.createdByName}
                           </span>

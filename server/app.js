@@ -45,7 +45,7 @@ import {
   saveOwnerMap,
   stampOwners,
   removeOwners,
-  isOwnKey,
+  canEditKey,
   scopeDoctorUserRows,
   scopePrescriptionRows,
   scopeAppointmentRows,
@@ -446,7 +446,7 @@ app.post('/api/db/query', async (req, res) => {
           existing = [...existing, ...(data || [])];
         }
         const isDelete = operations.some((op) => op?.method === 'delete');
-        if (claims.role === 'team' && existing.some((row) => !isOwnKey(ownerMaps.doctorOwners, row.phone, claims))) {
+        if (claims.role === 'team' && existing.some((row) => !canEditKey(ownerMaps.doctorOwners, row.phone, claims))) {
           return notOwn();
         }
         if (isDelete) {
@@ -467,7 +467,7 @@ app.post('/api/db/query', async (req, res) => {
         )?.args?.[1];
         if (claims.role === 'team' && operations.some((op) => op?.method === 'delete') &&
             doctorPhoneEq !== undefined &&
-            !isOwnKey(ownerMaps.doctorOwners, doctorPhoneEq, claims)) {
+            !canEditKey(ownerMaps.doctorOwners, doctorPhoneEq, claims)) {
           return notOwn();
         }
         // Shared sys_* blob writes: merge a team member's slice into the

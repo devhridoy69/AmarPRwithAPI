@@ -19,6 +19,8 @@ export const TEAM_PERMISSION_GROUPS = [
     ['doctors.suspend', 'Suspend / Reactivate Doctor'],
     ['doctors.reset_password', 'Reset Doctor Password'],
     ['doctors.view_prescriptions', 'View Doctor Prescriptions'],
+    ['doctors.view_all', 'View All Doctors (Full List)'],
+    ['doctors.edit_all', 'Edit All Doctors'],
   ] },
   { group: 'Doctor Plans / Subscriptions', permissions: [
     ['doctor_plans.view', 'View Doctor Plans'],
@@ -93,6 +95,21 @@ export function expandPermissions(list) {
   for (const p of list) {
     if (TEAM_PERMISSIONS.includes(p)) out.add(p);
     else if (LEGACY_PERMISSION_MAP[p]) LEGACY_PERMISSION_MAP[p].forEach((g) => out.add(g));
+  }
+  // Scope-override implications: viewing/editing ALL doctors is useless
+  // without the basic view/edit actions, and edit-all implies view-all.
+  // These two are never in role presets or legacy maps (default OFF);
+  // only the main admin can grant them per team member.
+  if (out.has('doctors.view_all')) {
+    out.add('doctors.view');
+    out.add('landing_doctors.view');
+  }
+  if (out.has('doctors.edit_all')) {
+    out.add('doctors.view_all');
+    out.add('doctors.view');
+    out.add('doctors.edit');
+    out.add('landing_doctors.view');
+    out.add('landing_doctors.edit');
   }
   return TEAM_PERMISSIONS.filter((p) => out.has(p));
 }
@@ -182,7 +199,8 @@ export function isMainAdmin(adminUser) {
 
 // Data scoping: main admin sees every doctor; a team member only the
 // doctors they added (createdBy stamped by the server gateway; legacy
-// doctors without a creator are main-admin only). The server enforces
+// doctors without a creator are main-admin only), unless the main admin
+// granted them doctors.view_all / doctors.edit_all. The server enforces
 // this on every read/write — these helpers only keep local caches /
 // merged local lists from showing foreign doctors in the panel.
 export function adminScopeId(adminUser) {
@@ -196,7 +214,11 @@ export function isOwnDoctorRecord(adminUser, record) {
   return Boolean(record?.createdBy) && record.createdBy === adminScopeId(adminUser);
 }
 
+export function canViewAllDoctors(adminUser) {
+  return adminCan(adminUser, 'doctors.view_all') || adminCan(adminUser, 'doctors.edit_all');
+}
+
 export function scopeDoctorRecords(adminUser, records) {
   const list = Array.isArray(records) ? records : [];
-  return isMainAdmin(adminUser) ? list : list.filter((r) => isOwnDoctorRecord(adminUser, r));
+  return canViewAllDoctors(adminUser) ? list : list.filter((r) => isOwnDoctorRecord(adminUser, r));
 }

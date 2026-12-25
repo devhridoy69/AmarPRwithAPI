@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import {
   stampOwners, removeOwners, isOwnKey, scopeDoctorUserRows,
   scopePrescriptionRows, scopeAppointmentRows, scopeSysRowData,
-  mergeTeamSysWrite, landingWriteDiff
+  mergeTeamSysWrite, landingWriteDiff,
+  canViewAllDoctors, canEditAllDoctors, canEditKey
 } from '../server/doctorScope.js';
 import { authorizeGateway } from '../server/auth.js';
-import { scopeDoctorRecords, isOwnDoctorRecord } from '../src/lib/teamPermissions.js';
+import { scopeDoctorRecords, isOwnDoctorRecord, canViewAllDoctors as uiCanViewAll } from '../src/lib/teamPermissions.js';
 import { TEAM_ROLE_PRESETS } from '../server/team.js';
 
 const main = { role: 'admin', sub: 'admin_master' };
@@ -120,4 +121,64 @@ test('landing diff for main-admin stamping; UI scope helpers match server', () =
   assert.equal(isOwnDoctorRecord(uiRahim, {}), false);
   assert.equal(scopeDoctorRecords({ role: 'admin', id: 'admin_master' }, [{}, {}]).length, 2);
   assert.equal(scopeDoctorRecords(uiRahim, [{ createdBy: 'team_1' }, {}]).length, 1);
+});
+
+test('view_all: full list/progress/landing/plans, but writes to others still blocked', () => {
+  const viewer = { role: 'team', sub: 'team_1', name: 'Rahim', permissions: ['doctors.view_all'] };
+  assert.equal(canViewAllDoctors(viewer), true);
+  assert.equal(canEditAllDoctors(viewer), false);
+  assert.equal(canViewAllDoctors(rahim), false);
+  const rows = ['01711111111', '01722222222', '01744444444'].map((phone) => ({ phone }));
+  const all = scopeDoctorUserRows(rows, doctorOwners, viewer);
+  assert.equal(all.length, 3); // incl. legacy unowned
+  assert.equal(all[1].createdByName, 'Karim'); // Added by badge data kept
+  assert.equal(scopePrescriptionRows(
+    [{ id: 'RX2', full_data: { doctorPhone: '01722222222' } }], doctorOwners, viewer).length, 1);
+  assert.equal(scopeAppointmentRows([{ doctor_phone: '01722222222' }], doctorOwners, viewer).length, 1);
+  const landing = scopeSysRowData('sys_landing_doctors',
+    { doctors: [{ id: 'doc_a' }, { id: 'doc_b' }], categories: [] }, maps, viewer);
+  assert.equal(landing.doctors.length, 2);
+  const plans = scopeSysRowData('sys_doctor_plans',
+    { '01711111111': 1, '01722222222': 2 }, maps, viewer);
+  assert.deepEqual(Object.keys(plans).sort(), ['01711111111', '01722222222']);
+  // Write scope unchanged: foreign doctor edit/delete refused in merge + key check.
+  assert.equal(canEditKey(doctorOwners, '01722222222', viewer), false);
+  assert.equal(canEditKey(doctorOwners, '01711111111', viewer), true);
+  const attack = mergeTeamSysWrite('sys_landing_doctors',
+    { doctors: [{ id: 'doc_a', name: 'A' }, { id: 'doc_b', name: 'B' }], categories: [] },
+    { doctors: [{ id: 'doc_a', name: 'A' }, { id: 'doc_b', name: 'Hacked' }], categories: [] },
+    maps, viewer);
+  assert.equal(attack.error, 'not_own_doctor');
+  const planAttack = mergeTeamSysWrite('sys_doctor_plans',
+    { '01722222222': { plan: 'standard' } }, { '01722222222': { plan: 'free' } }, maps, viewer);
+  assert.equal(planAttack.data['01722222222'].plan, 'standard');
+  // UI helper agrees.
+  assert.equal(uiCanViewAll({ role: 'team', id: 'team_1', permissions: ['doctors.view_all'] }), true);
+  assert.equal(scopeDoctorRecords(
+    { role: 'team', id: 'team_1', permissions: ['doctors.view_all'] },
+    [{ createdBy: 'team_2' }, {}]).length, 2);
+});
+
+test('edit_all: implies view_all + basic edit, full write scope, stamps tracked', () => {
+  const editor = { role: 'team', sub: 'team_1', name: 'Rahim', permissions: ['doctors.edit_all'] };
+  assert.equal(canViewAllDoctors(editor), true);
+  assert.equal(canEditAllDoctors(editor), true);
+  assert.equal(canEditKey(doctorOwners, '01722222222', editor), true);
+  assert.equal(canEditKey(doctorOwners, '01744444444', editor), true); // legacy too
+  const rows = ['01711111111', '01722222222'].map((phone) => ({ phone }));
+  assert.equal(scopeDoctorUserRows(rows, doctorOwners, editor).length, 2);
+  // Landing save replaces like main admin; added/removed reported for stamps,
+  // creator annotation never stored in the public blob.
+  const merged = mergeTeamSysWrite('sys_landing_doctors',
+    { doctors: [{ id: 'doc_a', name: 'A' }, { id: 'doc_b', name: 'B' }], categories: [] },
+    { doctors: [{ id: 'doc_b', name: 'B2', createdBy: 'team_2' }, { id: 'doc_new', name: 'N' }], categories: [] },
+    maps, editor);
+  assert.deepEqual(merged.data.doctors.map((d) => d.id), ['doc_b', 'doc_new']);
+  assert.equal(merged.data.doctors[0].name, 'B2');
+  assert.equal('createdBy' in merged.data.doctors[0], false);
+  assert.deepEqual(merged.addedKeys, ['doc_new']);
+  assert.deepEqual(merged.removedKeys, ['doc_a']);
+  const plans = mergeTeamSysWrite('sys_doctor_plans',
+    { '01722222222': { plan: 'standard' } }, { '01722222222': { plan: 'premium' } }, maps, editor);
+  assert.equal(plans.data['01722222222'].plan, 'premium');
 });

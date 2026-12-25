@@ -79,12 +79,15 @@ export const TeamManagementModal = ({ isOpen, onClose, showToast }) => {
   };
 
   const togglePermission = (perm) => {
-    setForm((f) => ({
-      ...f,
-      permissions: f.permissions.includes(perm)
-        ? f.permissions.filter((p) => p !== perm)
-        : [...f.permissions, perm]
-    }));
+    setForm((f) => {
+      if (f.permissions.includes(perm)) {
+        // Turning view-all off also turns edit-all off (edit implies view).
+        const drop = perm === 'doctors.view_all' ? [perm, 'doctors.edit_all'] : [perm];
+        return { ...f, permissions: f.permissions.filter((p) => !drop.includes(p)) };
+      }
+      // expandPermissions adds the implied basic view/edit actions.
+      return { ...f, permissions: expandPermissions([...f.permissions, perm]) };
+    });
   };
 
   const setGroupPermissions = (groupPerms, on) => {
@@ -277,7 +280,7 @@ export const TeamManagementModal = ({ isOpen, onClose, showToast }) => {
                   );
                 })}
               </div>
-              <p className="text-[11px] text-slate-500 mt-2">Team management always stays with the main admin only.</p>
+              <p className="text-[11px] text-slate-500 mt-2">Team management always stays with the main admin only. View/Edit All Doctors are off by default — without them a member only sees doctors they added.</p>
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
               <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} className="accent-emerald-500" />

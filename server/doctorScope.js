@@ -1,7 +1,10 @@
 // Admin-panel data scoping (Hridoy, 2026-12-24): a team member (Sub Admin /
 // Marketing Officer) sees ONLY the doctors they added and those doctors'
 // progress; the main admin sees everyone. Legacy doctors with no recorded
-// creator belong to the main admin only.
+// creator belong to the main admin only. Exception (2026-12-25): the main
+// admin may grant a member doctors.view_all (full list/progress, read-only
+// scope override) and/or doctors.edit_all (also edit others' doctors;
+// implies view_all). Both default OFF and are never in role presets.
 //
 // Ownership lives in two sys_* rows (same pattern as sys_doctor_plans),
 // NOT in a new doctor_users column (no schema migration) and NOT inside
@@ -11,6 +14,8 @@
 //   sys_landing_doctor_owners { [landingDoctorId]: {createdBy, createdByName, createdAt} }
 // These rows are never public and never team-readable via the gateway;
 // the gateway annotates createdBy/createdByName onto admin/team reads.
+
+import { expandPermissions } from './team.js';
 
 export const DOCTOR_OWNERS_ROW = 'sys_doctor_owners';
 export const LANDING_DOCTOR_OWNERS_ROW = 'sys_landing_doctor_owners';
@@ -37,6 +42,25 @@ export function isOwnKey(map, key, claims) {
   if (claims?.role === 'admin') return true;
   if (claims?.role !== 'team') return false;
   return ownerEntry(map, key)?.createdBy === String(claims.sub || '');
+}
+
+export function canViewAllDoctors(claims) {
+  if (claims?.role === 'admin') return true;
+  if (claims?.role !== 'team') return false;
+  const perms = expandPermissions(claims.permissions);
+  return perms.includes('doctors.view_all') || perms.includes('doctors.edit_all');
+}
+
+export function canEditAllDoctors(claims) {
+  if (claims?.role === 'admin') return true;
+  if (claims?.role !== 'team') return false;
+  return expandPermissions(claims.permissions).includes('doctors.edit_all');
+}
+
+// Write access to one doctor/landing-doctor key: own, main admin, or a
+// member granted doctors.edit_all. view_all alone never grants writes.
+export function canEditKey(map, key, claims) {
+  return canEditAllDoctors(claims) || isOwnKey(map, key, claims);
 }
 
 export function ownKeys(map, claims) {
@@ -72,13 +96,13 @@ const annotate = (row, entry) => ({
   createdByName: entry?.createdByName || ''
 });
 
-// doctor_users rows: main admin gets all (annotated with who added each
-// doctor); a team member gets only their own doctors.
+// doctor_users rows: main admin (and view_all members) get all, annotated
+// with who added each doctor; other team members get only their own.
 export function scopeDoctorUserRows(rows, doctorOwners, claims) {
   const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
   const scoped = list
     .filter((row) => row && typeof row === 'object')
-    .filter((row) => claims?.role !== 'team' || isOwnKey(doctorOwners, row.phone, claims))
+    .filter((row) => claims?.role !== 'team' || canViewAllDoctors(claims) || isOwnKey(doctorOwners, row.phone, claims))
     .map((row) => annotate(row, ownerEntry(doctorOwners, row.phone)));
   return Array.isArray(rows) ? scoped : scoped[0] ?? null;
 }
@@ -87,7 +111,7 @@ export function scopeDoctorUserRows(rows, doctorOwners, claims) {
 // doctors they added. Rows without a doctor phone are dropped for team
 // (never leak an unattributed patient record into a scoped panel).
 export function scopePrescriptionRows(rows, doctorOwners, claims) {
-  if (claims?.role !== 'team') return rows;
+  if (claims?.role !== 'team' || canViewAllDoctors(claims)) return rows;
   const own = ownKeys(doctorOwners, claims);
   const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
   const scoped = list.filter((row) => {
@@ -98,7 +122,7 @@ export function scopePrescriptionRows(rows, doctorOwners, claims) {
 }
 
 export function scopeAppointmentRows(rows, doctorOwners, claims) {
-  if (claims?.role !== 'team') return rows;
+  if (claims?.role !== 'team' || canViewAllDoctors(claims)) return rows;
   const own = ownKeys(doctorOwners, claims);
   const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
   const scoped = list.filter((row) => own.has(clean(row?.doctor_phone)));
@@ -114,7 +138,7 @@ export function scopeSysRowData(rowId, data, { doctorOwners, landingOwners } = {
   if (!data || typeof data !== 'object') return data;
   if (rowId === 'sys_landing_doctors' && Array.isArray(data.doctors)) {
     const doctors = data.doctors
-      .filter((doc) => claims?.role !== 'team' || isOwnKey(landingOwners, doc?.id, claims))
+      .filter((doc) => claims?.role !== 'team' || canViewAllDoctors(claims) || isOwnKey(landingOwners, doc?.id, claims))
       .map((doc) =>
         claims?.role === 'admin' || claims?.role === 'team'
           ? annotate(doc, ownerEntry(landingOwners, doc?.id))
@@ -122,7 +146,7 @@ export function scopeSysRowData(rowId, data, { doctorOwners, landingOwners } = {
       );
     return { ...data, doctors };
   }
-  if (claims?.role === 'team' && rowId.startsWith('sys_doctor_')) {
+  if (claims?.role === 'team' && !canViewAllDoctors(claims) && rowId.startsWith('sys_doctor_')) {
     const own = ownKeys(doctorOwners, claims);
     const out = {};
     for (const [key, value] of Object.entries(data)) {
@@ -140,6 +164,18 @@ export function scopeSysRowData(rowId, data, { doctorOwners, landingOwners } = {
 // Returns { data, addedKeys, removedKeys } or { error }.
 export function mergeTeamSysWrite(rowId, oldData, newData, { doctorOwners, landingOwners } = {}, claims) {
   if (claims?.role !== 'team') return { data: newData, addedKeys: [], removedKeys: [] };
+
+  // edit_all member holds the full list like the main admin: their save
+  // replaces the blob (creator fields stripped, added/removed tracked so
+  // ownership stamps stay correct; first creator still wins on edits).
+  if (canEditAllDoctors(claims)) {
+    if (rowId === 'sys_landing_doctors') {
+      const { addedKeys, removedKeys } = landingWriteDiff(oldData, newData);
+      const doctors = (Array.isArray(newData?.doctors) ? newData.doctors : []).map(stripCreatorFields);
+      return { data: { ...(newData || {}), doctors }, addedKeys, removedKeys };
+    }
+    return { data: newData, addedKeys: [], removedKeys: [] };
+  }
 
   if (rowId === 'sys_landing_doctors') {
     const oldDoctors = Array.isArray(oldData?.doctors) ? oldData.doctors : [];

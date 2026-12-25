@@ -29,6 +29,8 @@ export const TEAM_PERMISSION_GROUPS = [
     ['doctors.suspend', 'Suspend / Reactivate Doctor'],
     ['doctors.reset_password', 'Reset Doctor Password'],
     ['doctors.view_prescriptions', 'View Doctor Prescriptions'],
+    ['doctors.view_all', 'View All Doctors (Full List)'],
+    ['doctors.edit_all', 'Edit All Doctors'],
   ] },
   { group: 'Doctor Plans / Subscriptions', permissions: [
     ['doctor_plans.view', 'View Doctor Plans'],
@@ -103,6 +105,21 @@ export function expandPermissions(list) {
   for (const p of list) {
     if (TEAM_PERMISSIONS.includes(p)) out.add(p);
     else if (LEGACY_PERMISSION_MAP[p]) LEGACY_PERMISSION_MAP[p].forEach((g) => out.add(g));
+  }
+  // Scope-override implications: viewing/editing ALL doctors is useless
+  // without the basic view/edit actions, and edit-all implies view-all.
+  // These two are never in role presets or legacy maps (default OFF);
+  // only the main admin can grant them per team member.
+  if (out.has('doctors.view_all')) {
+    out.add('doctors.view');
+    out.add('landing_doctors.view');
+  }
+  if (out.has('doctors.edit_all')) {
+    out.add('doctors.view_all');
+    out.add('doctors.view');
+    out.add('doctors.edit');
+    out.add('landing_doctors.view');
+    out.add('landing_doctors.edit');
   }
   return TEAM_PERMISSIONS.filter((p) => out.has(p));
 }

@@ -36,12 +36,13 @@ const selectAll = [{ method: 'select', args: ['*'] }];
 const gw = (table, operations, claims) =>
   authorizeGateway({ table, operations, claims, enforce: true }).allowed;
 
-test('granular catalogue: 39 individual actions, server/UI in sync, no manage_team', () => {
-  assert.equal(TEAM_PERMISSIONS.length, 39);
+test('granular catalogue: 41 individual actions, server/UI in sync, no manage_team', () => {
+  assert.equal(TEAM_PERMISSIONS.length, 41);
   assert.deepEqual(UI_PERMISSIONS, TEAM_PERMISSIONS);
   assert.ok(!TEAM_PERMISSIONS.includes('manage_team'));
   for (const p of ['doctors.view', 'doctors.delete', 'landing_doctors.edit_appointment_link',
-    'pricing.edit', 'updates.publish', 'sms.send', 'system.import_database']) {
+    'pricing.edit', 'updates.publish', 'sms.send', 'system.import_database',
+    'doctors.view_all', 'doctors.edit_all']) {
     assert.ok(TEAM_PERMISSIONS.includes(p), p);
   }
 });
@@ -55,9 +56,12 @@ test('presets: marketing detailed but no doctor changes/deletes/pricing-edit/sms
   assert.ok(!m.some((p) => p.startsWith('sms.') || p.startsWith('system.')));
   assert.ok(!m.includes('doctors.edit') && !m.includes('doctors.delete') && !m.includes('doctors.approve'));
   const sub = TEAM_ROLE_PRESETS.sub_admin;
-  assert.equal(sub.length, TEAM_PERMISSIONS.length - 3);
+  assert.equal(sub.length, TEAM_PERMISSIONS.length - 5); // minus System x3, view_all, edit_all
   assert.ok(!sub.some((p) => p.startsWith('system.')));
   assert.ok(sub.includes('doctors.delete') && sub.includes('sms.send') && sub.includes('pricing.delete'));
+  // Scope override is opt-in per member: never in presets (default OFF).
+  assert.ok(!m.includes('doctors.view_all') && !m.includes('doctors.edit_all'));
+  assert.ok(!sub.includes('doctors.view_all') && !sub.includes('doctors.edit_all'));
 });
 
 test('legacy coarse permissions migrate to equivalent granular set, no gain', () => {
