@@ -736,6 +736,16 @@ export const ClinicalSection = ({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        onClick={() => {
+                          handleTogglePending(pendingComplaint, '');
+                          setPendingComplaint(null);
+                        }}
+                        className="px-2.5 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
+                      >
+                        No Duration
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setPendingComplaint(null)}
                         className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg text-xs font-bold cursor-pointer"
                         title="Close"
@@ -764,16 +774,6 @@ export const ClinicalSection = ({
                           {d}
                         </button>
                       ))}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleTogglePending(pendingComplaint, '');
-                          setPendingComplaint(null);
-                        }}
-                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-dashed border-slate-300 hover:border-rose-300 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        No Duration
-                      </button>
                     </div>
                   </div>
 
