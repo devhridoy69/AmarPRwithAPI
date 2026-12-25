@@ -10,6 +10,7 @@ import { StackedFraction, renderWithFractions } from './StackedFraction';
 import { getPlanPermissions } from '../data/plansConfig';
 import { cleanVisitingHoursText } from '../lib/chamberSchedule';
 import { isFluidPrintEnabled, buildFluidPrintCss } from '../lib/fluidPrint';
+import { isAdminFooterOff, resolveShowFooter, clampFooterHeightMm } from '../lib/footerSettings';
 
 export const PrescriptionPreview = ({ 
   doctor = {}, 
@@ -66,14 +67,18 @@ export const PrescriptionPreview = ({
   // Watermark is always kept on every prescription pad
   const shouldShowWatermark = true;
 
-  // Safe fallback settings if props are undefined
-  // Note: showFooter is controlled by admin (show_footer !== false) or defaults to true
-  const effectiveShowFooter = adminShowFooter !== undefined ? Boolean(adminShowFooter) : true;
+  // Safe fallback settings if props are undefined.
+  // Footer: admin show_footer on/unset = printed footer always shows.
+  // Admin off = blank footer space, and the doctor gets a Footer card
+  // in Pad Settings (footerOverrideShow + footerHeightMm, per-doctor).
+  const adminFooterOff = isAdminFooterOff(adminShowFooter);
+  const effectiveShowFooter = resolveShowFooter(adminShowFooter, printSettings?.footerOverrideShow);
   const settings = {
     showHeader: printSettings?.showHeader ?? true,
     headerHeightMm: printSettings?.headerHeightMm ?? 45,
     showFooter: effectiveShowFooter,
-    footerHeightMm: printSettings?.footerHeightMm ?? 25,
+    footerOverrideShow: printSettings?.footerOverrideShow,
+    footerHeightMm: clampFooterHeightMm(printSettings?.footerHeightMm),
     pageCount: printSettings?.pageCount ?? 1,
     paperSize: printSettings?.paperSize ?? 'A4', // 'A4' (210x297mm) or 'Letter' (216x279mm)
     scale: printSettings?.scale ?? 100, // 80% to 120%
@@ -1121,7 +1126,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                 type="button"
                 onClick={onPreviewOnly}
                 className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white hover:bg-amber-50 text-amber-700 border border-amber-500 rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
-                title="Preview only in a new tab — does not save (শুধু প্রিভিউ, সেভ হবে না)"
+                title="Preview only in a new tab — does not save"
               >
                 <Eye className="w-4 h-4" /> Preview
               </button>
@@ -1132,7 +1137,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                 type="button"
                 onClick={onSaveOnly}
                 className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white hover:bg-teal-50 text-teal-700 border border-teal-600 rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
-                title="Save only, no print — for follow-up patients (প্রিন্ট ছাড়া সেভ করুন)"
+                title="Save only, no print — for follow-up patients"
               >
                 <Save className="w-4 h-4" /> Save
               </button>
@@ -1206,7 +1211,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
             <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
               <span className="font-bold text-slate-700 flex items-center gap-1">
                 <Layers className="w-3.5 h-3.5 text-teal-600" />
-                Page Count (পৃষ্ঠা সংখ্যা)
+                Page Count
               </span>
               <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5 gap-1">
                 <button
@@ -1219,10 +1224,10 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span>১ পৃষ্ঠা</span>
+                    <span>1 Page</span>
                     {settings.pageCount === 1 && <CheckCircle className="w-3 h-3 text-white" />}
                   </div>
-                  <span className="text-[9px] block opacity-85 font-normal">১-১০টি ঔষধ</span>
+                  <span className="text-[9px] block opacity-85 font-normal">1-10 medicines</span>
                 </button>
                 <button
                   type="button"
@@ -1234,25 +1239,26 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span>২ পৃষ্ঠা</span>
+                    <span>2 Pages</span>
                     {settings.pageCount > 1 && <CheckCircle className="w-3 h-3 text-white" />}
                   </div>
-                  <span className="text-[9px] block opacity-85 font-normal">১১-২০টি ঔষধ</span>
+                  <span className="text-[9px] block opacity-85 font-normal">11-20 medicines</span>
                 </button>
               </div>
               <p className="text-[10px] text-slate-400">
                 {settings.pageCount > 1
-                  ? '২ পৃষ্ঠা সক্রিয়: বেশি ঔষধের ক্ষেত্রে স্বয়ংক্রিয়ভাবে ২ পাতায় বিভক্ত হয়ে প্রিন্ট হবে।'
-                  : '১ পৃষ্ঠা সক্রিয়: সর্বোচ্চ ৮-১০টি ঔষধ ১ পাতায় কোনো সমস্যা ছাড়া সুন্দরভাবে আঁটে।'}
+                  ? '2 Pages active: with more medicines, the prescription automatically splits and prints on 2 pages.'
+                  : '1 Page active: up to 8-10 medicines fit neatly on one page.'}
               </p>
             </div>
             
-            {/* 1. Header Toggle & Gap (Faka Header) */}
+            {/* 1. Header Toggle & Gap (Faka Header) + Footer card under it */}
+            <div className="space-y-3">
             <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-700 flex items-center gap-1">
                   {settings.showHeader ? <Eye className="w-3.5 h-3.5 text-teal-600" /> : <EyeOff className="w-3.5 h-3.5 text-rose-500" />}
-                  Header (হেডার)
+                  Header
                 </span>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -1265,11 +1271,11 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                 </label>
               </div>
               <p className="text-[10px] text-slate-500">
-                {settings.showHeader ? 'হেডার প্রদর্শিত হবে' : 'হেডার ফাঁকা থাকবে (প্রি-প্রিন্টেড প্যাড)'}
+                {settings.showHeader ? 'Header will be printed' : 'Header space will stay blank (pre-printed pad)'}
               </p>
               {!settings.showHeader && (
                 <div className="flex items-center gap-1 pt-1">
-                  <span className="text-[10px] text-slate-500">উচ্চতা:</span>
+                  <span className="text-[10px] text-slate-500">Height:</span>
                   <input
                     type="number"
                     min="15"
@@ -1283,11 +1289,69 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
               )}
             </div>
 
+            {/* 1.1 Footer Toggle & Gap — only when admin turned the footer
+                off for this doctor; the doctor can turn the printed
+                footer on/off and set the blank space height in mm. */}
+            {adminFooterOff && (
+              <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-700 flex items-center gap-1">
+                    {settings.showFooter ? <Eye className="w-3.5 h-3.5 text-teal-600" /> : <EyeOff className="w-3.5 h-3.5 text-rose-500" />}
+                    Footer
+                  </span>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settings.showFooter}
+                      onChange={(e) => onUpdatePrintSettings({ ...settings, footerOverrideShow: e.target.checked })}
+                      className="sr-only peer"
+                      aria-label="Footer"
+                    />
+                    <div className="w-8 h-4 bg-slate-300 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-teal-600"></div>
+                  </label>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  {settings.showFooter ? 'Footer will be printed' : 'Footer space will stay blank (pre-printed pad)'}
+                </p>
+                {!settings.showFooter && (
+                  <div className="flex items-center gap-1 pt-1">
+                    <span className="text-[10px] text-slate-500">Height:</span>
+                    <select
+                      value={[0, 10, 15, 20, 25, 30, 40, 50].includes(settings.footerHeightMm) ? settings.footerHeightMm : 'custom'}
+                      onChange={(e) => {
+                        if (e.target.value !== 'custom') {
+                          onUpdatePrintSettings({ ...settings, footerHeightMm: Number(e.target.value) });
+                        }
+                      }}
+                      className="px-1.5 py-0.5 border border-slate-200 rounded text-xs font-semibold bg-white"
+                      aria-label="Footer height in mm"
+                    >
+                      {[0, 10, 15, 20, 25, 30, 40, 50].map((mm) => (
+                        <option key={mm} value={mm}>{mm} mm</option>
+                      ))}
+                      <option value="custom">Custom</option>
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      max="80"
+                      value={settings.footerHeightMm}
+                      onChange={(e) => onUpdatePrintSettings({ ...settings, footerHeightMm: clampFooterHeightMm(e.target.value) })}
+                      className="w-14 px-1.5 py-0.5 border border-slate-200 rounded text-center text-xs font-semibold"
+                      aria-label="Custom footer height in mm"
+                    />
+                    <span className="text-[10px] text-slate-500">mm</span>
+                  </div>
+                )}
+              </div>
+            )}
+            </div>
+
             {/* 2. Paper Size: A4 vs Letter */}
             <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
               <span className="font-bold text-slate-700 flex items-center gap-1">
                 <FileText className="w-3.5 h-3.5 text-teal-600" />
-                Paper Size (কাগজের সাইজ)
+                Paper Size
               </span>
               <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
                 {['A4', 'Letter'].map((size) => (
@@ -1308,7 +1372,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
               <p className="text-[10px] text-slate-400">
                 {settings.fluidPrint
                   ? 'Fluid Print is On — paper size is chosen in the print dialog.'
-                  : settings.paperSize === 'A4' ? 'বাংলাদেশ ও এশিয়ায় স্ট্যান্ডার্ড A4 সাইজ' : 'ইউএস লেটার সাইজ প্রিন্ট পেপার'}
+                  : settings.paperSize === 'A4' ? 'Standard A4 size used in Bangladesh and Asia' : 'US Letter size print paper'}
               </p>
             </div>
 
@@ -1342,7 +1406,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-700 flex items-center gap-1">
                   <Sliders className="w-3.5 h-3.5 text-teal-600" />
-                  Custom Scale (পৃষ্ঠা স্কেল):
+                  Custom Scale:
                 </span>
                 <span className="text-[11px] font-bold text-teal-700 font-mono">
                   {settings.scale}%
@@ -1368,7 +1432,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                 </button>
               </div>
               <p className="text-[10px] text-slate-400">
-                প্যাডে লেখা বড়/ছোট করতে ৮০% থেকে ১২০% স্কেল করুন
+                Scale from 80% to 120% to make the text on the pad larger or smaller
               </p>
             </div>
 
@@ -1376,12 +1440,12 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
             <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
               <span className="font-bold text-slate-700 flex items-center gap-1">
                 <Printer className="w-3.5 h-3.5 text-teal-600" />
-                Print Color (প্রিন্ট মোড)
+                Print Color
               </span>
               <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
                 {[
-                  { id: 'color', label: 'Color (রঙিন)' },
-                  { id: 'bw', label: 'B&W (গাঢ় লেজার)' }
+                  { id: 'color', label: 'Color' },
+                  { id: 'bw', label: 'B&W (Laser)' }
                 ].map((mode) => (
                   <button
                     key={mode.id}
@@ -1398,7 +1462,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
                 ))}
               </div>
               <p className="text-[10px] text-slate-400">
-                {settings.printMode === 'bw' ? 'লেজার প্রিন্টারের জন্য ১০০% কুচকুচে কালো ও স্পষ্ট লেখা' : 'রঙিন প্যাড বা কালার প্রিন্টারের জন্য স্ট্যান্ডার্ড কালার'}
+                {settings.printMode === 'bw' ? '100% deep black, crisp text for laser printers' : 'Standard color for color pads or color printers'}
               </p>
             </div>
 
@@ -1407,7 +1471,7 @@ ${settings.fluidPrint ? buildFluidPrintCss(medicines.length) : ''}
               <div className="sm:col-span-3 space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-700 text-xs">
-                    Prescription Typography (প্রেসক্রিপশন ফন্ট):
+                    Prescription Typography:
                   </span>
                   <span className="text-[11px] text-teal-700 font-semibold">
                     {selectedFont?.name}

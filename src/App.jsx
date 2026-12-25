@@ -888,8 +888,11 @@ export function App() {
       date: patient.date || getTodayDateString(),
       timestamp: Date.now(),
       patient: { ...patient },
-      doctor: { ...doctor }, // Save current doctor details so public QR view displays full doctor header
-      doctorProfile: { ...doctor },
+      // Save current doctor details so public QR view displays full doctor header.
+      // show_footer snapshot lets the public view respect the admin footer
+      // setting + the doctor's Pad Settings footer choice.
+      doctor: { ...doctor, show_footer: currentUser?.show_footer !== undefined ? currentUser.show_footer : doctor.show_footer },
+      doctorProfile: { ...doctor, show_footer: currentUser?.show_footer !== undefined ? currentUser.show_footer : doctor.show_footer },
       complaints: [...complaints],
       pastHistory: [...pastHistory],
       vitals: { ...vitals },
