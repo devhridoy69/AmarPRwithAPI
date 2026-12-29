@@ -9,7 +9,7 @@ import AuthModal from './components/AuthModal';
 import MobileSectionTabs from './components/MobileSectionTabs';
 import { EzStepIndicator, EzStepButtons } from './components/EzStepNav';
 import { EZ_STEPS, EZ_CLINICAL_STEP_IDS, clampEzStep, nextEzStep, prevEzStep, ezStepWarning } from './lib/ezSteps';
-import { viewModeStorageKey, parseViewModePref, makeViewModePref, pickViewModePref, normalizeViewMode } from './lib/viewModePref';
+import { viewModeStorageKey, parseViewModePref, makeViewModePref, pickViewModePref, normalizeViewMode, isLivePreviewVisible } from './lib/viewModePref';
 const DoctorProfileModal = lazy(() => import('./components/DoctorProfileModal'));
 const TemplatesModal = lazy(() => import('./components/TemplatesModal'));
 const DashboardModal = lazy(() => import('./components/DashboardModal'));
@@ -2152,9 +2152,10 @@ export function App() {
             </div>
           )}
 
-          {/* RIGHT: Live Prescription Preview (WYSIWYG) - Always mounted for seamless print */}
+          {/* Live Prescription Preview (WYSIWYG) - Always mounted for seamless print.
+              Editor: stacked below the editor sections; Split: right pane. */}
           <div className={`${
-            viewMode === 'preview' || viewMode === 'split' || (viewMode === 'ez' && EZ_STEPS[clampEzStep(ezStep)].id === 'preview') ? 'block' : 'hidden print:block'
+            isLivePreviewVisible(viewMode, EZ_STEPS[clampEzStep(ezStep)].id) ? 'block' : 'hidden print:block'
           } print:w-full print:max-w-full print:block print:overflow-visible ${
             viewMode === 'split' 
               ? 'lg:col-span-5 xl:col-span-6 h-full overflow-y-auto print:overflow-visible pl-1 print:pl-0' 

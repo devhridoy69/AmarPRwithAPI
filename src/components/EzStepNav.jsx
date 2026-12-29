@@ -67,9 +67,17 @@ export const EzStepButtons = ({ step, onPrev, onNext, warning = '' }) => {
         >
           <ArrowLeft className="w-5 h-5" /> Previous
         </button>
-        <span className="hidden sm:block flex-1 text-center text-xs font-bold text-slate-500">
-          {EZ_STEPS[current].label}
-        </span>
+        {/* Amar Prescription branding — always in the center, every step */}
+        <div className="flex-1 min-w-0 flex items-center justify-center gap-2 px-1" aria-label="Amar Prescription">
+          <img
+            src="/logo.png"
+            alt=""
+            className="h-7 sm:h-9 w-auto object-contain shrink-0"
+          />
+          <span className="hidden md:inline text-sm font-extrabold text-teal-900 whitespace-nowrap">
+            Amar Prescription
+          </span>
+        </div>
         {last ? (
           <span className="flex-1 sm:flex-none flex items-center justify-center min-h-[52px] px-5 rounded-xl bg-teal-50 text-teal-800 text-sm font-extrabold">
             ✓ Last step — Save / Print above

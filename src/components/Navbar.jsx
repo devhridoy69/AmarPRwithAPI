@@ -88,7 +88,7 @@ export const Navbar = ({
                 ? 'bg-white text-teal-900 shadow-xs font-bold'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
-            title="Show only editor"
+            title="Editor with live preview below"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>Editor</span>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeViewMode, viewModeStorageKey, parseViewModePref, makeViewModePref, pickViewModePref } from '../src/lib/viewModePref.js';
+import { normalizeViewMode, viewModeStorageKey, parseViewModePref, makeViewModePref, pickViewModePref, isLivePreviewVisible } from '../src/lib/viewModePref.js';
 
 test('view mode: only Editor/Split/Preview/EZ, default split', () => {
   assert.equal(normalizeViewMode('ez'), 'ez');
@@ -30,4 +30,13 @@ test('view mode pref: newer device choice wins, tie keeps local', () => {
   assert.equal(pickViewModePref(null, newerCloud), newerCloud);
   assert.equal(pickViewModePref(local, null), local);
   assert.equal(pickViewModePref(null, null), null);
+});
+
+test('live preview: editor shows it below, EZ only on preview step', () => {
+  assert.equal(isLivePreviewVisible('editor'), true);
+  assert.equal(isLivePreviewVisible('split'), true);
+  assert.equal(isLivePreviewVisible('preview'), true);
+  assert.equal(isLivePreviewVisible('ez', 'patient'), false);
+  assert.equal(isLivePreviewVisible('ez', 'medicines'), false);
+  assert.equal(isLivePreviewVisible('ez', 'preview'), true);
 });

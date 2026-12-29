@@ -33,6 +33,15 @@ export const makeViewModePref = (viewMode, ezStep, now = Date.now()) => ({
   updatedAt: now,
 });
 
+// Live prescription preview visibility per workspace mode.
+// Editor shows it stacked below the editor sections (scroll to the
+// bottom), Split side-by-side, Preview alone, EZ only on its last
+// Preview & Print step.
+export const isLivePreviewVisible = (viewMode, ezStepId) => {
+  if (viewMode === 'ez') return ezStepId === 'preview';
+  return viewMode === 'editor' || viewMode === 'split' || viewMode === 'preview';
+};
+
 // Newer timestamp wins; ties keep local (this device just chose it).
 export const pickViewModePref = (local, cloud) => {
   if (!local) return cloud || null;

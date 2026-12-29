@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { EZ_STEPS, EZ_CLINICAL_STEP_IDS, clampEzStep, nextEzStep, prevEzStep, isLastEzStep, ezStepWarning } from '../src/lib/ezSteps.js';
 
 test('EZ steps: one section per step, patient first, preview/print last', () => {
@@ -27,4 +28,12 @@ test('EZ patient-name warning only on patient step, never blocks', () => {
   assert.ok(ezStepWarning(0, {}));
   assert.equal(ezStepWarning(0, { name: 'Rahim' }), '');
   assert.equal(ezStepWarning(1, { name: '' }), '');
+});
+
+test('EZ bottom bar center always shows Amar Prescription branding, not the step label', () => {
+  const src = readFileSync(new URL('../src/components/EzStepNav.jsx', import.meta.url), 'utf8');
+  const buttons = src.slice(src.indexOf('EzStepButtons'));
+  assert.ok(buttons.includes('src="/logo.png"'));
+  assert.ok(buttons.includes('Amar Prescription'));
+  assert.ok(!buttons.includes('{EZ_STEPS[current].label}'));
 });
