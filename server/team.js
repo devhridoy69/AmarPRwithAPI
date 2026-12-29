@@ -587,6 +587,9 @@ export function requiredSysWritePermissions(rowId, oldData, newData) {
     if (updates.removed.length) required.add('updates.delete');
     return [...required];
   }
+  if (rowId === 'sys_doctor_profiles' || rowId === 'sys_doctor_chambers') {
+    return JSON.stringify(oldData ?? null) === JSON.stringify(newData ?? null) ? [] : ['doctors.edit'];
+  }
   if (rowId === 'sys_plans_config') return ['doctor_plans.edit_plan_config'];
   if (rowId === 'sys_doctor_usage') return ['doctor_plans.reset_usage'];
   if (rowId === 'sys_doctor_plans') {

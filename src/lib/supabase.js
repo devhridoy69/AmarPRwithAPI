@@ -4,6 +4,13 @@ import {
   APPOINTMENT_SETTINGS_ROW,
   normalizeAppointmentSetting
 } from './appointmentSettings';
+import {
+  hasAdminProfileFields,
+  mergeAdminIntoProfile,
+  mergeAdminIntoChambers,
+  mergeAdminIntoLandingDoctors,
+  enrichUserWithProfile
+} from './adminDoctorSync';
 
 // All database requests go securely through /api/db/query (zero Supabase keys in browser)
 export const supabase = createApiClient();
@@ -2090,6 +2097,20 @@ export async function adminFetchAllUsers() {
 
   const plansMap = await fetchDoctorPlansFromCloud();
   const localUsers = getLocalUsers();
+  // Chamber/workplace fields live on the pad profile + main chamber
+  // (sys_doctor_profiles / sys_doctor_chambers), not on doctor_users.
+  // Load both maps so the admin list/edit form shows the doctor's real
+  // current values instead of blanks/stale local mirrors.
+  let profilesMap = {};
+  let chambersMap = {};
+  try {
+    const [profilesRes, chambersRes] = await Promise.all([
+      supabase.from('prescriptions').select('full_data').eq('id', 'sys_doctor_profiles').maybeSingle(),
+      supabase.from('prescriptions').select('full_data').eq('id', 'sys_doctor_chambers').maybeSingle()
+    ]);
+    if (profilesRes?.data?.full_data) profilesMap = profilesRes.data.full_data;
+    if (chambersRes?.data?.full_data) chambersMap = chambersRes.data.full_data;
+  } catch (e) {}
 
   const userMap = new Map();
 
@@ -2157,10 +2178,13 @@ export async function adminFetchAllUsers() {
     }
   });
 
-  return Array.from(userMap.values());
+  return Array.from(userMap.values()).map((u) => {
+    const key = String(u.phone || '').trim().replace(/\s+/g, '');
+    return enrichUserWithProfile(u, profilesMap[key], chambersMap[key]);
+  });
 }
 
-export async function adminUpdateUserFullDetails(userId, phone, updatedFields) {
+export async function adminUpdateUserFullDetails(userId, phone, updatedFields, existingUser = null) {
   const cleanPhone = String(phone).trim().replace(/\s+/g, '');
 
   // 1. Update in localStorage
@@ -2200,6 +2224,47 @@ export async function adminUpdateUserFullDetails(userId, phone, updatedFields) {
     }
   } catch (e) {
     console.error('Supabase admin update exception:', e);
+  }
+
+  // 4. Doctor-side sync: the workspace pad reads sys_doctor_profiles +
+  // sys_doctor_chambers (they override the account on login), and
+  // workplace/chamber fields are not doctor_users columns at all.
+  // Mirror profile fields there (identity -> every chamber, chamber
+  // fields -> main chamber) plus the matched landing doctor, so an
+  // admin edit is what the doctor/patient actually sees. Best-effort:
+  // a sync failure never undoes the account save above.
+  if (hasAdminProfileFields(updatedFields, existingUser)) {
+    try {
+      const [cloudProfile, cloudChambers] = await Promise.all([
+        fetchDoctorProfileFromCloud(cleanPhone),
+        fetchChamberProfilesFromCloud(cleanPhone)
+      ]);
+      await Promise.all([
+        saveDoctorProfileToCloud(
+          cleanPhone,
+          mergeAdminIntoProfile(cloudProfile, updatedFields, existingUser, cleanPhone)
+        ),
+        saveChamberProfilesToCloud(
+          cleanPhone,
+          mergeAdminIntoChambers(cloudChambers, updatedFields, existingUser, cleanPhone)
+        )
+      ]);
+    } catch (e) {
+      console.warn('Admin edit doctor-profile sync notice:', e);
+    }
+    try {
+      const landing = await fetchLandingDoctorsDataFromCloud();
+      if (landing?.doctors?.length) {
+        const merged = mergeAdminIntoLandingDoctors(
+          landing.doctors, updatedFields, existingUser, cleanPhone
+        );
+        if (merged.changed) {
+          await saveLandingDoctorsDataToCloud(merged.doctors, landing.categories);
+        }
+      }
+    } catch (e) {
+      console.warn('Admin edit landing sync notice:', e);
+    }
   }
 
   return true;

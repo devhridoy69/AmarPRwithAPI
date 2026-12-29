@@ -59,6 +59,8 @@ export const AdminPanelModal = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [planFilter, setPlanFilter] = useState('all');
+  const [expiryFilter, setExpiryFilter] = useState('all'); // 'all' | 'expiring' | 'expired'
+  const [doctorSort, setDoctorSort] = useState('newest'); // 'newest' | 'name' | 'expiry' | 'usage'
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   // Sidebar section view: only the clicked section shows in main content.
@@ -398,8 +400,16 @@ export const AdminPanelModal = ({
       if (docRaw) {
         const doc = JSON.parse(docRaw);
         if (doc.phone === phone) {
-          const updatedDoc = { ...doc, ...updates };
+          const padPatch = {};
+          if (updates.full_name !== undefined) padPatch.name = updates.full_name;
+          if (updates.bmdc_reg !== undefined) padPatch.bmdcReg = updates.bmdc_reg;
+          if (updates.chamber_name !== undefined) padPatch.chamberName = updates.chamber_name;
+          if (updates.chamber_address !== undefined) padPatch.chamberAddress = updates.chamber_address;
+          if (updates.visiting_hours !== undefined) padPatch.visitingHours = updates.visiting_hours;
+          if (updates.appointment_phone !== undefined) padPatch.appointmentPhone = updates.appointment_phone;
+          const updatedDoc = { ...doc, ...updates, ...padPatch };
           localStorage.setItem('amar_rx_doctor', JSON.stringify(updatedDoc));
+          localStorage.setItem('amar_rx_doctor_' + phone, JSON.stringify(updatedDoc));
         }
       }
     } catch (e) {}
@@ -613,7 +623,7 @@ export const AdminPanelModal = ({
     } else {
       cleanData.custom_rx_limit = null;
     }
-    await adminUpdateUserFullDetails(editingDoctor.id, editingDoctor.phone, cleanData);
+    await adminUpdateUserFullDetails(editingDoctor.id, editingDoctor.phone, cleanData, editingDoctor);
     syncActiveUserIfMatches(editingDoctor.phone, cleanData);
     showToast(`ডাক্তার "${editFormData.full_name}"-এর সকল তথ্য সফলভাবে আপডেট করা হয়েছে।`);
     setEditingDoctor(null);
@@ -1215,20 +1225,57 @@ export const AdminPanelModal = ({
   };
 
   const filteredUsers = useMemo(() => {
-    return users.filter(u => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const soonStr = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const list = users.filter(u => {
       const q = searchTerm.toLowerCase();
-      const matchSearch = 
+      const matchSearch =
         (u.full_name || '').toLowerCase().includes(q) ||
         (u.phone || '').includes(q) ||
         (u.bmdc_reg || '').toLowerCase().includes(q) ||
-        (u.specialty || '').toLowerCase().includes(q);
+        (u.specialty || '').toLowerCase().includes(q) ||
+        (u.chamber_name || '').toLowerCase().includes(q) ||
+        (u.workplace || '').toLowerCase().includes(q);
 
       if (!matchSearch) return false;
       const matchStatus = statusFilter === 'all' || u.status === statusFilter;
       const matchPlan = planFilter === 'all' || normalizePlanId(u.plan) === planFilter;
-      return matchStatus && matchPlan;
+      const matchExpiry = expiryFilter === 'all' ||
+        (expiryFilter === 'expired' && u.valid_until && u.valid_until < todayStr) ||
+        (expiryFilter === 'expiring' && u.valid_until && u.valid_until >= todayStr && u.valid_until <= soonStr);
+      return matchStatus && matchPlan && matchExpiry;
     });
-  }, [users, searchTerm, statusFilter, planFilter]);
+    const usageOf = (u) => usageMap[String(u.phone || '').replace(/\s+/g, '')] ??
+      (rxStats.countsByDoctor[String(u.phone || '').replace(/\s+/g, '')] || 0);
+    return [...list].sort((a, b) => {
+      if (doctorSort === 'name') return String(a.full_name || '').localeCompare(String(b.full_name || ''));
+      if (doctorSort === 'expiry') return String(a.valid_until || '9999').localeCompare(String(b.valid_until || '9999'));
+      if (doctorSort === 'usage') return usageOf(b) - usageOf(a);
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+  }, [users, searchTerm, statusFilter, planFilter, expiryFilter, doctorSort, usageMap, rxStats]);
+
+  // Export the currently filtered doctor list as CSV (never passwords).
+  const handleExportDoctorsCsv = () => {
+    const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [
+      ['Name', 'Phone', 'Specialty', 'Degrees', 'BMDC', 'Workplace', 'Chamber', 'Chamber Address', 'Plan', 'Status', 'Valid Until', 'Prescriptions'].join(','),
+      ...filteredUsers.map(u => [
+        u.full_name, u.phone, u.specialty, u.degrees, u.bmdc_reg, u.workplace,
+        u.chamber_name, u.chamber_address, u.plan, u.status, u.valid_until,
+        rxStats.countsByDoctor[String(u.phone || '').replace(/\s+/g, '')] || 0
+      ].map(esc).join(','))
+    ];
+    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'doctors-' + new Date().toISOString().split('T')[0] + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   if (!isOpen) return null;
 
@@ -1269,7 +1316,7 @@ export const AdminPanelModal = ({
         )}
 
         {/* ======================= LEFT SIDEBAR (Slide-over Drawer on Android/Mobile, Fixed Sidebar on Tablet/Desktop) ======================= */}
-        <div className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl transform transition-transform duration-200 ease-out ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:translate-x-0 md:flex md:w-64 md:shadow-none bg-[#0a3542] border-r border-white/5 p-4 flex flex-col justify-between shrink-0 overflow-y-auto`}>
+        <div className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl transform transition-transform duration-200 ease-out ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:static md:translate-x-0 md:flex md:w-56 lg:w-64 md:shadow-none bg-[#0a3542] border-r border-white/5 p-4 flex flex-col justify-between shrink-0 overflow-y-auto`}>
           <div className="space-y-5">
             {/* Brand Logo & Switcher */}
             <div className="flex items-center justify-between px-1">
@@ -1549,7 +1596,7 @@ export const AdminPanelModal = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap w-full sm:w-auto">
               {(can('system.import_database')) && (
 <button
                 type="button"
@@ -1653,7 +1700,7 @@ export const AdminPanelModal = ({
 
           {/* Ember-style Top Stat Cards Row */}
           {can('dashboard.view') && effectiveSection === 'doctors' && (
-          <div className="admin-fade-in grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-5 border-b border-white/5">
+          <div className="admin-fade-in grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 p-3 sm:p-5 border-b border-white/5">
             
             {/* Card 1: Total Doctors with Card Graphics */}
             <div className="bg-[#124a5a] p-4 rounded-2xl border border-white/5 flex items-center justify-between relative overflow-hidden">
@@ -1990,6 +2037,26 @@ export const AdminPanelModal = ({
 
 </>)}
 {effectiveSection === 'doctors' && (can('doctors.view') || can('dashboard.view') || can('reports.view')) && (<>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-white">{filteredUsers.length} doctor{filteredUsers.length === 1 ? '' : 's'}</span>
+              <select value={expiryFilter} onChange={(e) => setExpiryFilter(e.target.value)} aria-label="Expiry filter"
+                className="px-2.5 py-1.5 bg-[#124a5a] border border-white/10 rounded-lg text-xs text-slate-200 cursor-pointer">
+                <option value="all">All expiry</option>
+                <option value="expiring">Expiring in 7 days</option>
+                <option value="expired">Expired</option>
+              </select>
+              <select value={doctorSort} onChange={(e) => setDoctorSort(e.target.value)} aria-label="Sort doctors"
+                className="px-2.5 py-1.5 bg-[#124a5a] border border-white/10 rounded-lg text-xs text-slate-200 cursor-pointer">
+                <option value="newest">Sort: Newest</option>
+                <option value="name">Sort: Name</option>
+                <option value="expiry">Sort: Expiry soon</option>
+                <option value="usage">Sort: Most prescriptions</option>
+              </select>
+              <button type="button" onClick={handleExportDoctorsCsv}
+                className="px-2.5 py-1.5 bg-[#1a5c6e] hover:bg-[#1e6a80] text-slate-200 border border-white/5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </button>
+            </div>
             {filteredUsers.length === 0 ? (
               <div className="py-16 text-center text-slate-500 text-xs border border-dashed border-white/5 rounded-2xl">
                 {searchTerm 
@@ -2328,7 +2395,7 @@ export const AdminPanelModal = ({
           </div>
 
           {/* Footer Bar */}
-          <div className="px-6 py-2.5 bg-[#0a3542] border-t border-white/5 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-3 sm:px-6 py-2.5 bg-[#0a3542] border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>
               Doctor Verification Engine • Encrypted
             </span>

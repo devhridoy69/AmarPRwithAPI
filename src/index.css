@@ -802,3 +802,23 @@
   /* Bottom breathing room above phone gesture bar */
   .admin-panel { padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
+
+/* ================= Admin Panel: tablet + touch + wide (2026-12-29) =================
+   Tablet (768-1023px) previously got desktop-sized tap targets and
+   <16px inputs (iPad focus zoom); modals used vh everywhere. */
+.admin-panel .fixed.inset-0 > div[class*="max-h-"] { max-height: 92dvh; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .admin-panel button { min-height: 40px; }
+  .admin-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .admin-panel select,
+  .admin-panel textarea { font-size: 16px !important; min-height: 44px; }
+  .admin-panel .font-mono { overflow-wrap: anywhere; word-break: break-word; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .admin-panel button { min-height: 40px; }
+  .admin-panel input[type="checkbox"],
+  .admin-panel input[type="radio"] { width: 18px; height: 18px; }
+}
+@media (min-width: 1600px) {
+  .admin-panel .admin-fade-in.md\:overflow-y-auto { padding-left: 2rem; padding-right: 2rem; }
+}

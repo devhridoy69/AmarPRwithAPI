@@ -570,6 +570,9 @@ function authorizeTeam(table, operations, claims) {
       if (id === 'sys_app_updates') return canAny('updates.publish', 'updates.delete');
       if (id === 'sys_plans_config') return can('doctor_plans.edit_plan_config');
       if (id === 'sys_doctor_usage') return can('doctor_plans.reset_usage');
+      // Admin doctor-edit sync mirrors profile/chamber fields here;
+      // scope merge in the gateway still limits a member to own doctors.
+      if (id === 'sys_doctor_profiles' || id === 'sys_doctor_chambers') return can('doctors.edit');
       if (id === 'sys_doctor_plans') {
         return canAny('doctor_plans.assign', 'doctor_plans.extend_validity',
           'doctor_plans.edit_features', 'doctor_plans.edit_rx_limit');
