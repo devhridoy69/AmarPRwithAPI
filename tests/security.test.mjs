@@ -197,6 +197,22 @@ test('public allowlist: landing, Rx view, booking, catalog, registration', () =>
   assert.equal(isPublicGatewayOperation('prescriptions', ops(['upsert', { id: 'appt_0171_2026-12-12_x', full_data: { doctorPhone: '9999' } }])), false);
 });
 
+test('public serial lookup: exact serial column only, extra columns denied', () => {
+  const like = ['ilike', 'id', 'appt_0171_2026-12-29_%'];
+  // Legitimate booking path (fetchMaxSerialNo) keeps working.
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', 'serial:full_data->serialNo'], like)), true);
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', ' serial : full_data->serialNo '], like)), true);
+  // Extra columns must not ride along (patient name/phone leak, Dec 29 finding).
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', 'serial:full_data->serialNo, full_data'], like)), false);
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', 'serial:full_data->serialNo, phone:full_data->phone'], like)), false);
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', 'serial:full_data->serialNo, patient:full_data->patient'], like)), false);
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', '*'], like)), false);
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', 'full_data'], like)), false);
+  // A second select op must not widen the first.
+  assert.equal(isPublicGatewayOperation('prescriptions', ops(['select', 'serial:full_data->serialNo'], ['select', 'full_data'], like)), false);
+  assert.equal(isPublicGatewayOperation('chamber_appointments', ops(['select', 'serial_no'], ['select', 'phone'], ['eq', 'doctor_phone', '0171'], ['eq', 'appointment_date', '2026-12-29'])), false);
+});
+
 test('gateway dual-mode: no token legacy-allowed, enforce blocks non-public', () => {
   const dump = ops(['select', '*']);
   assert.equal(authorizeGateway({ table: 'doctor_users', operations: dump, claims: null, enforce: false }).allowed, true);
